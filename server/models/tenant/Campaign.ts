@@ -85,7 +85,24 @@ export const campaignSchema = new mongoose.Schema({
    */
   sendRunId: { type: String, default: '', trim: true },
   /** Last completed chunk page index (observability). */
-  sendPage: { type: Number, default: 0 }
+  sendPage: { type: Number, default: 0 },
+  /**
+   * Buttons in the email at send time. `md_cta` on each link matches `id`, so two buttons
+   * that share an address stay separate. Empty for campaigns sent before CTA tracking.
+   */
+  ctaLinks: {
+    type: [
+      new mongoose.Schema(
+        {
+          id: { type: String, required: true, trim: true },
+          label: { type: String, default: '', trim: true },
+          href: { type: String, default: '', trim: true }
+        },
+        { _id: false }
+      )
+    ],
+    default: undefined
+  }
 }, { timestamps: true })
 
 campaignSchema.index({ 'metadata.owner': 1 })

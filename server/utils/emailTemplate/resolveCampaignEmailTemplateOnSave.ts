@@ -11,6 +11,7 @@ import {
   mergeEmailTemplateVisibilityFilter
 } from '@server/utils/emailTemplate/emailTemplateOwnership'
 import {
+  emailTemplateApprovalFieldsOnCopy,
   emailTemplateApprovalFieldsOnCreate,
   emailTemplateApprovalFieldsOnUpdate
 } from '@server/utils/emailTemplate/emailTemplateApproval'
@@ -174,7 +175,7 @@ export async function resolveCampaignEmailTemplateOnSave(
       htmlSource: source.htmlSource ?? 'editor',
       saveToLibrary: false,
       ...ownership,
-      ...emailTemplateApprovalFieldsOnCreate(input.auth)
+      ...emailTemplateApprovalFieldsOnCopy(input.auth, source)
     }).save()
     return { emailTemplateId: copy._id.toString() }
   }

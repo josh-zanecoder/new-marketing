@@ -121,6 +121,30 @@ export function normalizeZcMailArchiveListItem(raw: unknown): ZcMailArchiveListI
   }
 }
 
+const EVENT_LINK_KEYS = ['link', 'url', 'clickUrl', 'clickedUrl', 'linkUrl', 'targetUrl', 'href']
+const EVENT_LINK_CONTAINERS = ['click', 'data', 'details', 'detail', 'payload', 'eventData', 'metadata', 'meta']
+
+/** The address a recipient clicked, wherever the archive puts it on a click event. */
+export function archiveEventLink(entry: Record<string, unknown>): string {
+  const pick = (source: Record<string, unknown>): string => {
+    for (const key of EVENT_LINK_KEYS) {
+      const value = asOptionalString(source[key])
+      if (value) return value
+    }
+    return ''
+  }
+  const direct = pick(entry)
+  if (direct) return direct
+  for (const key of EVENT_LINK_CONTAINERS) {
+    const nested = entry[key]
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+      const value = pick(nested as Record<string, unknown>)
+      if (value) return value
+    }
+  }
+  return ''
+}
+
 /** zcMail GET /v1/mail/archive/:id responds with `{ item: … }`. */
 export function unwrapZcMailArchiveDetailBody(body: unknown): ZcMailArchiveDetail {
   if (!body || typeof body !== 'object') {
@@ -144,7 +168,8 @@ export function unwrapZcMailArchiveDetailBody(body: unknown): ZcMailArchiveDetai
           subject: asOptionalString(entry.subject) || undefined,
           eventTimestamp: asOptionalString(entry.eventTimestamp) || null,
           createdAt: asOptionalString(entry.createdAt) || undefined,
-          smtpResponse: asOptionalString(entry.smtpResponse) || undefined
+          smtpResponse: asOptionalString(entry.smtpResponse) || undefined,
+          ...(archiveEventLink(entry) ? { link: archiveEventLink(entry) } : {})
         }))
     : []
   // Tracking Refresh only needs SES events — skip preview HTML to cut memory.

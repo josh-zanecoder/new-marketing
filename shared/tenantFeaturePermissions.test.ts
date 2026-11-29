@@ -20,7 +20,11 @@ describe('tenant feature permissions', () => {
     ).toEqual(['allowTenantLendingQbStatus'])
     expect(
       groups.find((group) => group.key === 'campaigns')?.permissions.map((permission) => permission.key)
-    ).toEqual(['allowTenantEditSender', 'allowTenantAdvancedRecipientFiltering'])
+    ).toEqual([
+      'allowTenantEditSender',
+      'allowTenantAdvancedRecipientFiltering',
+      'allowTenantCtaClickTracking'
+    ])
     expect(
       groups.find((group) => group.key === 'email-builder')?.permissions.map((permission) => permission.key)
     ).toEqual([
@@ -60,7 +64,8 @@ describe('tenant feature permissions', () => {
       allowTenantTemplateBuilder: false,
       allowTenantEditText: false,
       allowTenantResizeImage: false,
-      allowTenantLendingQbStatus: false
+      allowTenantLendingQbStatus: false,
+      allowTenantCtaClickTracking: false
     })
     expect(tenantFeaturePermissionStateFrom({ allowTenantLendingQbStatus: true }).allowTenantLendingQbStatus).toBe(true)
   })

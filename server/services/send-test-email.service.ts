@@ -47,6 +47,13 @@ import type { CampaignFromAddressMode } from '~~/shared/campaignFromAddressMode'
 import { isSelectedCampaignSenderMode } from '~~/shared/campaignSenderMode'
 import { resolveEmailTemplateHtml } from '~~/shared/utils/emailEditorHtml'
 import { renderCampaignEmailHtmlForSend } from '~~/shared/utils/renderCampaignEmailHtml'
+import {
+  applyCampaignCtaLinks,
+  rewriteCtaLinksForRedirect,
+  type CampaignCtaLink
+} from '~~/shared/campaignCtaLinks'
+import { ctaClickUrlBuilder } from '../utils/ctaClickToken'
+import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
 import { inlineEmailCss } from '../utils/email/inlineEmailCss'
 
 export interface SendCampaignTestEmailInput {
@@ -103,12 +110,14 @@ async function resolveRegistryMeta(dbName: string): Promise<{
   crmAppUrl?: string
   campaignFromAddressMode: CampaignFromAddressMode
   allowTenantEditSender: boolean
+  allowTenantCtaClickTracking: boolean
 }> {
   let brevoTenantTagValue = dbName
   let unsubscribeSigningSecret: string | undefined
   let crmAppUrl: string | undefined
   let campaignFromAddressMode: CampaignFromAddressMode = 'default'
   let allowTenantEditSender = false
+  let allowTenantCtaClickTracking = false
   try {
     const registry = await getRegistryConnection()
     const row = await findRegistryTenantByDbName(registry, dbName)
@@ -118,6 +127,7 @@ async function resolveRegistryMeta(dbName: string): Promise<{
     if (row?.crmAppUrl) crmAppUrl = row.crmAppUrl
     if (row?.campaignFromAddressMode) campaignFromAddressMode = row.campaignFromAddressMode
     allowTenantEditSender = row?.allowTenantEditSender === true
+    allowTenantCtaClickTracking = parseAllowTenantCtaClickTracking(row?.allowTenantCtaClickTracking)
   } catch (err) {
     console.warn('[TestEmail] registry lookup failed', { dbName, err })
   }
@@ -126,7 +136,8 @@ async function resolveRegistryMeta(dbName: string): Promise<{
     unsubscribeSigningSecret,
     crmAppUrl,
     campaignFromAddressMode,
-    allowTenantEditSender
+    allowTenantEditSender,
+    allowTenantCtaClickTracking
   }
 }
 
@@ -177,6 +188,7 @@ export async function sendCampaignTestEmail(
   let replyTo: { email: string; name: string } | undefined
   let campaignTag: string | undefined
   let unsubscribeContactId: string | undefined
+  let savedCtaLinks: CampaignCtaLink[] | undefined
 
   if (campaignId) {
     if (!mongoose.isValidObjectId(campaignId)) {
@@ -247,6 +259,7 @@ export async function sendCampaignTestEmail(
       sender = applyCampaignFromAddressMode(sender, replyTo, registryMeta.campaignFromAddressMode)
     }
     campaignTag = campaignId
+    savedCtaLinks = campaign.ctaLinks
   } else {
     templateHtml = String(input.templateHtml ?? '').trim()
     const draftSource = input.templateHtmlSource === 'upload' ? 'upload' : 'editor'
@@ -340,14 +353,41 @@ export async function sendCampaignTestEmail(
     mergeRoot.recipient = { ...curObj, email: recipient }
   }
 
+  // Same button tagging as a real send, so a click on a test email shows up in CTA Tracking.
+  // Only for saved campaigns: a draft has no campaign to attach the click to.
+  let htmlForSend = emailClientSafeImageHtml(templateHtml)
+  if (campaignTag && registryMeta.allowTenantCtaClickTracking) {
+    const tagged = applyCampaignCtaLinks(htmlForSend, savedCtaLinks)
+    htmlForSend = tagged.html
+    if (tagged.changed) {
+      await (Campaign as CampaignModel).updateOne(
+        { _id: campaignTag },
+        { $set: { ctaLinks: tagged.links } }
+      )
+    }
+  }
+
   const subjectRendered = mergeMustacheTemplate(testSubjectLine(subject), mergeRoot)
   const previewRendered = mergeMustacheTemplate(previewTextSource, mergeRoot)
-  const htmlRendered = inlineEmailCss(
+  const htmlMerged = inlineEmailCss(
     applyEmailPreviewText(
-      renderCampaignEmailHtmlForSend(emailClientSafeImageHtml(templateHtml), mergeRoot),
+      renderCampaignEmailHtmlForSend(htmlForSend, mergeRoot),
       previewRendered
     )
   )
+  const htmlRendered =
+    campaignTag && registryMeta.allowTenantCtaClickTracking
+      ? rewriteCtaLinksForRedirect(
+          htmlMerged,
+          ctaClickUrlBuilder({
+            dbName,
+            campaignId: String(campaignTag),
+            email: recipient,
+            operatorEmail: authSnap?.email,
+            secret: registryMeta.unsubscribeSigningSecret
+          })
+        )
+      : htmlMerged
 
   const userForTag =
     authSnap?.email?.trim() ||

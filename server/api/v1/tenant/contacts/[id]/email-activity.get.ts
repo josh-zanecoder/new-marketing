@@ -4,6 +4,9 @@ import { getTenantConnectionFromEvent } from '@server/tenant/connection'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
 import { buildContactEngagementTimeline } from '@server/utils/tracking/contactEngagementTimeline'
 import { resolveTrackingTenantContext } from '@server/utils/tracking/resolveTrackingTenantContext'
+import { getRegistryConnection } from '@server/lib/mongoose'
+import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
+import { linkLabelForClick, type CampaignCtaLink } from '~~/shared/campaignCtaLinks'
 
 export default defineEventHandler(async (event) => {
   const rawId = getRouterParam(event, 'id')
@@ -79,7 +82,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  return buildContactEngagementTimeline(
+  const timeline = buildContactEngagementTimeline(
     docs.map((row) => ({
       id: String(row._id),
       event: String(row.event || ''),
@@ -93,4 +96,47 @@ export default defineEventHandler(async (event) => {
     })),
     campaignNames
   )
+
+  if (!(await ctaClickTrackingEnabled(conn.name)) || !timeline.events.some((row) => row.kind === 'clicked')) {
+    return timeline
+  }
+
+  const clickedCampaignIds = [
+    ...new Set(timeline.events.filter((row) => row.kind === 'clicked').map((row) => row.campaignId))
+  ].filter((campaignId) => mongoose.isValidObjectId(campaignId))
+  const linksByCampaign = new Map<string, CampaignCtaLink[]>()
+  if (clickedCampaignIds.length) {
+    const withLinks = await Campaign.find({
+      _id: { $in: clickedCampaignIds.map((campaignId) => new mongoose.Types.ObjectId(campaignId)) }
+    })
+      .select('ctaLinks')
+      .lean<{ _id: unknown; ctaLinks?: CampaignCtaLink[] }[]>()
+    for (const campaign of withLinks) {
+      linksByCampaign.set(String(campaign._id), campaign.ctaLinks ?? [])
+    }
+  }
+
+  return {
+    ...timeline,
+    events: timeline.events.map((row) => {
+      if (row.kind !== 'clicked' || !row.link) return row
+      const linkLabel = linkLabelForClick(linksByCampaign.get(row.campaignId) ?? [], row.link)
+      return linkLabel ? { ...row, linkLabel } : row
+    })
+  }
 })
+
+async function ctaClickTrackingEnabled(dbName: string): Promise<boolean> {
+  const name = String(dbName || '').trim()
+  if (!name) return false
+  try {
+    const registry = await getRegistryConnection()
+    const doc = await registry.collection('clients').findOne(
+      { dbName: name },
+      { projection: { allowTenantCtaClickTracking: 1 } }
+    )
+    return parseAllowTenantCtaClickTracking(doc?.allowTenantCtaClickTracking)
+  } catch {
+    return false
+  }
+}

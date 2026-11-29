@@ -15,6 +15,8 @@ export type ParsedZcMailEmailStatusWebhook = {
   date: string
   tags: string[]
   reason: string
+  /** Clicked address, when the provider sent one. */
+  link: string
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -91,6 +93,7 @@ export function parseZcMailEmailStatusWebhookPayload(
   let subject = ''
   let from = ''
   let reason = ''
+  let link = ''
   const tags: string[] = []
   let date = ''
 
@@ -105,6 +108,7 @@ export function parseZcMailEmailStatusWebhookPayload(
     if (!subject) subject = pickString(src, ['subject'])
     if (!from) from = pickString(src, ['from', 'sender'])
     if (!reason) reason = pickString(src, ['reason', 'error', 'smtpResponse'])
+    if (!link) link = pickString(src, ['link', 'url', 'clickUrl', 'clickedUrl'])
     tags.push(...collectTags(src))
     if (!date) date = resolveEventDate(src)
   }
@@ -120,7 +124,8 @@ export function parseZcMailEmailStatusWebhookPayload(
     from,
     date,
     tags: [...new Set(tags)],
-    reason
+    reason,
+    link
   }
 }
 
@@ -136,6 +141,7 @@ export function zcMailWebhookToBrevoBody(
     from: parsed.from,
     date: parsed.date,
     reason: parsed.reason,
-    tags: parsed.tags
+    tags: parsed.tags,
+    ...(parsed.link ? { link: parsed.link } : {})
   }
 }

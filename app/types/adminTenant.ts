@@ -27,6 +27,11 @@ export interface AdminTenantRow {
    */
   allowTenantAdvancedRecipientFiltering: boolean
   /**
+   * When true, a campaign shows each button's clicks and who clicked it.
+   * Default false keeps a single click total.
+   */
+  allowTenantCtaClickTracking: boolean
+  /**
    * When true, borrower-status categories use the LendingQB loan status synced from the CRM.
    * Default false = existing keyword rules on the borrower status.
    */

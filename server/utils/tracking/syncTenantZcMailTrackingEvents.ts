@@ -41,6 +41,7 @@ import type {
   ZcMailArchiveListItem
 } from '@server/utils/zcmail/types/zcMailArchive'
 import { ZcMailSendError } from '@server/utils/zcmail/sendZcMailEmail'
+import { CTA_REDIRECT_CLICK_EVENT } from '~~/shared/campaignCtaLinks'
 
 const BULK_CHUNK = 1000
 
@@ -907,8 +908,9 @@ async function runZcMailArchiveSync(params: {
           return stripped ? [id, stripped, `<${stripped}>`] : [id]
         })
       )]
+      // Button clicks from our own redirect have no provider message id; they belong to the campaign.
       await BrevoTrackingEvent.updateMany(
-        { campaignId, messageId: { $nin: variants } },
+        { campaignId, messageId: { $nin: variants }, event: { $ne: CTA_REDIRECT_CLICK_EVENT } },
         { $set: { campaignId: '' } }
       )
     }

@@ -307,6 +307,34 @@ describe('syncTenantZcMailTrackingEvents performance', () => {
     expect(result.fetched).toBeGreaterThan(0)
   })
 
+  it('never detaches button clicks recorded by the CTA redirect from the campaign', async () => {
+    const list = vi.fn(async () => ({
+      total: 1,
+      items: [archiveItem({ id: 'arc-1', messageId: 'msg-1', sesMessageId: 'msg-1' })]
+    }))
+    const getById = vi.fn(async (item: { archiveId: string }) => ({
+      ...archiveItem({ id: item.archiveId }),
+      events: []
+    }))
+
+    await syncTenantZcMailTrackingEvents({
+      dbName: 'tenant_db',
+      campaignId: 'camp-1',
+      fromYmd: '2026-09-01',
+      toYmd: '2026-09-01',
+      config: { ...zcMailConfig },
+      archiveClient: { list, getById }
+    })
+
+    const detachCalls = (updateMany.mock.calls as unknown as Array<[Record<string, unknown>]>).filter(
+      ([filter]) => filter.messageId && typeof filter.messageId === 'object' && '$nin' in filter.messageId
+    )
+    expect(detachCalls.length).toBeGreaterThan(0)
+    for (const [filter] of detachCalls) {
+      expect(filter.event).toEqual({ $ne: 'cta_clicks' })
+    }
+  })
+
   it('deepBackfill raises detailMax in debug for campaign sync', async () => {
     const list = vi.fn(async () => ({
       items: [

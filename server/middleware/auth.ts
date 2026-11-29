@@ -22,6 +22,8 @@ const PUBLIC_API_PREFIXES = [
   "/api/v1/auth/logout",
   "/api/v1/auth/tenant-handoff",
   "/api/v1/unsubscribe",
+  /** Recipient clicks on tracked campaign buttons (signed token, redirects to the page). */
+  "/api/v1/cta-click",
   /** Brevo transactional delivery webhooks (per-tenant or env BREVO_WEBHOOK_SECRET). */
   "/api/v1/webhooks/brevo",
   /** zcMail email.status webhooks (HMAC per-tenant or env ZC_MAIL_WEBHOOK_SECRET). */

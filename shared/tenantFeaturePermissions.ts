@@ -15,7 +15,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantTemplateBuilder',
   'allowTenantEditText',
   'allowTenantResizeImage',
-  'allowTenantLendingQbStatus'
+  'allowTenantLendingQbStatus',
+  'allowTenantCtaClickTracking'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -52,6 +53,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'campaigns',
     groupLabel: 'Campaigns',
     patchPath: 'allow-tenant-advanced-recipient-filtering'
+  },
+  {
+    key: 'allowTenantCtaClickTracking',
+    code: 'campaigns:cta-click-tracking',
+    label: 'CTA click tracking',
+    description:
+      'A campaign shows each button and link with its total and unique clicks, and who clicked it, including their assigned loan officer. When off, campaigns keep a single click total.',
+    group: 'campaigns',
+    groupLabel: 'Campaigns',
+    patchPath: 'allow-tenant-cta-click-tracking'
   },
   {
     key: 'allowTenantLoRecipientLists',
@@ -179,7 +190,8 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantTemplateBuilder: false,
     allowTenantEditText: false,
     allowTenantResizeImage: false,
-    allowTenantLendingQbStatus: false
+    allowTenantLendingQbStatus: false,
+    allowTenantCtaClickTracking: false
   }
 }
 

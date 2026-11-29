@@ -1,3 +1,4 @@
+import { parseAllowTenantCtaClickTracking } from "~~/shared/allowTenantCtaClickTracking";
 import type { Connection } from "mongoose";
 import type { RecipientListMembershipScope } from "@server/types/tenant/recipientList.model";
 import { hashTenantApiKey } from "./api-key";
@@ -291,6 +292,8 @@ export async function findRegistryTenantByDbName(
   allowTenantLoRecipientLists: boolean;
   /** When true, email template approval workflow is enabled. */
   allowTenantTemplateApproval: boolean;
+  /** When true, campaign buttons are tagged and clicks are recorded per button. */
+  allowTenantCtaClickTracking: boolean;
 } | null> {
   const key = dbName.trim();
   if (!key) return null;
@@ -310,6 +313,7 @@ export async function findRegistryTenantByDbName(
           allowTenantEditSender?: unknown;
           allowTenantLoRecipientLists?: unknown;
           allowTenantTemplateApproval?: unknown;
+          allowTenantCtaClickTracking?: unknown;
         } | null,
     );
   if (!doc?.name || !doc?.dbName) return null;
@@ -329,6 +333,7 @@ export async function findRegistryTenantByDbName(
     allowTenantEditSender: boolean;
     allowTenantLoRecipientLists: boolean;
     allowTenantTemplateApproval: boolean;
+    allowTenantCtaClickTracking: boolean;
   } = {
     tenantName: doc.name,
     dbName: doc.dbName,
@@ -342,6 +347,9 @@ export async function findRegistryTenantByDbName(
     ),
     allowTenantTemplateApproval: parseAllowTenantTemplateApproval(
       doc.allowTenantTemplateApproval,
+    ),
+    allowTenantCtaClickTracking: parseAllowTenantCtaClickTracking(
+      doc.allowTenantCtaClickTracking,
     ),
   };
   if (typeof doc.tenantId === "string" && doc.tenantId) {
