@@ -52,6 +52,11 @@ export interface AdminTenantRow {
    */
   allowTenantImages: boolean
   /**
+   * When true, retail/tenant marketing may use Marketing Flyers.
+   * Default false hides the Marketing Flyers page.
+   */
+  allowTenantMarketingFlyers: boolean
+  /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.
    */

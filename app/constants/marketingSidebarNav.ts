@@ -12,6 +12,8 @@ export type MarketingSidebarNavItem = {
   requiresTemplateApprover?: boolean
   /** When true, only show if superadmin Images toggle is ON. */
   requiresTenantImages?: boolean
+  /** When true, only show if superadmin Marketing Flyers toggle is ON. */
+  requiresTenantMarketingFlyers?: boolean
   /** When true, only show if superadmin Beefree toggle is ON. */
   requiresTenantBeefree?: boolean
   /** When true, only show if superadmin Grapes editor toggle is ON (always shown in local dev). */
@@ -119,6 +121,7 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
   {
     to: '/tenant/flyers',
     label: 'Marketing Flyers',
+    requiresTenantMarketingFlyers: true,
     requiredPermission: MARKETING_FLYERS_READ_PERMISSION,
     iconPath:
       'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z',

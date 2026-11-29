@@ -32,6 +32,7 @@ export type TenantMeCampaignSender = {
   allowTenantLoRecipientLists?: boolean
   allowTenantTemplateApproval?: boolean
   allowTenantImages?: boolean
+  allowTenantMarketingFlyers?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -74,6 +75,8 @@ export function useDefaultCampaignSender() {
   const allowTenantTemplateApproval = ref(false)
   /** Superadmin gate; false hides the Images library. */
   const allowTenantImages = ref(false)
+  /** Superadmin gate; false hides Marketing Flyers. */
+  const allowTenantMarketingFlyers = ref(false)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -149,6 +152,7 @@ export function useDefaultCampaignSender() {
       allowTenantLoRecipientLists.value = me?.allowTenantLoRecipientLists === true
       allowTenantTemplateApproval.value = me?.allowTenantTemplateApproval === true
       allowTenantImages.value = me?.allowTenantImages === true
+      allowTenantMarketingFlyers.value = me?.allowTenantMarketingFlyers === true
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -194,6 +198,7 @@ export function useDefaultCampaignSender() {
       allowTenantLoRecipientLists.value = false
       allowTenantTemplateApproval.value = false
       allowTenantImages.value = false
+      allowTenantMarketingFlyers.value = false
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -221,6 +226,7 @@ export function useDefaultCampaignSender() {
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
     allowTenantImages,
+    allowTenantMarketingFlyers,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

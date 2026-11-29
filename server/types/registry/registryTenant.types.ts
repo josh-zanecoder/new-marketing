@@ -62,6 +62,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantImages?: unknown
   /**
+   * When true, retail/tenant marketing may use Marketing Flyers.
+   * Missing/false → Marketing Flyers stay hidden.
+   */
+  allowTenantMarketingFlyers?: unknown
+  /**
    * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
@@ -182,6 +187,11 @@ export interface TenantAdminRow {
    * Default false hides the Images page.
    */
   allowTenantImages: boolean
+  /**
+   * When true, retail/tenant marketing may use Marketing Flyers.
+   * Default false hides the Marketing Flyers page.
+   */
+  allowTenantMarketingFlyers: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

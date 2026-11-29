@@ -16,7 +16,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantEditText',
   'allowTenantResizeImage',
   'allowTenantLendingQbStatus',
-  'allowTenantCtaClickTracking'
+  'allowTenantCtaClickTracking',
+  'allowTenantMarketingFlyers'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -167,6 +168,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'integrations',
     groupLabel: 'Integrations',
     patchPath: 'allow-tenant-lendingqb-status'
+  },
+  {
+    key: 'allowTenantMarketingFlyers',
+    code: 'flyers:library',
+    label: 'Marketing Flyers',
+    description:
+      'Shows the Marketing Flyers page. Tenant can view, upload, and delete marketing flyers (subject to CRM role permissions).',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-marketing-flyers'
   }
 ]
 
@@ -191,7 +202,8 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantEditText: false,
     allowTenantResizeImage: false,
     allowTenantLendingQbStatus: false,
-    allowTenantCtaClickTracking: false
+    allowTenantCtaClickTracking: false,
+    allowTenantMarketingFlyers: false
   }
 }
 
