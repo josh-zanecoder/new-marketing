@@ -10,6 +10,7 @@ import {
 } from '~~/shared/campaignFromAddressMode'
 import { parseAllowTenantEditSender } from '~~/shared/allowTenantEditSender'
 import { parseAllowTenantAdvancedRecipientFiltering } from '~~/shared/allowTenantAdvancedRecipientFiltering'
+import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
 import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbStatus'
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
@@ -56,6 +57,10 @@ export function parseRegistryAllowTenantAdvancedRecipientFiltering(
   doc: RegistryTenantDoc
 ): boolean {
   return parseAllowTenantAdvancedRecipientFiltering(doc.allowTenantAdvancedRecipientFiltering)
+}
+
+export function parseRegistryAllowTenantCtaClickTracking(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantCtaClickTracking(doc.allowTenantCtaClickTracking)
 }
 
 export function parseRegistryAllowTenantLendingQbStatus(doc: RegistryTenantDoc): boolean {
@@ -386,6 +391,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantEditSender = parseRegistryAllowTenantEditSender(doc)
   const allowTenantAdvancedRecipientFiltering =
     parseRegistryAllowTenantAdvancedRecipientFiltering(doc)
+  const allowTenantCtaClickTracking = parseRegistryAllowTenantCtaClickTracking(doc)
   const allowTenantLendingQbStatus = parseRegistryAllowTenantLendingQbStatus(doc)
   const allowTenantLoRecipientLists = parseRegistryAllowTenantLoRecipientLists(doc)
   const allowTenantTemplateApproval = parseRegistryAllowTenantTemplateApproval(doc)
@@ -418,6 +424,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     campaignFromAddressMode,
     allowTenantEditSender,
     allowTenantAdvancedRecipientFiltering,
+    allowTenantCtaClickTracking,
     allowTenantLendingQbStatus,
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,

@@ -38,6 +38,28 @@ describe('zcMailArchiveClient', () => {
     expect(detail.events?.[0]?.eventType).toBe('Open')
   })
 
+  it('keeps the clicked address on click events, wherever it is nested', () => {
+    const detail = unwrapZcMailArchiveDetailBody({
+      item: {
+        id: 'arc-1',
+        recipient: 'a@example.com',
+        status: 'delivered',
+        events: [
+          { eventType: 'Click', eventTimestamp: '2026-08-31T00:01:00.000Z', link: 'https://example.com/a?md_cta=c1' },
+          { eventType: 'Click', eventTimestamp: '2026-08-31T00:02:00.000Z', click: { link: 'https://example.com/b?md_cta=c2' } },
+          { eventType: 'Click', eventTimestamp: '2026-08-31T00:03:00.000Z', url: 'https://example.com/c?md_cta=c3' },
+          { eventType: 'Open', eventTimestamp: '2026-08-31T00:04:00.000Z' }
+        ]
+      }
+    })
+    expect(detail.events?.map((ev) => ev.link)).toEqual([
+      'https://example.com/a?md_cta=c1',
+      'https://example.com/b?md_cta=c2',
+      'https://example.com/c?md_cta=c3',
+      undefined
+    ])
+  })
+
   it('lists archive with tenant query and API key', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,

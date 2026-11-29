@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   emailTemplateApprovalApiPayload,
+  emailTemplateApprovalFieldsOnCopy,
   emailTemplateApprovalFieldsOnCreate,
   emailTemplateApprovalFieldsOnUpdate,
   emailTemplateLibraryExcludePendingFilter,
@@ -148,5 +149,33 @@ describe('emailTemplateApprovalApiPayload', () => {
     const payload = emailTemplateApprovalApiPayload({}, loAuth)
     expect(payload?.approvalStatus).toBe(EMAIL_TEMPLATE_APPROVAL_APPROVED)
     expect(payload?.canApprove).toBe(false)
+  })
+})
+
+describe('emailTemplateApprovalFieldsOnCopy', () => {
+  it('keeps an approved library template approved when LO uses it in a campaign', () => {
+    const reviewedAt = new Date('2026-11-29T14:09:50.508Z')
+    const fields = emailTemplateApprovalFieldsOnCopy(loAuth, {
+      approvalStatus: EMAIL_TEMPLATE_APPROVAL_APPROVED,
+      approvalReviewedAt: reviewedAt,
+      approvalReviewedBy: 'marketing@example.com'
+    })
+    expect(fields.approvalStatus).toBe(EMAIL_TEMPLATE_APPROVAL_APPROVED)
+    expect(fields.approvalReviewedAt).toBe(reviewedAt)
+    expect(fields.approvalReviewedBy).toBe('marketing@example.com')
+  })
+
+  it('treats legacy templates with no status as approved', () => {
+    expect(emailTemplateApprovalFieldsOnCopy(loAuth, {}).approvalStatus).toBe(EMAIL_TEMPLATE_APPROVAL_APPROVED)
+  })
+
+  it('still sends a copy of a pending template for review', () => {
+    expect(
+      emailTemplateApprovalFieldsOnCopy(loAuth, { approvalStatus: EMAIL_TEMPLATE_APPROVAL_PENDING }).approvalStatus
+    ).toBe(EMAIL_TEMPLATE_APPROVAL_PENDING)
+  })
+
+  it('returns nothing when flag is OFF', () => {
+    expect(emailTemplateApprovalFieldsOnCopy(flagOffAuth, { approvalStatus: 'approved' })).toEqual({})
   })
 })

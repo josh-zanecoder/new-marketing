@@ -51,6 +51,8 @@ export interface CampaignLean {
   updatedBy?: string
   sendRunId?: string
   sendPage?: number
+  /** Buttons tagged when the campaign was sent. */
+  ctaLinks?: { id: string; label: string; href: string }[]
 }
 
 export interface CampaignDoc {

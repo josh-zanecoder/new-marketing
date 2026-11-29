@@ -27,7 +27,8 @@ const campaignStore = useCampaignStore()
 const { sendingCampaignId, sendError, sendStatus } = storeToRefs(campaignStore)
 const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()
-const { sessionUser, loadDefaultCampaignSender } = useDefaultCampaignSender()
+const { sessionUser, allowTenantCtaClickTracking, loaded: tenantMeLoaded, loadDefaultCampaignSender } =
+  useDefaultCampaignSender()
 void loadDefaultCampaignSender()
 const {
   canSendDraft,
@@ -618,10 +619,11 @@ async function handleUnschedule() {
   }
 }
 
-type CampaignViewTab = 'details' | 'tracking' | 'logs'
+type CampaignViewTab = 'details' | 'tracking' | 'links' | 'logs'
 
 function campaignViewTabFromQuery(view: unknown): CampaignViewTab | null {
   if (view === 'tracking') return 'tracking'
+  if (view === 'links') return 'links'
   if (view === 'logs') return 'logs'
   if (view === 'details') return 'details'
   return null
@@ -643,6 +645,12 @@ function setCampaignViewTab(tab: CampaignViewTab) {
   campaignViewTab.value = tab
   void navigateTo({ query: { ...route.query, view: tab } }, { replace: true })
 }
+
+watch([tenantMeLoaded, allowTenantCtaClickTracking], () => {
+  if (tenantMeLoaded.value && !allowTenantCtaClickTracking.value && campaignViewTab.value === 'links') {
+    setCampaignViewTab('details')
+  }
+})
 </script>
 
 <template>
@@ -978,6 +986,20 @@ function setCampaignViewTab(tab: CampaignViewTab) {
             Statistics
           </button>
           <button
+            v-if="allowTenantCtaClickTracking"
+            type="button"
+            class="-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors sm:px-4 sm:text-[15px]"
+            :class="
+              campaignViewTab === 'links'
+                ? 'border-primary-600 text-primary-900'
+                : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
+            "
+            :aria-current="campaignViewTab === 'links' ? 'page' : undefined"
+            @click="setCampaignViewTab('links')"
+          >
+            CTA Tracking
+          </button>
+          <button
             type="button"
             class="-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors sm:px-4 sm:text-[15px]"
             :class="
@@ -1188,6 +1210,18 @@ function setCampaignViewTab(tab: CampaignViewTab) {
             ref="campaignStatsPanelRef"
             :key="`campaign-stats-${id}`"
             :campaign-id="id"
+          />
+        </section>
+
+        <section
+          v-if="campaignViewTab === 'links' && allowTenantCtaClickTracking"
+          class="min-w-0"
+          aria-label="Campaign link clicks"
+        >
+          <TenantCampaignCtaClicksPanel
+            :campaign-id="id"
+            :template-html="campaign?.templateHtml"
+            :merge-root="mergeRoot"
           />
         </section>
 

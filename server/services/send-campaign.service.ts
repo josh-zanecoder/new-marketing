@@ -52,6 +52,9 @@ import { applyEmailPreviewText } from '~~/shared/emailPreviewText'
 import { mergeMustacheTemplate } from '~~/shared/utils/emailTemplateMerge'
 import { resolveEmailTemplateHtml } from '~~/shared/utils/emailEditorHtml'
 import { renderCampaignEmailHtmlForSend } from '~~/shared/utils/renderCampaignEmailHtml'
+import { applyCampaignCtaLinks, rewriteCtaLinksForRedirect } from '~~/shared/campaignCtaLinks'
+import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
+import { ctaClickUrlBuilder } from '../utils/ctaClickToken'
 import { inlineEmailCss } from '../utils/email/inlineEmailCss'
 import { campaignBatchBrevoIdempotencyKey } from '../utils/campaignSend/campaignBatchBrevoIdempotencyKey'
 import { claimCampaignRecipientBatch } from '../utils/campaignSend/claimCampaignRecipientBatch'
@@ -841,6 +844,7 @@ export async function processBatch(
     let unsubscribeSigningSecret: string | undefined
     let unsubscribeCrmAppUrl: string | undefined
     let campaignFromAddressMode: CampaignFromAddressMode = 'default'
+    let ctaClickTrackingOn = false
     if (tenantDbNameForTags) {
       brevoTenantTagValue = tenantDbNameForTags
       try {
@@ -851,6 +855,7 @@ export async function processBatch(
         if (row?.clientKeyHash) unsubscribeSigningSecret = row.clientKeyHash
         if (row?.crmAppUrl) unsubscribeCrmAppUrl = row.crmAppUrl
         if (row?.campaignFromAddressMode) campaignFromAddressMode = row.campaignFromAddressMode
+        ctaClickTrackingOn = parseAllowTenantCtaClickTracking(row?.allowTenantCtaClickTracking)
       } catch (err) {
         console.warn('[SendCampaign] registry lookup for Brevo tenant tag failed', {
           dbName: tenantDbNameForTags,
@@ -874,6 +879,18 @@ export async function processBatch(
     }
 
     templateHtml = emailClientSafeImageHtml(templateHtml)
+    // Button tagging only for tenants with the CTA click tracking permission.
+    if (ctaClickTrackingOn) {
+      const tagged = applyCampaignCtaLinks(templateHtml, campaign.ctaLinks)
+      templateHtml = tagged.html
+      if (tagged.changed) {
+        await (Campaign as CampaignModel).updateOne(
+          { _id: campaign._id },
+          { $set: { ctaLinks: tagged.links } }
+        )
+        campaign.ctaLinks = tagged.links
+      }
+    }
 
     const prepared: Prepared[] = pending.map((r) => {
       const emailKey = normalizeMarketingEmail(r.email)
@@ -914,12 +931,26 @@ export async function processBatch(
       }
       const subjectRendered = mergeMustacheTemplate(campaign.subject || '(No subject)', mergeRoot)
       const previewRendered = mergeMustacheTemplate(campaign.previewText || '', mergeRoot)
-      const htmlRendered = inlineEmailCss(
+      const htmlMerged = inlineEmailCss(
         applyEmailPreviewText(
           renderCampaignEmailHtmlForSend(templateHtml || '', mergeRoot),
           previewRendered
         )
       )
+      // Each recipient gets their own tracked address so a click names the button and the person.
+      const htmlRendered =
+        ctaClickTrackingOn && tenantDbNameForTags
+          ? rewriteCtaLinksForRedirect(
+              htmlMerged,
+              ctaClickUrlBuilder({
+                dbName: tenantDbNameForTags,
+                campaignId: String(campaign._id),
+                email: r.email ?? '',
+                operatorEmail: operatorUser?.email,
+                secret: unsubscribeSigningSecret
+              })
+            )
+          : htmlMerged
       const name =
         [contact?.firstName, contact?.lastName].filter(Boolean).join(' ').trim() || undefined
       const params = recipientBrevoParams(contact)

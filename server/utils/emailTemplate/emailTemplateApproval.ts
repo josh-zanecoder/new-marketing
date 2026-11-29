@@ -75,6 +75,31 @@ export function emailTemplateApprovalFieldsOnCreate(auth: unknown): Partial<Emai
 }
 
 /**
+ * Campaign copy of a library template, unchanged. An approved source stays approved on the copy,
+ * so LO/LOA can use an approved template without a second review. Otherwise same as create.
+ */
+export function emailTemplateApprovalFieldsOnCopy(
+  auth: unknown,
+  source: {
+    approvalStatus?: unknown
+    approvalReviewedAt?: Date | null
+    approvalReviewedBy?: string | null
+  }
+): Partial<EmailTemplateApprovalWriteFields> {
+  if (!isEmailTemplateApprovalEnabled(auth)) return {}
+  if (resolveEmailTemplateApprovalStatus(source.approvalStatus) !== EMAIL_TEMPLATE_APPROVAL_APPROVED) {
+    return emailTemplateApprovalFieldsOnCreate(auth)
+  }
+  return {
+    approvalStatus: EMAIL_TEMPLATE_APPROVAL_APPROVED,
+    approvalSubmittedAt: null,
+    approvalReviewedAt: source.approvalReviewedAt ?? null,
+    approvalReviewedBy: String(source.approvalReviewedBy ?? ''),
+    approvalRejectionReason: ''
+  }
+}
+
+/**
  * When LO/LOA make a material edit under flag ON → pending again.
  * OM/Marketing material edit → approved (auto).
  * Flag OFF or non-material → no approval patch.

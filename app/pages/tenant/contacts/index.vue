@@ -766,8 +766,12 @@
                           >
                             {{ item.campaignName }}
                           </NuxtLink>
-                          <p v-if="item.link" class="mt-0.5 truncate text-xs text-slate-500" :title="item.link">
-                            {{ item.link }}
+                          <p
+                            v-if="item.linkLabel || item.link"
+                            class="mt-0.5 truncate text-xs text-slate-500"
+                            :title="item.link || item.linkLabel"
+                          >
+                            {{ item.linkLabel || item.link }}
                           </p>
                           <p v-if="item.reason" class="mt-0.5 text-xs text-red-700">
                             {{ item.reason }}
@@ -1229,6 +1233,7 @@ type ContactEngagementEvent = {
   campaignId: string
   campaignName: string
   link: string
+  linkLabel?: string
   reason: string
 }
 

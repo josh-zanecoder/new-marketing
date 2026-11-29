@@ -27,6 +27,7 @@ export type TenantMeCampaignSender = {
   defaultCampaignSenderEmail?: string
   allowTenantEditSender?: boolean
   allowTenantAdvancedRecipientFiltering?: boolean
+  allowTenantCtaClickTracking?: boolean
   allowTenantLendingQbStatus?: boolean
   allowTenantLoRecipientLists?: boolean
   allowTenantTemplateApproval?: boolean
@@ -63,6 +64,8 @@ export function useDefaultCampaignSender() {
   const allowTenantEditSender = ref(false)
   /** Superadmin gate; false keeps classic campaign recipient-list selection. */
   const allowTenantAdvancedRecipientFiltering = ref(false)
+  /** Superadmin gate; false keeps a single campaign click total. */
+  const allowTenantCtaClickTracking = ref(false)
   /** Superadmin gate; false hides LendingQB loan-status UI and keeps keyword status rules. */
   const allowTenantLendingQbStatus = ref(false)
   /** Superadmin gate; false preserves classic recipient-list UI. */
@@ -141,6 +144,7 @@ export function useDefaultCampaignSender() {
       allowTenantEditSender.value = allow
       allowTenantAdvancedRecipientFiltering.value =
         me?.allowTenantAdvancedRecipientFiltering === true
+      allowTenantCtaClickTracking.value = me?.allowTenantCtaClickTracking === true
       allowTenantLendingQbStatus.value = me?.allowTenantLendingQbStatus === true
       allowTenantLoRecipientLists.value = me?.allowTenantLoRecipientLists === true
       allowTenantTemplateApproval.value = me?.allowTenantTemplateApproval === true
@@ -185,6 +189,7 @@ export function useDefaultCampaignSender() {
     } catch {
       allowTenantEditSender.value = false
       allowTenantAdvancedRecipientFiltering.value = false
+      allowTenantCtaClickTracking.value = false
       allowTenantLendingQbStatus.value = false
       allowTenantLoRecipientLists.value = false
       allowTenantTemplateApproval.value = false
@@ -211,6 +216,7 @@ export function useDefaultCampaignSender() {
     defaultSenderEmail,
     allowTenantEditSender,
     allowTenantAdvancedRecipientFiltering,
+    allowTenantCtaClickTracking,
     allowTenantLendingQbStatus,
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
