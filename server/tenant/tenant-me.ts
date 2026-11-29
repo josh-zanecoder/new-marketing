@@ -17,6 +17,7 @@ import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbS
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
+import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
 import { parseAllowTenantGrapesBuilder } from '~~/shared/allowTenantGrapesBuilder'
@@ -130,6 +131,10 @@ export async function buildTenantMeResponse(event: H3Event) {
     ),
     /** When false/omitted, the Images library stays hidden. */
     allowTenantImages: parseAllowTenantImages(registryDoc?.allowTenantImages),
+    /** When false/omitted, Marketing Flyers stay hidden. */
+    allowTenantMarketingFlyers: parseAllowTenantMarketingFlyers(
+      registryDoc?.allowTenantMarketingFlyers
+    ),
     /** When false/omitted, email template Insert image stays hidden. */
     allowTenantInsertImage: parseAllowTenantInsertImage(registryDoc?.allowTenantInsertImage),
     /** When false, Replace on images already in a template stays hidden. */

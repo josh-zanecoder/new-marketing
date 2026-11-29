@@ -13,8 +13,12 @@ describe('tenant feature permissions', () => {
       'email-templates',
       'images',
       'email-builder',
-      'integrations'
+      'integrations',
+      'flyers'
     ])
+    expect(
+      groups.find((group) => group.key === 'flyers')?.permissions.map((permission) => permission.key)
+    ).toEqual(['allowTenantMarketingFlyers'])
     expect(
       groups.find((group) => group.key === 'integrations')?.permissions.map((permission) => permission.key)
     ).toEqual(['allowTenantLendingQbStatus'])
@@ -65,7 +69,8 @@ describe('tenant feature permissions', () => {
       allowTenantEditText: false,
       allowTenantResizeImage: false,
       allowTenantLendingQbStatus: false,
-      allowTenantCtaClickTracking: false
+      allowTenantCtaClickTracking: false,
+      allowTenantMarketingFlyers: false
     })
     expect(tenantFeaturePermissionStateFrom({ allowTenantLendingQbStatus: true }).allowTenantLendingQbStatus).toBe(true)
   })

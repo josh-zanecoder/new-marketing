@@ -451,6 +451,7 @@ async function fetchTenants() {
         allowTenantLoRecipientLists?: boolean
         allowTenantTemplateApproval?: boolean
         allowTenantImages?: boolean
+        allowTenantMarketingFlyers?: boolean
         allowTenantInsertImage?: boolean
         allowTenantReplaceImage?: boolean
         allowTenantGrapesBuilder?: boolean
@@ -494,6 +495,7 @@ async function fetchTenants() {
       allowTenantLoRecipientLists: t.allowTenantLoRecipientLists === true,
       allowTenantTemplateApproval: t.allowTenantTemplateApproval === true,
       allowTenantImages: t.allowTenantImages === true,
+      allowTenantMarketingFlyers: t.allowTenantMarketingFlyers === true,
       allowTenantInsertImage: t.allowTenantInsertImage === true,
       allowTenantReplaceImage: t.allowTenantReplaceImage === true,
       allowTenantGrapesBuilder: t.allowTenantGrapesBuilder === true,

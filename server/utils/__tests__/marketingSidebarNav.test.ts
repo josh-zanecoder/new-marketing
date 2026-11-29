@@ -33,6 +33,8 @@ describe("filterMarketingSidebarNavItems", () => {
     expect(permissions.every(Boolean)).toBe(true);
     expect(new Set(permissions).size).toBe(permissionBound.length);
     expect(permissions).toContain("marketing:flyers:read");
+    const flyersItem = marketingSidebarNavItems.find((item) => item.to === "/tenant/flyers");
+    expect(flyersItem?.requiresTenantMarketingFlyers).toBe(true);
   });
 
   it("keeps existing navigation for sessions without a CRM permission snapshot", () => {
