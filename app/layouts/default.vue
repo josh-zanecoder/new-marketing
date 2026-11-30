@@ -12,6 +12,7 @@ const {
   canSelectAnyLoanOfficer,
   allowTenantImages,
   allowTenantMarketingFlyers,
+  allowTenantStatusCampaignRules,
   allowTenantBeefreeBuilder,
   allowTenantGrapesBuilder,
   allowTenantTemplateBuilder,
@@ -198,6 +199,9 @@ const visibleSidebarNavItems = computed(() =>
     }
     if (item.requiresTenantMarketingFlyers) {
       return tenantFlagsLoaded.value && allowTenantMarketingFlyers.value === true;
+    }
+    if (item.requiresTenantStatusCampaignRules) {
+      return tenantFlagsLoaded.value && allowTenantStatusCampaignRules.value === true;
     }
     if (item.requiresTenantBeefree) {
       return tenantFlagsLoaded.value && allowTenantBeefreeBuilder.value === true;

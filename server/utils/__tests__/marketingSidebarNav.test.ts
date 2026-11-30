@@ -17,11 +17,12 @@ const items: MarketingSidebarNavItem[] = [
 
 describe("filterMarketingSidebarNavItems", () => {
   it("maps every Marketing sidebar page to a distinct permission", () => {
-    // Images, Beefree, builders, and Template approvals are gated by registry flags
+    // Images, Status Automation, Beefree, builders, and Template approvals are gated by registry flags
     // (builders may reuse email-templates:read). Page tabs each need a distinct CRM code.
     const permissionBound = marketingSidebarNavItems.filter(
       (item) =>
         !item.requiresTenantImages &&
+        !item.requiresTenantStatusCampaignRules &&
         !item.requiresTenantBeefree &&
         !item.requiresTenantGrapesBuilder &&
         !item.requiresTenantTemplateBuilder &&

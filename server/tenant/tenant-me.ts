@@ -18,6 +18,10 @@ import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipie
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import {
+  canRoleUseStatusCampaignRules,
+  parseAllowTenantStatusCampaignRules
+} from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
 import { parseAllowTenantGrapesBuilder } from '~~/shared/allowTenantGrapesBuilder'
@@ -135,6 +139,10 @@ export async function buildTenantMeResponse(event: H3Event) {
     allowTenantMarketingFlyers: parseAllowTenantMarketingFlyers(
       registryDoc?.allowTenantMarketingFlyers
     ),
+    /** When false/omitted (or non-Marketing/OM CRM role), Status Automation stays hidden. */
+    allowTenantStatusCampaignRules:
+      parseAllowTenantStatusCampaignRules(registryDoc?.allowTenantStatusCampaignRules) &&
+      canRoleUseStatusCampaignRules(sessionRole),
     /** When false/omitted, email template Insert image stays hidden. */
     allowTenantInsertImage: parseAllowTenantInsertImage(registryDoc?.allowTenantInsertImage),
     /** When false, Replace on images already in a template stays hidden. */

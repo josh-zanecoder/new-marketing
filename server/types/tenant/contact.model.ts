@@ -45,6 +45,8 @@ export interface ContactLean {
   /** Normalized `loanStatus` used for marketing-category matching. */
   loanStatusKey?: string
   loanStatusUpdatedAt?: Date | null
+  /** When `loanStatusKey` last changed to a different status. */
+  loanStatusChangedAt?: Date | null
   /** Optional structured segment (type + subtypes), e.g. synced from retail partners. */
   contactProfile?: ContactProfile | null
   /** CRM / Kafka idempotency; optional until integrations land. */

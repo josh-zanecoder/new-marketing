@@ -1378,6 +1378,7 @@ interface TenantDetail {
   allowTenantTemplateApproval?: boolean
   allowTenantImages?: boolean
   allowTenantMarketingFlyers?: boolean
+  allowTenantStatusCampaignRules?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean

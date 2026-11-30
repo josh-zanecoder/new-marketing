@@ -144,6 +144,22 @@ function applyLoanStatusPolicy(
   }
 }
 
+/**
+ * Stamps `loanStatusChangedAt` only when the status the contact ends up with differs from the one
+ * stored before this write. A repeat of the same status (a re-sent event, a full sync) never
+ * counts as "entering" a status, so status-based campaign rules cannot re-enroll on it.
+ */
+function markLoanStatusChange(
+  setDoc: Record<string, unknown>,
+  matches: InboundContactExisting[]
+): void {
+  const finalKey = typeof setDoc.loanStatusKey === 'string' ? setDoc.loanStatusKey : ''
+  if (!finalKey) return
+  const previousKey = newestLoanStatusDoc(matches)?.loanStatusKey ?? ''
+  if (finalKey === previousKey) return
+  setDoc.loanStatusChangedAt = setDoc.loanStatusUpdatedAt ?? new Date()
+}
+
 type IncomingLoanStatus = { key: string; at: number }
 
 function incomingLoanStatus(setDoc: Record<string, unknown>): IncomingLoanStatus | null {
@@ -279,6 +295,7 @@ export function planInboundContactCollapse(params: {
       setDoc.isUnsubscribe = true
     }
     applyLoanStatusPolicy(setDoc, keeper, matches)
+    markLoanStatusChange(setDoc, matches)
 
     plans.push({
       email: group.email,

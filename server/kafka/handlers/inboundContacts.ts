@@ -12,6 +12,10 @@ import {
   syncContactRecipientListMembership
 } from '@server/utils/recipient/syncContactRecipientListMembership'
 import {
+  reconcileStatusRulesForConnection,
+  scheduleStatusRulesForContacts
+} from '@server/services/campaignStatusRules.service'
+import {
   applyContactTypeFieldsToSetDoc,
   normalizeContactTypeInput
 } from '@server/utils/contact/contactTypeWrite'
@@ -199,6 +203,11 @@ async function persistInboundContact(
     if (!Types.ObjectId.isValid(id)) continue
     await syncContactRecipientListMembership(tenantConn, new Types.ObjectId(id))
   }
+  // Status automation: react to the contact's current LendingQB status (never blocks the event).
+  scheduleStatusRulesForContacts(
+    tenantConn,
+    keptIds.filter((id) => Types.ObjectId.isValid(id))
+  )
 }
 
 export async function createContactFromCreatedEvent(contactEvent: ContactEventEnvelope): Promise<void> {
@@ -537,7 +546,14 @@ export async function finalizeInboundSyncRecipientLists(params: {
     dBname: params.dBname
   })
   if (!tenantConn) return { listCount: 0, memberCount: 0, concurrency: 0 }
-  return rebuildAllNonStaticRecipientListsForTenant(tenantConn as Connection, {
+  const rebuilt = await rebuildAllNonStaticRecipientListsForTenant(tenantConn as Connection, {
     heartbeat: params.heartbeat
   })
+  // Status automation: a bulk sync carries no per-contact events, so catch up once at the end.
+  try {
+    await reconcileStatusRulesForConnection(tenantConn as Connection)
+  } catch (err) {
+    console.error('[StatusRules] post-sync reconcile failed', err)
+  }
+  return rebuilt
 }

@@ -17,7 +17,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantResizeImage',
   'allowTenantLendingQbStatus',
   'allowTenantCtaClickTracking',
-  'allowTenantMarketingFlyers'
+  'allowTenantMarketingFlyers',
+  'allowTenantStatusCampaignRules'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -178,6 +179,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'flyers',
     groupLabel: 'Marketing Flyers',
     patchPath: 'allow-tenant-marketing-flyers'
+  },
+  {
+    key: 'allowTenantStatusCampaignRules',
+    code: 'campaigns:status-rules',
+    label: 'Status-based campaign triggers',
+    description:
+      'Shows Status Automation. Tenant can automatically add contacts to a campaign when their LendingQB loan status changes to a chosen status, and automatically remove them from campaigns when it changes to an excluded status. Uses the synced LendingQB loan status, so turn on LendingQB loan status too. When off, no rule runs and the page is hidden.',
+    group: 'campaigns',
+    groupLabel: 'Campaign automation',
+    patchPath: 'allow-tenant-status-campaign-rules'
   }
 ]
 
@@ -203,7 +214,8 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantResizeImage: false,
     allowTenantLendingQbStatus: false,
     allowTenantCtaClickTracking: false,
-    allowTenantMarketingFlyers: false
+    allowTenantMarketingFlyers: false,
+    allowTenantStatusCampaignRules: false
   }
 }
 

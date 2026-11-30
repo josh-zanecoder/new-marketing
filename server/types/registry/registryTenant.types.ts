@@ -67,6 +67,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantMarketingFlyers?: unknown
   /**
+   * When true, tenant may use status-based campaign rules (auto enroll / auto remove).
+   * Missing/false → Status Automation stays hidden and no rule runs.
+   */
+  allowTenantStatusCampaignRules?: unknown
+  /**
    * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
@@ -192,6 +197,11 @@ export interface TenantAdminRow {
    * Default false hides the Marketing Flyers page.
    */
   allowTenantMarketingFlyers: boolean
+  /**
+   * When true, tenant may use status-based campaign rules.
+   * Default false hides Status Automation and stops rules from running.
+   */
+  allowTenantStatusCampaignRules: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

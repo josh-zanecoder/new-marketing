@@ -28,6 +28,10 @@ import {
   recipientEmailsForCampaign
 } from '../utils/emailMerge/campaignAudience'
 import { findUnsubscribedNormalizedEmails } from '../utils/contact/marketableContact'
+import {
+  findStatusExcludedEmails,
+  isCampaignFedByStatusEnrollRule
+} from '../utils/campaignStatusRules/statusRuleExclusion'
 import { rebuildRecipientListMembershipById } from '../utils/recipient/syncContactRecipientListMembership'
 import { isCampaignLiveListAudience } from '../../shared/campaignAdvancedRecipientFilters'
 import {
@@ -60,6 +64,7 @@ import { campaignBatchBrevoIdempotencyKey } from '../utils/campaignSend/campaign
 import { claimCampaignRecipientBatch } from '../utils/campaignSend/claimCampaignRecipientBatch'
 import { listUnsubscribeHeadersForContact } from '@server/utils/email/listUnsubscribeHeaders'
 import {
+  CAMPAIGN_RECIPIENT_STATUS_ABORTED,
   CAMPAIGN_RECIPIENT_STATUS_FAILED,
   CAMPAIGN_RECIPIENT_STATUS_PENDING,
   CAMPAIGN_RECIPIENT_STATUS_SENDING,
@@ -496,6 +501,16 @@ export async function beginCampaignSend(
     throw createError({ statusCode: 400, message: 'Campaign has already been queued for sending' })
   }
 
+  // A campaign fed by a status rule keeps its queue as the enrollment ledger; a manual
+  // "send to everyone" would wipe it and could mail people the rule has not enrolled.
+  if (await isCampaignFedByStatusEnrollRule(conn, campaignId)) {
+    throw createError({
+      statusCode: 409,
+      message:
+        'This campaign is fed by a status automation rule. Turn that rule off to send it manually.'
+    })
+  }
+
   await (CampaignRecipient as CampaignRecipientModel).deleteMany({ campaign: campaignId })
 
   // Advanced Recipient Filtering: re-evaluate the filters against today's contacts right before
@@ -512,8 +527,23 @@ export async function beginCampaignSend(
     }
   }
 
-  const emails = await recipientEmailsForCampaign(conn, campaign)
-  if (!emails.length) throw createError({ statusCode: 400, message: 'No recipients to send to' })
+  const audienceEmails = await recipientEmailsForCampaign(conn, campaign)
+  // Status automation: people whose CURRENT status is excluded never enter the send queue.
+  const statusExcluded = await findStatusExcludedEmails(conn, campaignId, audienceEmails)
+  const emails = statusExcluded.size
+    ? audienceEmails.filter((e) => !statusExcluded.has(normalizeMarketingEmail(e)))
+    : audienceEmails
+  if (statusExcluded.size) {
+    logSend('statusRulesExcluded', { campaignId, dbName, excluded: statusExcluded.size })
+  }
+  if (!emails.length) {
+    throw createError({
+      statusCode: 400,
+      message: statusExcluded.size
+        ? 'Every recipient is excluded by a status automation rule'
+        : 'No recipients to send to'
+    })
+  }
 
   const valid: string[] = []
   const invalid: string[] = []
@@ -876,7 +906,16 @@ export async function processBatch(
       version: CampaignBatchMessageVersion
       sender: { name: string; email: string }
       failed?: string
+      /** Removed from this send by a status automation rule (not a delivery failure). */
+      aborted?: string
     }
+
+    // Status automation: check each queued person's CURRENT status right before they are sent.
+    const statusExcluded = await findStatusExcludedEmails(
+      (Campaign as CampaignModel).db,
+      campaignId,
+      pendingEmails
+    )
 
     templateHtml = emailClientSafeImageHtml(templateHtml)
     // Button tagging only for tenants with the CTA click tracking permission.
@@ -909,6 +948,20 @@ export async function processBatch(
           ),
           version: { to: [{ email: r.email }], subject: '', htmlContent: '' },
           failed: 'Contact unsubscribed'
+        }
+      }
+      const excludedBy = emailKey ? statusExcluded.get(emailKey) : undefined
+      if (excludedBy) {
+        return {
+          row: r,
+          sender: buildSenderFromContactOwner(
+            contact ?? null,
+            campaign.sender,
+            operatorUser,
+            variableFallback
+          ),
+          version: { to: [{ email: r.email }], subject: '', htmlContent: '' },
+          aborted: `Removed by status rule: ${excludedBy}`
         }
       }
       const mergeRoot = composeEmailMergeRoot(contact ?? null, dynamicVariableBindings)
@@ -992,7 +1045,7 @@ export async function processBatch(
 
     processedInBatch = pending.length
 
-    const toSend = prepared.filter((p) => !p.failed)
+    const toSend = prepared.filter((p) => !p.failed && !p.aborted)
 
     function senderGroupKey(sender: { name: string; email: string }): string {
       return `${sender.email.trim().toLowerCase()}|${sender.name.trim()}`
@@ -1049,6 +1102,15 @@ export async function processBatch(
     const ops: Parameters<CampaignRecipientModel['bulkWrite']>[0] = []
 
     for (const p of prepared) {
+      if (p.aborted) {
+        ops.push({
+          updateOne: {
+            filter: { _id: p.row._id },
+            update: { $set: { status: CAMPAIGN_RECIPIENT_STATUS_ABORTED, error: p.aborted } }
+          }
+        })
+        continue
+      }
       if (p.failed) {
         ops.push({
           updateOne: {

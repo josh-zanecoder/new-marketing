@@ -58,6 +58,63 @@ const CATEGORY_STATUS_KEYS: Readonly<Record<MarketingStatusCategoryKey, readonly
 }
 
 /**
+ * Spellings LendingQB uses for the same status. They merge into one item in the Status Automation
+ * picker and match together in rules (e.g. "Lead New" is "New Lead").
+ */
+const EQUIVALENT_STATUS_KEYS: readonly (readonly string[])[] = [['new lead', 'lead new']]
+
+/** One canonical key per status: normalized, without a leading "loan ", equivalent spellings folded. */
+export function canonicalLendingQbStatusKey(raw: unknown): string {
+  let key = normalizeLendingQbStatus(raw)
+  if (key.startsWith('loan ') && key.length > 'loan '.length) key = key.slice('loan '.length)
+  for (const group of EQUIVALENT_STATUS_KEYS) {
+    if (group.includes(key)) return group[0]!
+  }
+  return key
+}
+
+/** Every normalized loanStatusKey that counts as this canonical status (for `$in` queries). */
+export function lendingQbStatusKeysForCanonical(canonical: string): string[] {
+  const bases = new Set<string>([canonical])
+  for (const group of EQUIVALENT_STATUS_KEYS) {
+    if (group.includes(canonical)) for (const k of group) bases.add(k)
+  }
+  const out = new Set<string>()
+  for (const k of bases) {
+    out.add(k)
+    out.add(`loan ${k}`)
+  }
+  return [...out]
+}
+
+/**
+ * Display list of the statuses in each marketing group (from the CRM Marketing Integrations
+ * requirements). Status Automation always shows these, even before a contact has them, so rules can
+ * be set up ahead of time. Each name maps to its group via `lendingQbCategoryOf` (see the test).
+ */
+export const LENDINGQB_STANDARD_STATUSES: Readonly<Record<MarketingStatusCategoryKey, readonly string[]>> = {
+  new_active_leads: ['New Lead', 'Attempting Contact', 'Contacted', 'LQB Pre-Qual', 'LQB Pre-approved'],
+  active_borrowers: [
+    'LQB Loan Open',
+    'LQB Pre-Processing',
+    'LQB Processing',
+    'LQB Loan Submitted',
+    'LQB In Underwriting',
+    'LQB Approved',
+    'LQB Final Underwriting',
+    'LQB Clear to Close',
+    'LQB Docs Out',
+    'LQB Docs Back',
+    'LQB Funding Conditions',
+    'LQB Final Docs',
+    'LQB Funding'
+  ],
+  past_clients: ['LQB Funded', 'LQB Loan Shipped', 'LQB Loan Sold', 'LQB Recorded', 'LQB Loan Closed'],
+  inactive_leads: ['Not Interested', 'Did Not Qualify', 'LQB Loan Denied', 'LQB Loan Canceled'],
+  on_hold: ['LQB Loan Suspended', 'LQB Loan On-hold']
+}
+
+/**
  * Listed in the requirements as "needs clarification". They stay uncategorized until Operations
  * decides; add the normalized key to `CATEGORY_STATUS_KEYS` once confirmed.
  */
