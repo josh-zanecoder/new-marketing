@@ -33,14 +33,12 @@ const enrollRules = computed(() => rules.value.filter((r) => r.kind === 'enroll'
 const excludeRules = computed(() => rules.value.filter((r) => r.kind === 'exclude'))
 
 const GUIDE_KEY = 'statusAutomationGuideHidden'
-const VIEW_MODE_KEY = 'statusAutomationViewMode'
 const guideOpen = ref(true)
-const viewMode = ref<'form' | 'workflow'>('workflow')
+/** The page always opens in Form (the simple view); Workflow is opt-in for the current visit. */
+const viewMode = ref<'form' | 'workflow'>('form')
 onMounted(() => {
   try {
     guideOpen.value = window.localStorage.getItem(GUIDE_KEY) !== '1'
-    const savedMode = window.localStorage.getItem(VIEW_MODE_KEY)
-    if (savedMode === 'form' || savedMode === 'workflow') viewMode.value = savedMode
   } catch {
     guideOpen.value = true
   }
@@ -56,11 +54,6 @@ function setGuide(open: boolean) {
 }
 function setViewMode(mode: 'form' | 'workflow') {
   viewMode.value = mode
-  try {
-    window.localStorage.setItem(VIEW_MODE_KEY, mode)
-  } catch {
-    /* private mode: just keep it for this visit */
-  }
 }
 const STATUS_TOKEN_PREFIX = 'status:'
 /** `status:lead new` and `status:new lead` are the same status, so look both up by canonical key. */
