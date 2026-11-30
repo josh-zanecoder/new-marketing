@@ -33,6 +33,7 @@ export type TenantMeCampaignSender = {
   allowTenantTemplateApproval?: boolean
   allowTenantImages?: boolean
   allowTenantMarketingFlyers?: boolean
+  allowTenantStatusCampaignRules?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -77,6 +78,8 @@ export function useDefaultCampaignSender() {
   const allowTenantImages = ref(false)
   /** Superadmin gate; false hides Marketing Flyers. */
   const allowTenantMarketingFlyers = ref(false)
+  /** Superadmin gate; false hides Status Automation (status-based campaign rules). */
+  const allowTenantStatusCampaignRules = ref(false)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -153,6 +156,7 @@ export function useDefaultCampaignSender() {
       allowTenantTemplateApproval.value = me?.allowTenantTemplateApproval === true
       allowTenantImages.value = me?.allowTenantImages === true
       allowTenantMarketingFlyers.value = me?.allowTenantMarketingFlyers === true
+      allowTenantStatusCampaignRules.value = me?.allowTenantStatusCampaignRules === true
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -199,6 +203,7 @@ export function useDefaultCampaignSender() {
       allowTenantTemplateApproval.value = false
       allowTenantImages.value = false
       allowTenantMarketingFlyers.value = false
+      allowTenantStatusCampaignRules.value = false
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -227,6 +232,7 @@ export function useDefaultCampaignSender() {
     allowTenantTemplateApproval,
     allowTenantImages,
     allowTenantMarketingFlyers,
+    allowTenantStatusCampaignRules,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

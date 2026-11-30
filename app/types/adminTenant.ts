@@ -57,6 +57,11 @@ export interface AdminTenantRow {
    */
   allowTenantMarketingFlyers: boolean
   /**
+   * When true, retail/tenant marketing may use status-based campaign rules.
+   * Default false hides Status Automation.
+   */
+  allowTenantStatusCampaignRules: boolean
+  /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.
    */

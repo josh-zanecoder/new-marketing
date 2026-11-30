@@ -16,6 +16,7 @@ import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipie
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
 import { parseAllowTenantGrapesBuilder } from '~~/shared/allowTenantGrapesBuilder'
@@ -82,6 +83,10 @@ export function parseRegistryAllowTenantImages(doc: RegistryTenantDoc): boolean 
 
 export function parseRegistryAllowTenantMarketingFlyers(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantMarketingFlyers(doc.allowTenantMarketingFlyers)
+}
+
+export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantStatusCampaignRules(doc.allowTenantStatusCampaignRules)
 }
 
 export function parseRegistryAllowTenantInsertImage(doc: RegistryTenantDoc): boolean {
@@ -402,6 +407,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantTemplateApproval = parseRegistryAllowTenantTemplateApproval(doc)
   const allowTenantImages = parseRegistryAllowTenantImages(doc)
   const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
+  const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -436,6 +442,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantTemplateApproval,
     allowTenantImages,
     allowTenantMarketingFlyers,
+    allowTenantStatusCampaignRules,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

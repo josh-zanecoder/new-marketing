@@ -14,6 +14,8 @@ export type MarketingSidebarNavItem = {
   requiresTenantImages?: boolean
   /** When true, only show if superadmin Marketing Flyers toggle is ON. */
   requiresTenantMarketingFlyers?: boolean
+  /** When true, only show if superadmin Status-based campaign triggers toggle is ON. */
+  requiresTenantStatusCampaignRules?: boolean
   /** When true, only show if superadmin Beefree toggle is ON. */
   requiresTenantBeefree?: boolean
   /** When true, only show if superadmin Grapes editor toggle is ON (always shown in local dev). */
@@ -110,6 +112,13 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
     requiredPermission: 'marketing:campaigns:read',
     iconPath:
       'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
+  },
+  {
+    to: '/tenant/status-rules',
+    label: 'Status Automation',
+    requiresTenantStatusCampaignRules: true,
+    iconPath:
+      'M13 10V3L4 14h7v7l9-11h-7z',
   },
   {
     to: '/tenant/custom-marketing',

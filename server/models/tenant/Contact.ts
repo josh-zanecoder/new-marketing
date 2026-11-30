@@ -50,6 +50,11 @@ export const contactSchema = new mongoose.Schema(
     /** Normalized `loanStatus` used for marketing-category matching (see lendingQbStatusCategories). */
     loanStatusKey: { type: String, trim: true },
     loanStatusUpdatedAt: { type: Date },
+    /**
+     * When `loanStatusKey` last changed to a different status (set by the inbound write, never by
+     * a repeat of the same status). Status-based campaign rules enroll on this, not on the event time.
+     */
+    loanStatusChangedAt: { type: Date },
     contactProfile: { type: contactProfileSchema, default: undefined },
     metadata: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     isUnsubscribe: { type: Boolean, default: false },
