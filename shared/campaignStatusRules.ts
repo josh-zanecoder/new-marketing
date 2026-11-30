@@ -30,15 +30,36 @@ export const STATUS_RULE_MAX_CAMPAIGNS = 100
 export const STATUS_RULE_NAME_MAX = 120
 /** Campaign statuses whose queued recipients can still be removed by an exclude rule. */
 export const STATUS_RULE_ACTIVE_SEND_STATUSES = ['Sending', 'Paused', 'Stopped'] as const
-/** Campaign statuses an enroll rule may deliver through (evergreen: re-opened on each enrollment). */
-export const STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES = [
-  'Draft',
-  'Sent',
-  'Failed',
-  'Sending',
-  'Paused',
-  'Stopped'
-] as const
+/**
+ * Campaign statuses an enroll rule may add people to. A rule only fills the campaign's recipient
+ * list; it never sends. So the campaign has to still be a draft that the owner sends by hand.
+ */
+export const STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES = ['Draft'] as const
+
+/**
+ * Why a campaign cannot receive people from an enroll rule, or `null` when it can.
+ * Shared by the server (rule save and enrollment) so both give the same plain-language reason.
+ */
+export function statusRuleCampaignBlockReason(campaign: {
+  status?: string | null
+  recipientsType?: string | null
+  recipientsListId?: string | null
+  liveListAudience?: boolean | null
+}): string | null {
+  const status = String(campaign.status ?? '')
+  if (status === 'Scheduled') {
+    return 'This campaign is scheduled. Unschedule it before using it in a rule.'
+  }
+  if (!(STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES as readonly string[]).includes(status)) {
+    return `This campaign is ${status || 'not a draft'}. Rules only add people to a Draft campaign that you send yourself. Duplicate it into a new draft to use it again.`
+  }
+  // People added by a rule become the campaign's own recipient list, which takes priority over a
+  // chosen recipient list, so a campaign built on a list is not a valid target.
+  if (campaign.recipientsType === 'list' && String(campaign.recipientsListId ?? '').trim() !== '') {
+    return 'This campaign sends to a recipient list, so people cannot be added to it automatically. Use a campaign with hand-picked recipients.'
+  }
+  return null
+}
 
 export type StatusRuleLite = {
   id: string

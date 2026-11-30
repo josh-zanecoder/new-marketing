@@ -7,10 +7,13 @@ const state = {
   rules: [] as Array<Record<string, unknown>>,
   contacts: [] as Doc[],
   campaigns: [] as Doc[],
-  recipients: [] as Doc[],
-  activeJob: false
+  /** The campaign's own recipient list (what the Send button uses). */
+  listed: [] as Doc[],
+  /** The send ledger. Status automation must never create rows here. */
+  ledger: [] as Doc[],
+  /** Tenant's Status Automation permission (registry flag + LendingQB status). */
+  active: true
 }
-const enqueue = vi.fn(async () => null)
 const finalize = vi.fn(async () => ({ finalized: false }))
 
 function matches(doc: Doc, filter: Doc): boolean {
@@ -34,55 +37,56 @@ const models = {
   },
   Campaign: {
     findById: (id: string) => chain(state.campaigns.find((c) => String(c._id) === String(id)) ?? null),
-    find: (filter: Doc) => chain(state.campaigns.filter((c) => matches(c, filter))),
-    findOneAndUpdate: async (filter: Doc, update: { $set: Doc }) => {
-      const doc = state.campaigns.find((c) => matches(c, filter))
-      if (!doc) return null
-      Object.assign(doc, update.$set)
-      return doc
+    find: (filter: Doc) => chain(state.campaigns.filter((c) => matches(c, filter)))
+  },
+  ManualRecipient: {
+    find: (filter: Doc) => chain(state.listed.filter((r) => matches(r, filter))),
+    insertMany: async (rows: Doc[]) => {
+      for (const r of rows) state.listed.push({ ...r, _id: `row${state.listed.length}` })
+      return rows
     },
-    updateOne: async () => ({ modifiedCount: 1 })
+    deleteMany: async (filter: Doc) => {
+      const before = state.listed.length
+      state.listed = state.listed.filter((r) => !matches(r, filter))
+      return { deletedCount: before - state.listed.length }
+    }
   },
   CampaignRecipient: {
-    find: (filter: Doc) => chain(state.recipients.filter((r) => matches(r, filter))),
     insertMany: async (rows: Doc[]) => {
-      for (const r of rows) state.recipients.push({ ...r, _id: `row${state.recipients.length}` })
+      state.ledger.push(...rows)
       return rows
     },
     updateMany: async (filter: Doc, update: { $set: Doc }) => {
       let n = 0
-      for (const r of state.recipients) {
+      for (const r of state.ledger) {
         if (matches(r, filter)) {
           Object.assign(r, update.$set)
           n++
         }
       }
       return { modifiedCount: n }
-    },
-    countDocuments: async (filter: Doc) => state.recipients.filter((r) => matches(r, filter)).length
+    }
   },
   CampaignStatusRule: { updateOne: async () => ({ modifiedCount: 1 }) }
 }
 
 vi.mock('@server/models/tenant/tenantClientModels', () => ({ getTenantClientModels: () => models }))
-vi.mock('@server/queue/emailQueue', () => ({
-  enqueueCampaignBatch: (...a: unknown[]) => enqueue(...(a as [])),
-  hasActiveCampaignSendJob: async () => state.activeJob
-}))
 vi.mock('@server/utils/campaignStatusRules/statusCampaignRulesFeature', () => ({
-  isStatusCampaignRulesActiveForConnection: async () => true
+  isStatusCampaignRulesActiveForConnection: async () => state.active
 }))
 vi.mock('@server/utils/campaignStatusRules/statusRuleLoader', () => ({
   loadEnabledStatusRules: async () => state.rules
-}))
-vi.mock('@server/utils/emailTemplate/assertCampaignEmailTemplateApprovedForSend', () => ({
-  assertCampaignEmailTemplateApprovedForSend: async () => undefined
 }))
 vi.mock('../send-campaign.service', () => ({
   finalizeCampaignSendIfComplete: (...a: unknown[]) => finalize(...(a as []))
 }))
 
-import { applyStatusRulesForContact } from '../campaignStatusRules.service'
+import {
+  applyStatusRulesForContact,
+  enrollContactsIntoCampaign,
+  reconcileStatusRulesForConnection,
+  removeExcludedContactsFromCampaigns
+} from '../campaignStatusRules.service'
 
 const OID = (c: string) => c.repeat(24)
 const CID = OID('c')
@@ -128,96 +132,97 @@ function contact(over: Doc = {}): Doc {
   }
 }
 
+const listedIds = () => state.listed.map((r) => String(r.contact))
+
 beforeEach(() => {
   state.rules = [enrollNewLead, excludeProcessing]
   state.contacts = [contact()]
   state.campaigns = [
-    { _id: NURTURE, status: 'Draft', emailTemplate: 't1', sender: { email: 'lo@x.com' }, sendRunId: '' },
-    { _id: PROMO, status: 'Sending', emailTemplate: 't2', sender: { email: 'lo@x.com' }, sendRunId: 'run-1' }
+    { _id: NURTURE, status: 'Draft', recipientsType: 'manual' },
+    { _id: PROMO, status: 'Draft', recipientsType: 'manual' }
   ]
-  state.recipients = []
-  state.activeJob = false
-  enqueue.mockClear()
+  state.listed = []
+  state.ledger = []
+  state.active = true
   finalize.mockClear()
 })
 
-describe('enrollment (New Lead enters a nurture campaign)', () => {
-  it('queues the contact and starts the campaign when they enter the status', async () => {
+describe('enrollment (New Lead is added to a nurture campaign)', () => {
+  it('adds the contact to the campaign recipients when they enter the status', async () => {
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toMatchObject([{ campaign: NURTURE, email: 'jane@example.com', status: 'pending' }])
-    expect(state.campaigns[0]).toMatchObject({ status: 'Sending' })
-    expect(enqueue).toHaveBeenCalledTimes(1)
+    expect(state.listed).toMatchObject([{ campaign: NURTURE }])
+    expect(listedIds()).toEqual([CID])
+  })
+
+  it('never sends: the campaign stays a Draft and the send ledger stays empty', async () => {
+    await applyStatusRulesForContact(conn, CID)
+    expect(state.campaigns[0]).toMatchObject({ status: 'Draft' })
+    expect(state.ledger).toHaveLength(0)
   })
 
   it('does nothing when the status was entered before the rule was turned on', async () => {
     state.contacts = [contact({ loanStatusChangedAt: new Date('2026-11-01T00:00:00.000Z') })]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(0)
-    expect(enqueue).not.toHaveBeenCalled()
+    expect(state.listed).toHaveLength(0)
   })
 
-  it('enrolls a contact who is already in the status when the rule includes existing contacts', async () => {
+  it('adds a contact who is already in the status when the rule includes existing contacts', async () => {
     state.rules = [{ ...enrollNewLead, includeExisting: true }]
     state.contacts = [contact({ loanStatusChangedAt: undefined })]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(1)
+    expect(state.listed).toHaveLength(1)
   })
 
-  it('never queues the same person twice for one campaign (re-sent event)', async () => {
+  it('never lists the same person twice for one campaign (re-sent event)', async () => {
     await applyStatusRulesForContact(conn, CID)
-    state.activeJob = true
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(1)
-    expect(enqueue).toHaveBeenCalledTimes(1)
+    expect(state.listed).toHaveLength(1)
   })
 
   it('skips unsubscribed contacts', async () => {
     state.contacts = [contact({ isUnsubscribe: true })]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(0)
+    expect(state.listed).toHaveLength(0)
   })
 
   it('skips a status that is not in the rule', async () => {
     state.contacts = [contact({ loanStatusKey: 'funded' })]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(0)
+    expect(state.listed).toHaveLength(0)
   })
 
-  it('leaves a paused campaign paused: the person waits in the queue', async () => {
-    state.campaigns[0]!.status = 'Paused'
+  it.each(['Sending', 'Paused', 'Stopped', 'Sent', 'Failed', 'Scheduled'])(
+    'does not add anyone to a %s campaign',
+    async (status) => {
+      state.campaigns[0]!.status = status
+      await applyStatusRulesForContact(conn, CID)
+      expect(state.listed).toHaveLength(0)
+    }
+  )
+
+  it('does not add anyone to a campaign that sends to a recipient list', async () => {
+    state.campaigns[0] = { _id: NURTURE, status: 'Draft', recipientsType: 'list', recipientsListId: 'list-1' }
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(1)
-    expect(state.campaigns[0]!.status).toBe('Paused')
-    expect(enqueue).not.toHaveBeenCalled()
+    expect(state.listed).toHaveLength(0)
   })
 
-  it('does not enroll into a scheduled campaign', async () => {
-    state.campaigns[0]!.status = 'Scheduled'
-    await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(0)
-  })
-
-  it('does not enroll when an exclude rule protects the target campaign', async () => {
+  it('does not add when an exclude rule protects the target campaign', async () => {
     state.rules = [
       enrollNewLead,
       { ...excludeProcessing, statuses: ['category:new_active_leads'], campaignScope: 'selected', campaignIds: [NURTURE] }
     ]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(0)
+    expect(state.listed).toHaveLength(0)
   })
 
-  it('re-queues someone who was removed earlier when they enter the status again', async () => {
-    state.recipients = [{ _id: 'old', campaign: NURTURE, email: 'jane@example.com', status: 'aborted', error: 'Removed' }]
+  it('adds a person again when they re-enter the status after being removed', async () => {
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(1)
-    expect(state.recipients[0]).toMatchObject({ status: 'pending' })
-  })
-
-  it('does not re-send to someone who already received the campaign', async () => {
-    state.recipients = [{ _id: 'old', campaign: NURTURE, email: 'jane@example.com', status: 'sent' }]
+    state.contacts = [contact({ loanStatusKey: 'processing' })]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients[0]).toMatchObject({ status: 'sent' })
-    expect(enqueue).not.toHaveBeenCalled()
+    expect(state.listed).toHaveLength(0)
+    state.contacts = [contact({ loanStatusChangedAt: new Date('2026-11-12T00:00:00.000Z') })]
+    await applyStatusRulesForContact(conn, CID)
+    expect(state.listed).toHaveLength(1)
   })
 })
 
@@ -226,41 +231,87 @@ describe('removal (LQB Processing leaves promotions)', () => {
     state.contacts = [contact({ loanStatusKey: 'processing' })]
   })
 
-  it('removes still-queued sends from active campaigns, including the nurture campaign', async () => {
-    state.campaigns[0]!.status = 'Sending'
-    state.recipients = [
+  it('removes the person from every Draft campaign recipient list, leaving others alone', async () => {
+    state.listed = [
+      { _id: 'n1', campaign: NURTURE, contact: CID },
+      { _id: 'p1', campaign: PROMO, contact: CID },
+      { _id: 'p2', campaign: PROMO, contact: OID('d') }
+    ]
+    await applyStatusRulesForContact(conn, CID)
+    expect(state.listed.map((r) => r._id)).toEqual(['p2'])
+  })
+
+  it('aborts a still-queued send on a campaign that is already sending, paused or stopped', async () => {
+    state.campaigns[1]!.status = 'Sending'
+    state.campaigns[0]!.status = 'Paused'
+    state.ledger = [
       { _id: 'n1', campaign: NURTURE, email: 'jane@example.com', status: 'pending' },
       { _id: 'p1', campaign: PROMO, email: 'jane@example.com', status: 'pending' },
       { _id: 'p2', campaign: PROMO, email: 'other@example.com', status: 'pending' }
     ]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients.find((r) => r._id === 'n1')).toMatchObject({ status: 'aborted' })
-    expect(state.recipients.find((r) => r._id === 'p1')).toMatchObject({
+    expect(state.ledger.find((r) => r._id === 'n1')).toMatchObject({ status: 'aborted' })
+    expect(state.ledger.find((r) => r._id === 'p1')).toMatchObject({
       status: 'aborted',
       error: 'Removed by status rule: Pause during processing'
     })
-    expect(state.recipients.find((r) => r._id === 'p2')).toMatchObject({ status: 'pending' })
+    expect(state.ledger.find((r) => r._id === 'p2')).toMatchObject({ status: 'pending' })
     expect(finalize).toHaveBeenCalled()
   })
 
   it('never touches an email that was already sent or is in flight', async () => {
-    state.recipients = [
+    state.campaigns[1]!.status = 'Sending'
+    state.ledger = [
       { _id: 'p1', campaign: PROMO, email: 'jane@example.com', status: 'sent' },
       { _id: 'p2', campaign: PROMO, email: 'jane@example.com', status: 'sending' }
     ]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients.map((r) => r.status)).toEqual(['sent', 'sending'])
+    expect(state.ledger.map((r) => r.status)).toEqual(['sent', 'sending'])
   })
 
-  it('does not enroll the contact into the New Lead nurture campaign while in Processing', async () => {
+  it('does not add the contact to the New Lead nurture campaign while in Processing', async () => {
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients).toHaveLength(0)
+    expect(state.listed).toHaveLength(0)
   })
 
   it('a rule that is turned off removes nobody', async () => {
     state.rules = [{ ...excludeProcessing, enabled: false }]
-    state.recipients = [{ _id: 'p1', campaign: PROMO, email: 'jane@example.com', status: 'pending' }]
+    state.listed = [{ _id: 'p1', campaign: PROMO, contact: CID }]
     await applyStatusRulesForContact(conn, CID)
-    expect(state.recipients[0]).toMatchObject({ status: 'pending' })
+    expect(state.listed).toHaveLength(1)
+  })
+})
+
+describe('permission: nothing changes unless Status Automation is on for the tenant', () => {
+  beforeEach(() => {
+    state.active = false
+  })
+
+  it('does not add anyone when a status changes', async () => {
+    await applyStatusRulesForContact(conn, CID)
+    expect(state.listed).toHaveLength(0)
+  })
+
+  it('does not add anyone in a sync, even with "include existing"', async () => {
+    state.rules = [{ ...enrollNewLead, includeExisting: true }]
+    const res = await reconcileStatusRulesForConnection(conn)
+    expect(res).toEqual({ enrolled: 0, removed: 0 })
+    expect(state.listed).toHaveLength(0)
+  })
+
+  it('does not remove anyone from a campaign', async () => {
+    state.listed = [{ _id: 'p1', campaign: PROMO, contact: CID }]
+    state.contacts = [contact({ loanStatusKey: 'processing' })]
+    await applyStatusRulesForContact(conn, CID)
+    await removeExcludedContactsFromCampaigns(conn, state.rules as never, [
+      { id: CID, email: 'jane@example.com', loanStatusKey: 'processing', ownerEmail: '' }
+    ])
+    expect(state.listed).toHaveLength(1)
+  })
+
+  it('the enroll function itself refuses to change a campaign', async () => {
+    const res = await enrollContactsIntoCampaign(conn, NURTURE, [{ id: CID, email: 'jane@example.com' }])
+    expect(res.added).toBe(0)
+    expect(state.listed).toHaveLength(0)
   })
 })

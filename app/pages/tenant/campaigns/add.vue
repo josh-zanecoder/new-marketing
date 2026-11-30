@@ -916,7 +916,10 @@ import {
   isEmailShapedSenderDisplayName,
   resolveTypedCampaignSenderName
 } from '~~/shared/resolveTypedCampaignSenderName'
-import { campaignSaveMissingFieldsMessage } from '~~/shared/campaignSaveRequiredFields'
+import {
+  campaignSaveMissingFieldsMessage,
+  campaignSaveRecipientsSatisfied
+} from '~~/shared/campaignSaveRequiredFields'
 import { campaignRecipientsTypeForApi } from '~~/shared/campaignAdvancedRecipientFilters'
 import {
   CAMPAIGN_SCHEDULE_FAIL_SCHEDULE,
@@ -933,6 +936,7 @@ const {
   sessionUser,
   allowTenantEditSender,
   allowTenantLoRecipientLists,
+  allowTenantStatusCampaignRules,
   allowTenantAdvancedRecipientFiltering,
   allowTenantTemplateApproval,
   allowTenantGrapesBuilder,
@@ -2182,10 +2186,21 @@ async function submitTestEmail() {
 }
 
 /** Name, recipients, subject, and template — required to actually persist. */
+/**
+ * Saving a draft needs no recipients for tenants with the Status Automation permission: a rule
+ * adds people to the campaign later. Send / schedule still use `campaignFormComplete`.
+ */
+const recipientsSatisfiedForSave = computed(() =>
+  campaignSaveRecipientsSatisfied({
+    hasRecipients: recipientsComplete.value,
+    statusAutomationEnabled: allowTenantStatusCampaignRules.value === true
+  })
+)
+
 const readyToSaveCampaign = computed(
   () =>
     !!form.value.name?.trim()
-    && recipientsComplete.value
+    && recipientsSatisfiedForSave.value
     && subjectComplete.value
     && designComplete.value
 )
@@ -2207,7 +2222,7 @@ const saveCampaignActionDisabled = computed(
 function campaignSaveRequiredFlags() {
   return {
     hasName: !!form.value.name?.trim(),
-    hasRecipients: recipientsComplete.value,
+    hasRecipients: recipientsSatisfiedForSave.value,
     hasDesign: designComplete.value,
     hasSubject: subjectComplete.value
   }

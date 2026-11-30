@@ -5,7 +5,7 @@ import type { CampaignStatusRuleModel } from '@server/types/tenant/campaignStatu
 import { requireTenantStatusCampaignRules } from '@server/utils/requireTenantStatusCampaignRules'
 import { statusRuleVisibilityFilter } from '@server/utils/campaignStatusRules/statusRuleApi'
 
-/** Delete a rule. People already queued or sent stay as they are. */
+/** Delete a rule. People already added to a campaign stay there. */
 export default defineEventHandler(async (event) => {
   const { auth } = await requireTenantStatusCampaignRules(event)
   const id = getRouterParam(event, 'id') ?? ''

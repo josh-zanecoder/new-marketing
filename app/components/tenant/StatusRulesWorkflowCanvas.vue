@@ -4,6 +4,7 @@ import type {
   StatusRuleStatusOption
 } from '~/composables/useStatusRulesApi'
 import { canonicalLendingQbStatusKey } from '~~/shared/lendingQbStatusCategories'
+import { STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES } from '~~/shared/campaignStatusRules'
 
 export type WorkflowConnectPayload = {
   statusValue: string
@@ -97,7 +98,9 @@ function savePositions() {
 
 const exactStatuses = computed(() => props.statuses.filter((s) => s.kind === 'status'))
 const categoryStatuses = computed(() => props.statuses.filter((s) => s.kind === 'category'))
-const enrollableCampaigns = computed(() => props.campaigns.filter((c) => c.status !== 'Scheduled'))
+const enrollableCampaigns = computed(() =>
+  props.campaigns.filter((c) => (STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES as readonly string[]).includes(c.status))
+)
 
 /** Statuses nested under their marketing group; each status appears once. */
 const groupedPalette = computed(() => {
@@ -198,8 +201,8 @@ const graph = computed<{ nodes: CanvasNode[]; edges: CanvasEdge[] }>(() => {
         nodeMap.set(actionNodeId, {
           id: actionNodeId,
           nodeKind: 'stop_all',
-          title: 'Stop All Campaigns',
-          subtitle: 'Remove from queued sends',
+          title: 'Remove From All Campaigns',
+          subtitle: 'Remove from campaign recipients',
           x: pos.x,
           y: pos.y
         })
@@ -213,7 +216,7 @@ const graph = computed<{ nodes: CanvasNode[]; edges: CanvasEdge[] }>(() => {
           id: actionNodeId,
           nodeKind: 'stop_campaign',
           title: props.targetText(rule),
-          subtitle: 'Stop selected campaigns',
+          subtitle: 'Remove from selected campaigns',
           campaignId: rule.campaignIds[0] ?? '',
           x: pos.x,
           y: pos.y
@@ -332,7 +335,7 @@ function showIncompatibleHint(first: CanvasNode, second: CanvasNode) {
   if (first.nodeKind !== 'status' && second.nodeKind !== 'status') {
     connectHint.value = `"${first.title}" connects to a Status (like LQB Processing), not another campaign. Click a Status node on the left.`
   } else {
-    connectHint.value = 'Connect a Status node to a Campaign or Stop node.'
+    connectHint.value = 'Connect a Status node to a Campaign or Remove node.'
   }
 }
 
@@ -541,8 +544,8 @@ function addPaletteItem(item: PaletteDragItem, dropPos?: { x: number; y: number 
     node = {
       id,
       nodeKind: 'stop_all',
-      title: 'Stop All Campaigns',
-      subtitle: 'Remove from queued sends',
+      title: 'Remove From All Campaigns',
+      subtitle: 'Remove from campaign recipients',
       staged: true,
       x: dropPos?.x ?? freeRight.x,
       y: dropPos?.y ?? freeRight.y
@@ -561,7 +564,7 @@ function addPaletteItem(item: PaletteDragItem, dropPos?: { x: number; y: number 
       id,
       nodeKind: 'stop_campaign',
       title: item.name,
-      subtitle: 'Stop this campaign',
+      subtitle: 'Remove from this campaign',
       campaignId: item.id,
       staged: true,
       x: dropPos?.x ?? freeRight.x,
@@ -707,7 +710,7 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
           class="inline-flex items-center gap-2 rounded-sm bg-primary-600 px-3 py-1 font-medium text-white shadow-sm"
         >
           Connecting "{{ connectFromNode.title }}" → click a
-          {{ connectFromNode.nodeKind === 'status' ? 'Campaign or Stop node' : 'Status node' }}
+          {{ connectFromNode.nodeKind === 'status' ? 'Campaign or Remove node' : 'Status node' }}
           <button
             type="button"
             class="ml-1 rounded-sm bg-white/20 px-1.5 text-[11px] hover:bg-white/30"
@@ -873,7 +876,7 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
         >
           <div>
             <p class="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-              Stop / Exclude
+              Remove / Exclude
             </p>
             <button
               type="button"
@@ -886,11 +889,11 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
               <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-rose-600 text-xs font-bold text-white">
                 −
               </span>
-              <span class="truncate">Stop All Campaigns</span>
+              <span class="truncate">Remove From All Campaigns</span>
             </button>
             <details v-if="filteredCampaigns.length" class="mt-2 rounded-sm border border-rose-100 bg-white">
               <summary class="cursor-pointer px-2.5 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50/50">
-                Or stop a specific campaign…
+                Or remove from a specific campaign…
               </summary>
               <div class="space-y-1 border-t border-rose-100 p-1.5">
                 <button
@@ -906,7 +909,7 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
                   <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-rose-600 text-[10px] font-bold text-white">
                     −
                   </span>
-                  <span class="truncate">Stop {{ c.name }}</span>
+                  <span class="truncate">Remove from {{ c.name }}</span>
                 </button>
               </div>
             </details>
@@ -967,7 +970,7 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
               <p class="text-sm font-semibold text-zinc-900">Build your first connection</p>
               <p class="mt-1 text-xs text-zinc-500">
                 Drag a <strong>Status</strong> button and a <strong>Campaign</strong> (or
-                <strong>Stop All Campaigns</strong>) button from the left onto this canvas, then click both
+                <strong>Remove From All Campaigns</strong>) button from the left onto this canvas, then click both
                 nodes to connect them.
               </p>
             </div>
@@ -1050,9 +1053,9 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
                         : 'bg-rose-500'
                   "
                 />
-                <span>{{ edge.rule.kind === 'enroll' ? 'Add' : 'Stop' }}</span>
-                <span v-if="edge.rule.kind === 'enroll' && edge.rule.queue.sent > 0" class="text-[10px] opacity-75">
-                  · {{ edge.rule.queue.sent }} sent
+                <span>{{ edge.rule.kind === 'enroll' ? 'Add' : 'Remove' }}</span>
+                <span v-if="edge.rule.kind === 'enroll' && edge.rule.enrolledCount > 0" class="text-[10px] opacity-75">
+                  · {{ edge.rule.enrolledCount }} added
                 </span>
               </button>
 
@@ -1077,8 +1080,7 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
                   {{ edge.rule.name }}
                 </p>
                 <p v-if="edge.rule.kind === 'enroll'" class="px-2 pb-1 text-[11px] text-zinc-500">
-                  {{ edge.rule.queue.pending }} waiting · {{ edge.rule.queue.sent }} sent ·
-                  {{ edge.rule.queue.removed }} removed
+                  {{ edge.rule.enrolledCount }} in the campaign
                 </p>
                 <div class="my-1 border-t border-zinc-100" />
                 <button
@@ -1086,7 +1088,7 @@ const activeCount = computed(() => props.rules.filter((r) => r.enabled).length)
                   class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left font-medium text-zinc-700 hover:bg-zinc-100"
                   @click="selectedEdgeId = null; emit('toggle', edge.rule)"
                 >
-                  {{ edge.rule.enabled ? '⏸ Pause connection' : '▶ Turn on connection' }}
+                  {{ edge.rule.enabled ? '⏸ Pause connection' : '▶ Start connection' }}
                 </button>
                 <button
                   type="button"

@@ -34,8 +34,48 @@ describe('status-based campaign rules wiring', () => {
   it('send checks the current status when the queue is built and before each batch', () => {
     const send = read('server/services/send-campaign.service.ts')
     expect(send.match(/findStatusExcludedEmails/g)?.length).toBeGreaterThanOrEqual(3)
-    expect(send).toContain('isCampaignFedByStatusEnrollRule')
+    // A rule never owns the send: the owner can always send the campaign by hand.
+    expect(send).not.toContain('isCampaignFedByStatusEnrollRule')
     expect(send).toContain('CAMPAIGN_RECIPIENT_STATUS_ABORTED')
+  })
+
+  it('the engine only adds and removes recipients and never starts a send', () => {
+    const svc = read('server/services/campaignStatusRules.service.ts')
+    expect(svc).not.toMatch(/emailQueue|enqueueCampaignBatch|beginCampaignSend/)
+    expect(svc).toContain('ManualRecipient')
+    expect(svc).not.toMatch(/status:\s*'Sending'/)
+  })
+
+  it('rules can be paused, started and deleted, and a paused rule is never loaded by the engine', () => {
+    expect(read('server/utils/campaignStatusRules/statusRuleLoader.ts')).toMatch(/find\(\{ enabled: true \}\)/)
+    const page = read('app/pages/tenant/status-rules/index.vue')
+    expect(page).toContain("'Pause rule' : 'Start rule'")
+    expect(page).toContain('Delete rule')
+    expect(read('server/api/v1/tenant/status-rules/[id].delete.ts')).not.toMatch(/ManualRecipient|CampaignRecipient/)
+    expect(read('server/api/v1/tenant/status-rules/[id].patch.ts')).toContain('reconcileStatusRulesForConnection')
+  })
+
+  it('every status-rules API endpoint and the page require the Status Automation permission', () => {
+    for (const f of ['index.get', 'index.post', '[id].patch', '[id].delete', 'sync.post']) {
+      expect(read(`server/api/v1/tenant/status-rules/${f}.ts`)).toContain('requireTenantStatusCampaignRules')
+    }
+    expect(read('app/pages/tenant/status-rules/index.vue')).toContain('allowTenantStatusCampaignRules.value === true')
+    // /me only reports the flag when the tenant toggle AND the Marketing/OM role gate pass.
+    const me = read('server/tenant/tenant-me.ts')
+    expect(me).toMatch(/allowTenantStatusCampaignRules:\s*parseAllowTenantStatusCampaignRules[\s\S]*canRoleUseStatusCampaignRules/)
+  })
+
+  it('saving a campaign without recipients is only allowed through the permission flag', () => {
+    for (const f of ['app/pages/tenant/campaigns/add.vue', 'app/pages/tenant/campaigns/edit/[id].vue']) {
+      const src = read(f)
+      expect(src).toContain('allowTenantStatusCampaignRules')
+      expect(src).toMatch(/statusAutomationEnabled:\s*allowTenantStatusCampaignRules\.value/)
+    }
+  })
+
+  it('the engine writes recipients only behind the permission check', () => {
+    const svc = read('server/services/campaignStatusRules.service.ts')
+    expect(svc.match(/isStatusCampaignRulesActiveForConnection\(conn\)/g)?.length).toBeGreaterThanOrEqual(4)
   })
 
   it('a campaign fed by a rule cannot be deleted', () => {
