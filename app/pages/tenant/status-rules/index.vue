@@ -3,6 +3,7 @@ import StatusRulesWorkflowCanvas, {
   type WorkflowConnectPayload
 } from '~/components/tenant/StatusRulesWorkflowCanvas.vue'
 import { canonicalLendingQbStatusKey } from '~~/shared/lendingQbStatusCategories'
+import { STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES } from '~~/shared/campaignStatusRules'
 import type {
   StatusRuleBody,
   StatusRuleRow,
@@ -69,9 +70,9 @@ const statusLabel = computed(() => {
 })
 const categoryOptions = computed(() => (data.value?.statuses ?? []).filter((s) => s.kind === 'category'))
 const exactStatusOptions = computed(() => (data.value?.statuses ?? []).filter((s) => s.kind === 'status'))
-/** Campaigns a rule can feed: not scheduled (a scheduled campaign has its own send time). */
+/** Campaigns a rule can feed: drafts only. A rule fills the recipient list; you send the campaign yourself. */
 const enrollCampaigns = computed(() =>
-  (data.value?.campaigns ?? []).filter((c) => c.status !== 'Scheduled')
+  (data.value?.campaigns ?? []).filter((c) => (STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES as readonly string[]).includes(c.status))
 )
 
 function errorMessage(e: unknown, fallback: string): string {
@@ -122,7 +123,7 @@ function targetText(row: StatusRuleRow): string {
 async function toggle(row: StatusRuleRow) {
   try {
     await api.update(row.id, { enabled: !row.enabled })
-    toast.success(row.enabled ? 'Rule turned off' : 'Rule turned on')
+    toast.success(row.enabled ? 'Rule paused. Nobody is added or removed until you start it again.' : 'Rule started')
     await load()
   } catch (e) {
     toast.error(errorMessage(e, 'Could not change the rule'))
@@ -130,7 +131,7 @@ async function toggle(row: StatusRuleRow) {
 }
 
 async function remove(row: StatusRuleRow) {
-  if (!window.confirm(`Delete the rule "${row.name}"? People already queued or sent are not affected.`)) return
+  if (!window.confirm(`Delete the rule "${row.name}"? People already added to a campaign stay there.`)) return
   try {
     await api.remove(row.id)
     toast.success('Rule deleted')
@@ -143,7 +144,7 @@ async function remove(row: StatusRuleRow) {
 async function removeMany(rows: StatusRuleRow[]) {
   if (!rows.length) return
   const what = rows.length === 1 ? `the connection "${rows[0]!.name}"` : `${rows.length} connections`
-  if (!window.confirm(`Delete ${what}? People already queued or sent are not affected.`)) return
+  if (!window.confirm(`Delete ${what}? People already added to a campaign stay there.`)) return
   try {
     for (const row of rows) await api.remove(row.id)
     toast.success(rows.length === 1 ? 'Rule deleted' : `${rows.length} rules deleted`)
@@ -158,7 +159,7 @@ async function syncNow() {
   try {
     const r = await api.syncNow()
     toast.success(
-      `Synced: ${r.enrolled + r.reopened} added to campaigns, ${r.removed} removed from queued sends`
+      `Synced: ${r.enrolled} added to campaigns, ${r.removed} removed from campaigns`
     )
     await load()
   } catch (e) {
@@ -169,6 +170,11 @@ async function syncNow() {
 }
 
 // ----- create / edit -----
+/**
+ * New "add to campaign" rules also pick up people who are already in the status (for example the
+ * leads you already have), so the campaign is not empty until the next status change.
+ */
+const INCLUDE_EXISTING_BY_DEFAULT = true
 const modalOpen = ref(false)
 const saving = ref(false)
 const formError = ref('')
@@ -181,7 +187,7 @@ const form = reactive({
   campaignId: '',
   campaignScope: 'all' as 'all' | 'selected',
   campaignIds: [] as string[],
-  includeExisting: false,
+  includeExisting: INCLUDE_EXISTING_BY_DEFAULT,
   enabled: true
 })
 
@@ -196,7 +202,7 @@ function openCreate(kind: 'enroll' | 'exclude') {
     campaignId: '',
     campaignScope: 'all',
     campaignIds: [],
-    includeExisting: false,
+    includeExisting: INCLUDE_EXISTING_BY_DEFAULT,
     enabled: true
   })
   modalOpen.value = true
@@ -250,6 +256,14 @@ const shownCategories = computed(() => categoryOptions.value.filter((o) => match
 const selectedLabels = computed(() =>
   form.statuses.map((s) => statusLabel.value.get(s) ?? s.replace(/^(category|status):/, ''))
 )
+/** People already in the picked statuses (a status inside a picked group is not counted twice). */
+const existingPeopleCount = computed(() => {
+  const picked = (data.value?.statuses ?? []).filter((o) => form.statuses.includes(o.value))
+  const pickedGroups = new Set(picked.filter((o) => o.kind === 'category').map((o) => o.category))
+  return picked
+    .filter((o) => o.kind === 'category' || !o.category || !pickedGroups.has(o.category))
+    .reduce((sum, o) => sum + (o.count ?? 0), 0)
+})
 const campaignNameById = (id: string) => data.value?.campaigns.find((c) => c.id === id)?.name ?? ''
 
 /** Plain-language sentence shown above the Save button so people can check what the rule does. */
@@ -260,13 +274,13 @@ const summary = computed(() => {
     const lead = form.includeExisting
       ? `Everyone who is already ${when}, and anyone who becomes ${when} later, is`
       : `Whenever a contact\u2019s status becomes ${when}, they are`
-    return `${lead} added to "${name}", and the campaign sends to them (once per person).`
+    return `${lead} added to the recipients of "${name}". You send the campaign yourself.`
   }
   const scope =
     form.campaignScope === 'all'
       ? 'every campaign'
       : form.campaignIds.map(campaignNameById).filter(Boolean).join(', ') || '(pick campaigns)'
-  return `While a contact\u2019s status is ${when}, they are taken out of the queue for ${scope} and nothing is sent to them. When their status changes, they are eligible again.`
+  return `While a contact\u2019s status is ${when}, they are taken out of the recipients of ${scope}. When their status changes, they can be added again.`
 })
 
 const missing = computed(() => {
@@ -313,7 +327,7 @@ async function save() {
     toast.success(
       wasEditing
         ? 'Rule saved.'
-        : `Rule created. You can see it in the "${form.kind === 'enroll' ? 'Add to campaign' : 'Stop sending'}" list below.`
+        : `Rule created. You can see it in the "${form.kind === 'enroll' ? 'Add to campaign' : 'Remove from campaign'}" list below.`
     )
     await load()
   } catch (e) {
@@ -341,7 +355,7 @@ async function handleWorkflowConnect(payload: WorkflowConnectPayload) {
     campaignId: payload.kind === 'enroll' ? payload.campaignId ?? '' : '',
     campaignScope: payload.kind === 'exclude' && payload.campaignId ? 'selected' : 'all',
     campaignIds: payload.kind === 'exclude' && payload.campaignId ? [payload.campaignId] : [],
-    includeExisting: false
+    includeExisting: payload.kind === 'enroll' && INCLUDE_EXISTING_BY_DEFAULT
   }
   connecting.value = true
   try {
@@ -360,7 +374,7 @@ async function handleWorkflowConnect(payload: WorkflowConnectPayload) {
       campaignId: body.campaignId ?? '',
       campaignScope: body.campaignScope ?? 'all',
       campaignIds: [...(body.campaignIds ?? [])],
-      includeExisting: false,
+      includeExisting: body.includeExisting === true,
       enabled: true
     })
     modalOpen.value = true
@@ -379,9 +393,9 @@ const sections = computed(() => [
   },
   {
     kind: 'exclude' as const,
-    title: 'Stop sending',
-    help: 'These rules keep people out of campaigns while they are in a status.',
-    empty: 'No rules yet. Click "Stop campaigns" above to create one.',
+    title: 'Remove from campaign',
+    help: 'These rules take people out of a campaign\u2019s recipients while they are in a status.',
+    empty: 'No rules yet. Click "Remove from campaigns" above to create one.',
     rows: excludeRules.value
   }
 ])
@@ -399,8 +413,8 @@ const sections = computed(() => [
           Status Automation
         </h1>
         <p class="max-w-2xl text-sm text-zinc-500 sm:text-[15px]">
-          Send the right emails to the right people automatically, based on where their loan is in
-          LendingQB. No manual list building.
+          Automatically add people to a campaign, and take them out again, based on where their loan is in
+          LendingQB. No manual list building. You review the recipients and send the campaign yourself.
         </p>
       </div>
       <div class="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
@@ -524,8 +538,8 @@ const sections = computed(() => [
           <span class="flex h-6 w-6 items-center justify-center rounded-sm bg-primary-600 text-xs font-bold text-white">1</span>
           <p class="mt-2 text-sm font-semibold text-zinc-900">Make a campaign first</p>
           <p class="mt-1 text-xs text-zinc-600">
-            Create the email campaign you want people to receive, with an approved template and a sender.
-            Leave it as a draft.
+            Create the email campaign you want people to receive and leave it as a draft. Rules fill its
+            recipients; you send it yourself when you are ready.
             <NuxtLink to="/tenant/campaigns/add" class="font-medium text-primary-700 underline">
               Create a campaign
             </NuxtLink>
@@ -535,8 +549,8 @@ const sections = computed(() => [
           <span class="flex h-6 w-6 items-center justify-center rounded-sm bg-primary-600 text-xs font-bold text-white">2</span>
           <p class="mt-2 text-sm font-semibold text-zinc-900">Create a rule</p>
           <p class="mt-1 text-xs text-zinc-600">
-            Click <strong>Add to a campaign</strong> to start emailing people in a status, or
-            <strong>Stop campaigns</strong> to protect people who should not get promotions.
+            Click <strong>Add to a campaign</strong> to collect the people in a status, or
+            <strong>Remove from campaigns</strong> to take out people who should not get promotions.
           </p>
         </li>
         <li class="rounded-sm bg-white p-4 shadow-sm">
@@ -544,7 +558,7 @@ const sections = computed(() => [
           <p class="mt-2 text-sm font-semibold text-zinc-900">Let it run</p>
           <p class="mt-1 text-xs text-zinc-600">
             Your rule shows up in the list below. When a loan status changes in LendingQB, the rule acts by
-            itself. Use the toggle on a rule to pause it any time.
+            itself. Use the toggle on a rule to pause or start it, and the bin icon to delete it.
           </p>
         </li>
       </ol>
@@ -556,14 +570,14 @@ const sections = computed(() => [
             "Lead nurturing" campaign.
           </li>
           <li>
-            <strong>Stop sending:</strong> while status is <em>LQB Processing</em> → keep out of every
-            promotional campaign.
+            <strong>Remove from campaign:</strong> while status is <em>LQB Processing</em> → take out of every
+            draft campaign.
           </li>
         </ul>
         <p class="mt-2 text-xs text-zinc-500">
-          Good to know: each person is added to a campaign only once, rules only react to status changes
-          made after you turn them on (unless you choose otherwise), and emails already sent are never
-          taken back.
+          Good to know: each person is added to a campaign only once, a new rule also adds people who are
+          already in the status (you can switch that off in the rule), and nothing is ever sent
+          automatically. Only Draft campaigns can receive people.
         </p>
       </div>
     </section>
@@ -580,7 +594,7 @@ const sections = computed(() => [
     <section class="grid gap-3 sm:grid-cols-2" aria-label="Create a rule">
       <div class="flex flex-col justify-between rounded border border-emerald-200 bg-emerald-50/50 p-5">
         <div>
-          <h2 class="text-base font-semibold text-emerald-900">Start emailing people</h2>
+          <h2 class="text-base font-semibold text-emerald-900">Add people to a campaign</h2>
           <p class="mt-1 text-sm text-emerald-900/80">
             When someone's status changes (for example to <em>New Lead</em>), add them to a campaign
             automatically.
@@ -596,10 +610,10 @@ const sections = computed(() => [
       </div>
       <div class="flex flex-col justify-between rounded border border-rose-200 bg-rose-50/50 p-5">
         <div>
-          <h2 class="text-base font-semibold text-rose-900">Stop emailing people</h2>
+          <h2 class="text-base font-semibold text-rose-900">Remove people from a campaign</h2>
           <p class="mt-1 text-sm text-rose-900/80">
-            While someone is in a status (for example <em>LQB Processing</em>), keep them out of
-            campaigns so they don't get the wrong message.
+            While someone is in a status (for example <em>LQB Processing</em>), take them out of
+            a campaign's recipients so they don't get the wrong message.
           </p>
         </div>
         <button
@@ -607,7 +621,7 @@ const sections = computed(() => [
           class="mt-4 inline-flex h-9 w-fit items-center rounded-sm border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
           @click="openCreate('exclude')"
         >
-          + Stop campaigns
+          + Remove from campaigns
         </button>
       </div>
     </section>
@@ -651,7 +665,7 @@ const sections = computed(() => [
                     class="rounded-sm px-2 py-0.5 text-xs font-semibold"
                     :class="row.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-600'"
                   >
-                    {{ row.enabled ? 'Running' : 'Paused (off)' }}
+                    {{ row.enabled ? 'Running' : 'Paused' }}
                   </span>
                 </div>
 
@@ -679,16 +693,13 @@ const sections = computed(() => [
                 </p>
 
                 <p v-if="row.kind === 'enroll'" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
-                  <span><strong class="text-zinc-800">{{ row.queue.pending }}</strong> waiting to send</span>
-                  <span><strong class="text-zinc-800">{{ row.queue.sent }}</strong> sent</span>
-                  <span><strong class="text-zinc-800">{{ row.queue.removed }}</strong> removed</span>
-                  <span><strong class="text-zinc-800">{{ row.queue.failed }}</strong> failed</span>
+                  <span><strong class="text-zinc-800">{{ row.enrolledCount }}</strong> in the campaign</span>
                 </p>
                 <p
-                  v-if="row.kind === 'enroll' && row.queue.pending > 0 && (row.campaignStatus === 'Paused' || row.campaignStatus === 'Stopped')"
+                  v-if="row.kind === 'enroll' && row.campaignStatus && row.campaignStatus !== 'Draft'"
                   class="rounded-sm bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800"
                 >
-                  {{ row.queue.pending }} waiting. Nothing is sent while the campaign is {{ row.campaignStatus }}. Resume the campaign to send them.
+                  This campaign is {{ row.campaignStatus }}, so no new people are added. Rules only add people to a Draft campaign.
                 </p>
                 <p v-if="row.kind === 'enroll' && row.includeExisting" class="text-xs text-zinc-500">
                   Also includes contacts who were already in this status.
@@ -707,7 +718,7 @@ const sections = computed(() => [
                   type="button"
                   role="switch"
                   :aria-checked="row.enabled"
-                  :aria-label="row.enabled ? 'Turn rule off' : 'Turn rule on'"
+                  :aria-label="row.enabled ? 'Pause rule' : 'Start rule'"
                   :title="row.enabled ? 'Click to pause this rule' : 'Click to start this rule'"
                   class="relative mr-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
                   :class="row.enabled ? 'bg-emerald-500' : 'bg-zinc-300'"
@@ -736,7 +747,7 @@ const sections = computed(() => [
                 <button
                   type="button"
                   class="inline-flex h-8 w-8 items-center justify-center rounded-sm text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
-                  title="Delete rule"
+                  title="Delete rule (people already added stay in the campaign)"
                   aria-label="Delete rule"
                   @click="remove(row)"
                 >
@@ -776,8 +787,8 @@ const sections = computed(() => [
         <p class="mt-1 text-sm text-zinc-500">
           {{
             form.kind === 'enroll'
-              ? 'Fill in the steps below. Nothing is sent until the rule is on.'
-              : 'Fill in the steps below. This only removes people who are still waiting; emails already sent stay sent.'
+              ? 'Fill in the steps below. People are added to the campaign\u2019s recipients. Nothing is sent automatically.'
+              : 'Fill in the steps below. This takes people out of the campaign\u2019s recipients; emails already sent stay sent.'
           }}
         </p>
 
@@ -862,7 +873,7 @@ const sections = computed(() => [
           <section v-if="form.kind === 'enroll'">
             <h3 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
               <span class="flex h-5 w-5 items-center justify-center rounded-sm bg-primary-600 text-xs text-white">2</span>
-              Which campaign should they receive?
+              Which campaign should they be added to?
             </h3>
             <select
               v-model="form.campaignId"
@@ -877,15 +888,15 @@ const sections = computed(() => [
               then come back.
             </p>
             <p class="mt-1 text-xs text-zinc-500">
-              The campaign needs an approved email template and a sender. Scheduled campaigns can't be used
-              because they already have their own send time.
+              Only Draft campaigns are listed. The rule adds people to its recipients; you send the campaign
+              yourself when you are ready.
             </p>
           </section>
 
           <section v-else>
             <h3 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
               <span class="flex h-5 w-5 items-center justify-center rounded-sm bg-primary-600 text-xs text-white">2</span>
-              Which campaigns should they be kept out of?
+              Which campaigns should they be removed from?
             </h3>
             <div class="mt-2 space-y-2 text-sm">
               <label class="flex items-start gap-2">
@@ -915,7 +926,7 @@ const sections = computed(() => [
               </label>
             </div>
             <p class="mt-2 text-xs text-zinc-500">
-              Tip: a campaign that an "Add to campaign" rule feeds for the same status is never blocked by
+              Tip: a campaign that an "Add to campaign" rule feeds for the same status is never emptied by
               "All campaigns".
             </p>
           </section>
@@ -928,18 +939,26 @@ const sections = computed(() => [
             </h3>
             <div class="mt-2 space-y-2 text-sm">
               <label class="flex items-start gap-2">
-                <input v-model="form.includeExisting" type="radio" :value="false" class="mt-1">
+                <input v-model="form.includeExisting" type="radio" :value="true" class="mt-1">
                 <span>
-                  <span class="font-medium text-zinc-800">Only people whose status changes from now on (recommended)</span>
-                  <span class="block text-xs text-zinc-500">Safe: nobody gets an email just because the rule was created.</span>
+                  <span class="font-medium text-zinc-800">
+                    Everyone already in this status, and anyone who changes later (recommended)
+                  </span>
+                  <span v-if="existingPeopleCount > 0" class="block text-xs text-amber-700">
+                    {{ existingPeopleCount }} {{ existingPeopleCount === 1 ? 'person is' : 'people are' }}
+                    already in this status. They are added to the campaign's recipients as soon as the rule is on.
+                  </span>
+                  <span v-else class="block text-xs text-zinc-500">
+                    Anyone already in this status is added as soon as the rule is on.
+                  </span>
                 </span>
               </label>
               <label class="flex items-start gap-2">
-                <input v-model="form.includeExisting" type="radio" :value="true" class="mt-1">
+                <input v-model="form.includeExisting" type="radio" :value="false" class="mt-1">
                 <span>
-                  <span class="font-medium text-zinc-800">Also everyone who is already in this status</span>
-                  <span class="block text-xs text-amber-700">
-                    Careful: this emails all of them as soon as the rule is on.
+                  <span class="font-medium text-zinc-800">Only people whose status changes from now on</span>
+                  <span class="block text-xs text-zinc-500">
+                    Nobody gets an email either way; you send the campaign yourself.
                   </span>
                 </span>
               </label>

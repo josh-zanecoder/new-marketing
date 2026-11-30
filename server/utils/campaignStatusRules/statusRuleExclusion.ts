@@ -9,6 +9,8 @@ import { findExcludingRule } from '~~/shared/campaignStatusRules'
 const EMAIL_CHUNK = 1000
 
 export type StatusContactSlim = {
+  /** Contact id (string); empty when the query did not select it. */
+  id: string
   email: string
   loanStatusKey?: string
   loanStatusUpdatedAt?: Date | null
@@ -16,10 +18,12 @@ export type StatusContactSlim = {
 }
 
 export function slimStatusContact(
-  c: Pick<ContactLean, 'email' | 'loanStatusKey' | 'loanStatusUpdatedAt' | 'metadata'>
+  c: Pick<ContactLean, 'email' | 'loanStatusKey' | 'loanStatusUpdatedAt' | 'metadata'> &
+    Partial<Pick<ContactLean, '_id'>>
 ): StatusContactSlim {
   const owner = (c.metadata as { ownerEmail?: unknown } | undefined)?.ownerEmail
   return {
+    id: c._id ? String(c._id) : '',
     email: normalizeMarketingEmail(c.email),
     loanStatusKey: c.loanStatusKey,
     loanStatusUpdatedAt: c.loanStatusUpdatedAt ?? null,
@@ -70,14 +74,4 @@ export async function findStatusExcludedEmails(
     }
   }
   return out
-}
-
-/** True when an enabled enroll rule feeds this campaign (so it must not be sent/rebuilt by hand). */
-export async function isCampaignFedByStatusEnrollRule(
-  conn: Connection,
-  campaignId: string
-): Promise<boolean> {
-  if (!(await isStatusCampaignRulesActiveForConnection(conn))) return false
-  const rules = await loadEnabledStatusRules(conn)
-  return rules.some((r) => r.kind === 'enroll' && String(r.campaignId) === String(campaignId))
 }

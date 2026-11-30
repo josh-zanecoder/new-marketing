@@ -10,6 +10,21 @@ export type CampaignSaveRequiredFlags = {
   hasSubject: boolean
 }
 
+/**
+ * Saving a campaign (draft) does not need recipients when the tenant can use Status Automation:
+ * a rule fills the campaign's recipients later, so the campaign has to exist first. Sending and
+ * scheduling still need recipients and do not use this.
+ *
+ * `statusAutomationEnabled` is the `allowTenantStatusCampaignRules` tenant permission, which the
+ * server already limits to Marketing and Operations Manager roles.
+ */
+export function campaignSaveRecipientsSatisfied(params: {
+  hasRecipients: boolean
+  statusAutomationEnabled: boolean
+}): boolean {
+  return params.hasRecipients || params.statusAutomationEnabled === true
+}
+
 /** Labels for incomplete required campaign-save fields (stable display order). */
 export function missingCampaignSaveFieldLabels(
   flags: CampaignSaveRequiredFlags

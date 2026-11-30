@@ -15,7 +15,8 @@ export type StatusRuleRow = {
   lastError: string
   campaignName: string
   campaignStatus: string
-  queue: { pending: number; sent: number; removed: number; failed: number }
+  /** People currently listed on the campaign this rule feeds. */
+  enrolledCount: number
 }
 
 export type StatusRuleStatusOption = {
@@ -60,7 +61,7 @@ export function useStatusRulesApi() {
     remove: (id: string) =>
       $fetch<{ ok: boolean }>(`${base}/${id}`, tenantFetchInit({ method: 'DELETE' })),
     syncNow: () =>
-      $fetch<{ ok: boolean; enrolled: number; reopened: number; removed: number }>(
+      $fetch<{ ok: boolean; enrolled: number; removed: number }>(
         `${base}/sync`,
         tenantFetchInit({ method: 'POST', timeout: 120000 })
       )

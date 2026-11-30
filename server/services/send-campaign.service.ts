@@ -28,10 +28,7 @@ import {
   recipientEmailsForCampaign
 } from '../utils/emailMerge/campaignAudience'
 import { findUnsubscribedNormalizedEmails } from '../utils/contact/marketableContact'
-import {
-  findStatusExcludedEmails,
-  isCampaignFedByStatusEnrollRule
-} from '../utils/campaignStatusRules/statusRuleExclusion'
+import { findStatusExcludedEmails } from '../utils/campaignStatusRules/statusRuleExclusion'
 import { rebuildRecipientListMembershipById } from '../utils/recipient/syncContactRecipientListMembership'
 import { isCampaignLiveListAudience } from '../../shared/campaignAdvancedRecipientFilters'
 import {
@@ -499,16 +496,6 @@ export async function beginCampaignSend(
   })
   if (inFlight > 0 || campaign.status === 'Sending') {
     throw createError({ statusCode: 400, message: 'Campaign has already been queued for sending' })
-  }
-
-  // A campaign fed by a status rule keeps its queue as the enrollment ledger; a manual
-  // "send to everyone" would wipe it and could mail people the rule has not enrolled.
-  if (await isCampaignFedByStatusEnrollRule(conn, campaignId)) {
-    throw createError({
-      statusCode: 409,
-      message:
-        'This campaign is fed by a status automation rule. Turn that rule off to send it manually.'
-    })
   }
 
   await (CampaignRecipient as CampaignRecipientModel).deleteMany({ campaign: campaignId })

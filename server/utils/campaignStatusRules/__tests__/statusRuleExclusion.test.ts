@@ -23,7 +23,7 @@ vi.mock('../statusCampaignRulesFeature', () => ({
 }))
 vi.mock('../statusRuleLoader', () => ({ loadEnabledStatusRules: async () => state.rules }))
 
-import { findStatusExcludedEmails, isCampaignFedByStatusEnrollRule } from '../statusRuleExclusion'
+import { findStatusExcludedEmails } from '../statusRuleExclusion'
 
 const conn = { name: 'db' } as never
 const CAMPAIGN = 'b'.repeat(24)
@@ -69,15 +69,5 @@ describe('findStatusExcludedEmails (send-time guard)', () => {
   it('returns nothing when there is no exclude rule', async () => {
     state.rules = []
     expect((await findStatusExcludedEmails(conn, CAMPAIGN, ['jane@x.com'])).size).toBe(0)
-  })
-})
-
-describe('isCampaignFedByStatusEnrollRule', () => {
-  it('is true only for a campaign an enabled enroll rule feeds, while the feature is on', async () => {
-    state.rules = [{ id: 'e', name: 'n', kind: 'enroll', enabled: true, statuses: ['category:on_hold'], campaignId: CAMPAIGN }]
-    expect(await isCampaignFedByStatusEnrollRule(conn, CAMPAIGN)).toBe(true)
-    expect(await isCampaignFedByStatusEnrollRule(conn, 'c'.repeat(24))).toBe(false)
-    state.active = false
-    expect(await isCampaignFedByStatusEnrollRule(conn, CAMPAIGN)).toBe(false)
   })
 })

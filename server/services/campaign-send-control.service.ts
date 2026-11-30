@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Connection, Model } from 'mongoose'
+import type { Connection } from 'mongoose'
 import { getTenantClientModels } from '../models/tenant/tenantClientModels'
 import type { CampaignLean, CampaignModel } from '../types/tenant/campaign.model'
 import type { CampaignRecipientModel } from '../types/tenant/campaignRecipient.model'
@@ -276,7 +276,7 @@ export async function restartCampaignSend(
   }
 
   const models = getTenantClientModels(conn)
-  const { Campaign, CampaignRecipient, CampaignStatusRule } = models
+  const { Campaign, CampaignRecipient } = models
   const campaignScope = mergeTenantOwnerEmailScopeFilter({ _id: campaignId }, options?.auth)
 
   const campaign = await (Campaign as CampaignModel)
@@ -288,19 +288,6 @@ export async function restartCampaignSend(
     throw createError({
       statusCode: 400,
       message: 'Only paused or stopped campaigns can be sent again'
-    })
-  }
-
-  // A campaign a status rule feeds: "send again" would re-email everyone already sent. Refuse it
-  // (resume still works and only sends people who have not received it yet).
-  const feeding = await (CampaignStatusRule as Model<{ name: string }>)
-    .findOne({ kind: 'enroll', enabled: true, campaignId: String(campaignId) })
-    .select('name')
-    .lean<{ name: string } | null>()
-  if (feeding) {
-    throw createError({
-      statusCode: 409,
-      message: `This campaign is used by the status automation rule "${feeding.name}", so it cannot be sent again to everyone. Use Resume instead.`
     })
   }
 

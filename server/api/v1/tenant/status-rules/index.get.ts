@@ -6,7 +6,7 @@ import type {
   CampaignStatusRuleLean,
   CampaignStatusRuleModel
 } from '@server/types/tenant/campaignStatusRule.model'
-import type { CampaignRecipientModel } from '@server/types/tenant/campaignRecipient.model'
+import type { ManualRecipientModel } from '@server/types/tenant/manualRecipient.model'
 import { requireTenantStatusCampaignRules } from '@server/utils/requireTenantStatusCampaignRules'
 import { getStatusCampaignRulesFeatureState } from '@server/utils/campaignStatusRules/statusCampaignRulesFeature'
 import {
@@ -30,14 +30,14 @@ const MAX_CAMPAIGNS = 500
 const MAX_STATUS_OPTIONS = 100
 
 /**
- * Status Automation page data: the caller's rules (with queue counts for the campaign each enroll
- * rule feeds), the campaigns they can pick, and the statuses they can pick (the five marketing
+ * Status Automation page data: the caller's rules (with how many people are listed on the campaign each
+ * enroll rule feeds), the campaigns they can pick, and the statuses they can pick (the five marketing
  * categories plus every LendingQB status seen on their contacts).
  */
 export default defineEventHandler(async (event) => {
   const { auth, dbName } = await requireTenantStatusCampaignRules(event)
   const conn = await getTenantConnectionFromEvent(event)
-  const { CampaignStatusRule, Campaign, CampaignRecipient, Contact } = getTenantClientModels(conn)
+  const { CampaignStatusRule, Campaign, ManualRecipient, Contact } = getTenantClientModels(conn)
   const feature = await getStatusCampaignRulesFeatureState(dbName)
 
   const [ruleDocs, campaignDocs, statusRows] = await Promise.all([
@@ -68,21 +68,16 @@ export default defineEventHandler(async (event) => {
   const feedIds = [
     ...new Set(ruleDocs.filter((r) => r.kind === 'enroll' && r.campaignId).map((r) => String(r.campaignId)))
   ]
-  const counts = new Map<string, Record<string, number>>()
+  const enrolledCounts = new Map<string, number>()
   if (feedIds.length) {
-    const rows = await (CampaignRecipient as CampaignRecipientModel).aggregate<{
-      _id: { campaign: unknown; status: string }
+    const rows = await (ManualRecipient as ManualRecipientModel).aggregate<{
+      _id: unknown
       n: number
     }>([
       { $match: { campaign: { $in: feedIds.map((id) => new mongoose.Types.ObjectId(id)) } } },
-      { $group: { _id: { campaign: '$campaign', status: '$status' }, n: { $sum: 1 } } }
+      { $group: { _id: '$campaign', n: { $sum: 1 } } }
     ])
-    for (const row of rows) {
-      const id = String(row._id.campaign)
-      const bucket = counts.get(id) ?? {}
-      bucket[row._id.status] = row.n
-      counts.set(id, bucket)
-    }
+    for (const row of rows) enrolledCounts.set(String(row._id), row.n)
   }
 
   // Fold LendingQB spellings into one item per status ("Lead New" and "New Lead" are one status).
@@ -135,17 +130,11 @@ export default defineEventHandler(async (event) => {
     },
     rules: ruleDocs.map((doc) => {
       const campaign = doc.campaignId ? campaignName.get(String(doc.campaignId)) : undefined
-      const c = doc.campaignId ? counts.get(String(doc.campaignId)) ?? {} : {}
       return {
         ...statusRuleToResponse(doc),
         campaignName: campaign?.name ?? '',
         campaignStatus: campaign?.status ?? '',
-        queue: {
-          pending: (c.pending ?? 0) + (c.sending ?? 0),
-          sent: c.sent ?? 0,
-          removed: (c.aborted ?? 0) + (c.cancelled ?? 0),
-          failed: c.failed ?? 0
-        }
+        enrolledCount: doc.campaignId ? enrolledCounts.get(String(doc.campaignId)) ?? 0 : 0
       }
     }),
     campaigns: campaignDocs.map((c) => ({ id: String(c._id), name: c.name, status: c.status })),
