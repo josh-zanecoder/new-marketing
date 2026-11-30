@@ -86,4 +86,21 @@ describe('buildContactEngagementTimeline', () => {
     expect(events[0]?.label).toBe('Bounced')
     expect(events[0]?.reason).toBe('Mailbox full')
   })
+
+  it('shows button clicks once, without the provider copy that has no link', () => {
+    const { events, summary } = buildContactEngagementTimeline([
+      { id: '1', event: 'clicks', eventAt: '2026-11-29T14:31:02.000Z', messageId: 'ses-1', campaignId: 'camp-1', link: '' },
+      {
+        id: '2',
+        event: 'cta_clicks',
+        eventAt: '2026-11-29T14:31:02.353Z',
+        messageId: 'cta:abc',
+        campaignId: 'camp-1',
+        link: 'https://example.com/apply?md_cta=c3'
+      },
+      { id: '3', event: 'clicks', eventAt: '2026-11-29T14:40:00.000Z', messageId: 'ses-2', campaignId: 'camp-2', link: '' }
+    ])
+    expect(events.filter((row) => row.kind === 'clicked').map((row) => row.id)).toEqual(['3', '2'])
+    expect(summary.clicked).toBe(2)
+  })
 })

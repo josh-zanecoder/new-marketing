@@ -17,6 +17,14 @@ import {
   updateEmailTemplateHtmlImageLayout
 } from '~~/shared/utils/emailTemplateHtmlImages'
 import {
+  EMAIL_IMAGE_ALIGN_OPTIONS,
+  type EmailImageAlign
+} from '~~/shared/constants/emailImageAlign'
+import {
+  readEmailTemplateHtmlImageAlign,
+  updateEmailTemplateHtmlImageAlign
+} from '~~/shared/utils/emailTemplateImageAlign'
+import {
   EMAIL_BLOCK_OPTIONS,
   duplicateEmailBlock,
   emailTemplateContentWidth,
@@ -70,6 +78,11 @@ import {
   type EmailTextDecoration,
   type EmailTextStylePatch
 } from '~~/shared/utils/emailTemplateSections'
+import {
+  selectionClearOnSidePanelChange,
+  toggleSelectionId,
+  type EmailBuilderSidePanel
+} from '~~/shared/utils/emailTemplateBuilderSelection'
 
 const TEXT_ALIGN_OPTIONS: { value: EmailTextAlign; label: string }[] = [
   { value: 'left', label: 'Left' },
@@ -133,7 +146,10 @@ const selectedHosted = computed(() =>
 )
 const previewDropActive = ref(false)
 const replacePickerOpen = ref(false)
-const sidePanel = ref<'add' | 'layout' | 'email' | 'uploads'>('layout')
+/** Blank / editable builders open on Add so Title, Paragraph, Button, rows are visible immediately. */
+const sidePanel = ref<'add' | 'layout' | 'email' | 'uploads'>(
+  props.canEditText ? 'add' : 'layout'
+)
 const selectedPart = ref<number | null>(null)
 const selectedTextIndex = ref<number | null>(null)
 const textSplitHint = ref<number | null>(null)
@@ -245,14 +261,47 @@ function visibleSectionPart(part: number): number {
   return containers[0]?.part ?? mapped
 }
 
-function selectSectionFromCanvas(part: number) {
-  const visible = visibleSectionPart(part)
-  selectedPart.value = visible
-  // While an upload is selected, clicking the email picks where it goes.
-  if (sidePanel.value === 'uploads' && selectedHosted.value) {
+function clearSectionSelection() {
+  if (selectedPart.value == null && selectedTextIndex.value == null) {
     paintArrangeOutline()
     return
   }
+  selectedPart.value = null
+  selectedTextIndex.value = null
+  const doc = frameRef.value?.contentDocument
+  doc?.getElementById('email-builder-section-resize')?.remove()
+  doc?.getElementById('email-builder-parent-resize')?.remove()
+  paintArrangeOutline()
+}
+
+function clearImageSelection() {
+  if (selectedIndex.value == null && !replacePickerOpen.value) {
+    const doc = frameRef.value?.contentDocument
+    doc?.getElementById('email-builder-handles')?.remove()
+    return
+  }
+  selectedIndex.value = null
+  imageUrl.value = ''
+  replacePickerOpen.value = false
+  markImages()
+}
+
+/** Select a section from the canvas. Pass `toggle: false` after drag so a re-select does not clear. */
+function selectSectionFromCanvas(part: number, options?: { toggle?: boolean }) {
+  const visible = visibleSectionPart(part)
+  // While an upload is selected, clicking the email picks where it goes.
+  if (sidePanel.value === 'uploads' && selectedHosted.value) {
+    selectedPart.value = visible
+    paintArrangeOutline()
+    return
+  }
+  const allowToggle = options?.toggle !== false
+  if (allowToggle && selectedPart.value === visible && sidePanel.value === 'layout') {
+    clearSectionSelection()
+    return
+  }
+  clearImageSelection()
+  selectedPart.value = visible
   sidePanel.value = 'layout'
   templatesOpen.value = false
   void nextTick(() => {
@@ -265,6 +314,7 @@ function selectSectionFromCanvas(part: number) {
 }
 
 function selectTextFromCanvas(index: number) {
+  clearImageSelection()
   selectedTextIndex.value = index
   paintArrangeOutline()
   void nextTick(() => {
@@ -1614,7 +1664,8 @@ function finishSectionDrag(event: PointerEvent) {
   const textEdit = !gesture.moved ? pendingTextEdit : null
   pendingTextEdit = null
   writeDragStyle(gesture.el, gesture.priorStyle)
-  selectSectionFromCanvas(gesture.part)
+  // After a drag, keep the section selected (do not toggle off).
+  selectSectionFromCanvas(gesture.part, { toggle: false })
   if (gesture.free) {
     const result = gesture.moved && gesture.dropTarget
       ? moveEmailBlock(props.modelValue, gesture.part, gesture.dropTarget)
@@ -1633,7 +1684,7 @@ function finishSectionDrag(event: PointerEvent) {
     return
   }
   const result = moveEmailArrangeItemTo(props.modelValue, gesture.part, gesture.targetPart, gesture.place)
-  selectSectionFromCanvas(result.part)
+  selectSectionFromCanvas(result.part, { toggle: false })
   if (result.html !== props.modelValue) emit('update:modelValue', result.html)
   if (doc) keepFrameScroll(doc, gesture.scrollTop)
 }
@@ -1663,7 +1714,7 @@ function beginSectionDrag(doc: Document, el: HTMLElement, part: number, group: s
   }
   doc.body.style.userSelect = 'none'
   doc.body.style.cursor = 'grabbing'
-  selectSectionFromCanvas(part)
+  selectSectionFromCanvas(part, { toggle: false })
   startOutsideTracking()
   keepFrameScroll(doc, scrollTop)
 }
@@ -2945,15 +2996,18 @@ function onFramePointerUp(event: PointerEvent) {
       placeResizeHandles(doc, img)
       return
     }
+    const align = readEmailTemplateHtmlImageAlign(props.modelValue, gesture.index)
+    const keepPixelMargins = align === 'left' && live.fromLeft
     paintImageBox(img, {
       width: live.width,
       ...(live.side ? { height: live.height, objectPosition: live.objectPosition } : {}),
-      ...(live.fromLeft ? { marginLeft: live.marginLeft, marginRight: live.marginRight } : {})
+      ...(keepPixelMargins ? { marginLeft: live.marginLeft, marginRight: live.marginRight } : {})
     })
     const next = updateEmailTemplateHtmlImageLayout(props.modelValue, gesture.index, {
       width: live.width,
       ...(live.side ? { height: live.height, objectPosition: live.objectPosition } : {}),
-      ...(live.fromLeft ? { marginLeft: live.marginLeft, marginRight: live.marginRight } : {}),
+      ...(keepPixelMargins ? { marginLeft: live.marginLeft, marginRight: live.marginRight } : {}),
+      align,
       left: 0,
       top: 0
     })
@@ -3176,7 +3230,14 @@ function paintArrangeOutline() {
 
 function focusArrangePart(part: number) {
   commitActiveTextEdit()
-  selectedPart.value = blockPartFor(part)
+  const next = blockPartFor(part)
+  const toggled = toggleSelectionId(selectedPart.value, next)
+  if (toggled == null) {
+    clearSectionSelection()
+    return
+  }
+  clearImageSelection()
+  selectedPart.value = toggled
   const item = arrangeItems.value.find((entry) => entry.part === selectedPart.value)
   const run = selectedTextIndex.value == null ? null : listEmailTextRuns(props.modelValue)[selectedTextIndex.value]
   if (!item || !run || run.start < item.start || run.end > item.end) selectedTextIndex.value = null
@@ -3207,10 +3268,17 @@ const blockVideoDraft = ref<{ part: number; value: string } | null>(null)
 const blockVideoError = ref('')
 let scrollToPartOnLoad: number | null = null
 
-watch(sidePanel, (panel) => {
-  if (panel === 'uploads') return
-  imageBlockPending.value = false
-  pendingBlockTarget = null
+watch(sidePanel, (panel, previous) => {
+  if (panel !== 'uploads') {
+    imageBlockPending.value = false
+    pendingBlockTarget = null
+  }
+  const clear = selectionClearOnSidePanelChange(
+    previous as EmailBuilderSidePanel | undefined,
+    panel as EmailBuilderSidePanel
+  )
+  if (clear.clearSection) clearSectionSelection()
+  if (clear.clearImage) clearImageSelection()
 })
 
 function scrollPreviewToPendingPart(doc: Document) {
@@ -3720,11 +3788,21 @@ function imageFileLabel(src: string, index: number): string {
   return file || 'No file name'
 }
 
-function selectImage(index: number, source: 'sidebar' | 'template' = 'sidebar') {
+function selectImage(
+  index: number,
+  source: 'sidebar' | 'template' = 'sidebar',
+  options?: { toggle?: boolean }
+) {
+  const allowToggle = options?.toggle !== false
+  if (allowToggle && selectedIndex.value === index) {
+    clearImageSelection()
+    return
+  }
+  clearSectionSelection()
   selectedIndex.value = index
   imageUrl.value = previewSrc(images.value[index]?.src || '')
   uploadError.value = ''
-  if (source === 'template') sidePanel.value = 'email'
+  if (source === 'template' || sidePanel.value !== 'email') sidePanel.value = 'email'
   markImages()
   nextTick(() => {
     if (source === 'sidebar') scrollTemplateToImage(index)
@@ -3732,9 +3810,35 @@ function selectImage(index: number, source: 'sidebar' | 'template' = 'sidebar') 
   })
 }
 
+const selectedImageAlign = computed((): EmailImageAlign => {
+  if (selectedIndex.value == null) return 'left'
+  return readEmailTemplateHtmlImageAlign(props.modelValue, selectedIndex.value)
+})
+
+/** Left / center / right using email-safe margins (inbox clients ignore free drag offsets). */
+function setSelectedImageAlign(align: EmailImageAlign) {
+  if (selectedIndex.value == null) return
+  const index = selectedIndex.value
+  const next = updateEmailTemplateHtmlImageAlign(props.modelValue, index, align, {
+    contentWidthPx: emailTemplateContentWidth(props.modelValue)
+  })
+  if (next === props.modelValue) return
+  // Let the iframe reload from model HTML so width lock + margins paint together.
+  skipNextPreviewSync = false
+  selectedIndex.value = index
+  emit('update:modelValue', next)
+  void nextTick(() => {
+    selectedIndex.value = index
+    const doc = frameRef.value?.contentDocument
+    const img = doc ? frameImage(doc, index) : null
+    if (doc && img) placeResizeHandles(doc, img)
+  })
+}
+
 function startReplace(index: number) {
   if (!props.canReplaceImage || !props.canUploadImage || uploading.value) return
-  selectImage(index)
+  // Keep the photo selected while opening the replace picker.
+  selectImage(index, 'sidebar', { toggle: false })
   replacePickerOpen.value = !replacePickerOpen.value
   if (replacePickerOpen.value && !hostedImages.value.length) void loadHostedImages()
 }
@@ -5040,24 +5144,56 @@ defineExpose({
         </template>
       </div>
 
-      <div v-if="!templatesOpen && sidePanel !== 'layout' && (selectedIndex != null || canUploadImage)" class="border-t border-slate-200 bg-white p-3">
-        <div v-if="selectedIndex != null" class="flex gap-2">
-          <button
-            v-if="canUploadImage && canReplaceImage"
-            type="button"
-            class="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            :disabled="uploading"
-            @click="startReplace(selectedIndex)"
-          >
-            Change
-          </button>
-          <button
-            type="button"
-            class="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-            @click="deleteImage(selectedIndex)"
-          >
-            Remove
-          </button>
+      <div
+        v-if="!templatesOpen && (selectedIndex != null || (sidePanel !== 'layout' && canUploadImage))"
+        class="border-t border-slate-200 bg-white p-3"
+      >
+        <div v-if="selectedIndex != null" class="space-y-3">
+          <div>
+            <p class="text-xs font-medium text-slate-700">Position</p>
+            <div
+              class="mt-1 grid grid-cols-3 overflow-hidden rounded-lg border border-slate-200"
+              role="group"
+              aria-label="Image align"
+            >
+              <button
+                v-for="option in EMAIL_IMAGE_ALIGN_OPTIONS"
+                :key="option.value"
+                type="button"
+                class="px-2 py-1.5 text-xs font-semibold"
+                :class="
+                  selectedImageAlign === option.value
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-700 hover:bg-slate-50'
+                "
+                :aria-pressed="selectedImageAlign === option.value"
+                @click="setSelectedImageAlign(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+            <p class="mt-1.5 text-[11px] leading-snug text-slate-500">
+              Align left, center, or right. Full-width photos shrink slightly first so the position is visible. Drag still moves photos between sections.
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button
+              v-if="canUploadImage && canReplaceImage"
+              type="button"
+              class="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              :disabled="uploading"
+              @click="startReplace(selectedIndex)"
+            >
+              Change
+            </button>
+            <button
+              type="button"
+              class="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+              @click="deleteImage(selectedIndex)"
+            >
+              Remove
+            </button>
+          </div>
         </div>
         <p v-else class="text-sm text-slate-600">{{ canReplaceImage ? 'Click a photo to change or remove it.' : 'Click a photo to remove it.' }}</p>
 

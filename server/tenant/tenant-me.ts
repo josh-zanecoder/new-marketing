@@ -11,9 +11,17 @@ import {
 import { resolveCampaignSenderDefaultsFromDoc } from '@server/utils/campaign/resolveDefaultCampaignSender'
 import type { RegistryTenantDoc } from '@server/types/registry/registryTenant.types'
 import { parseAllowTenantEditSender } from '~~/shared/allowTenantEditSender'
+import { parseAllowTenantAdvancedRecipientFiltering } from '~~/shared/allowTenantAdvancedRecipientFiltering'
+import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
+import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbStatus'
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
+import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import {
+  canRoleUseStatusCampaignRules,
+  parseAllowTenantStatusCampaignRules
+} from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
 import { parseAllowTenantGrapesBuilder } from '~~/shared/allowTenantGrapesBuilder'
@@ -107,6 +115,18 @@ export async function buildTenantMeResponse(event: H3Event) {
     defaultCampaignSenderEmail: senderDefaults.email,
     /** When false/omitted, campaign sender stays superadmin-managed (existing behavior). */
     allowTenantEditSender: parseAllowTenantEditSender(registryDoc?.allowTenantEditSender),
+    /** When false/omitted, campaign recipient selection stays classic lists only. */
+    allowTenantAdvancedRecipientFiltering: parseAllowTenantAdvancedRecipientFiltering(
+      registryDoc?.allowTenantAdvancedRecipientFiltering
+    ),
+    /** When false/omitted, campaigns keep a single click total. */
+    allowTenantCtaClickTracking: parseAllowTenantCtaClickTracking(
+      registryDoc?.allowTenantCtaClickTracking
+    ),
+    /** When false/omitted, borrower-status categories keep the keyword rules. */
+    allowTenantLendingQbStatus: parseAllowTenantLendingQbStatus(
+      registryDoc?.allowTenantLendingQbStatus
+    ),
     /** When false/omitted, recipient lists keep classic UI/behavior. */
     allowTenantLoRecipientLists,
     /** When false/omitted, email templates skip the approval workflow. */
@@ -115,6 +135,14 @@ export async function buildTenantMeResponse(event: H3Event) {
     ),
     /** When false/omitted, the Images library stays hidden. */
     allowTenantImages: parseAllowTenantImages(registryDoc?.allowTenantImages),
+    /** When false/omitted, Marketing Flyers stay hidden. */
+    allowTenantMarketingFlyers: parseAllowTenantMarketingFlyers(
+      registryDoc?.allowTenantMarketingFlyers
+    ),
+    /** When false/omitted (or non-Marketing/OM CRM role), Status Automation stays hidden. */
+    allowTenantStatusCampaignRules:
+      parseAllowTenantStatusCampaignRules(registryDoc?.allowTenantStatusCampaignRules) &&
+      canRoleUseStatusCampaignRules(sessionRole),
     /** When false/omitted, email template Insert image stays hidden. */
     allowTenantInsertImage: parseAllowTenantInsertImage(registryDoc?.allowTenantInsertImage),
     /** When false, Replace on images already in a template stays hidden. */

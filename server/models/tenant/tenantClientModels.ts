@@ -2,6 +2,7 @@ import type { Connection, Model } from 'mongoose'
 import { brevoTrackingEventSchema } from './BrevoTrackingEvent'
 import { campaignSchema } from './Campaign'
 import { campaignRecipientSchema } from './CampaignRecipient'
+import { campaignStatusRuleSchema } from './CampaignStatusRule'
 import { contactTypeSchema } from './ContactType'
 import { contactSchema } from './Contact'
 import { emailDynamicVariableSchema } from './EmailDynamicVariable'
@@ -17,6 +18,7 @@ import { unsubscribeTokenResponseSchema } from './UnsubscribeTokenResponse'
 export type TenantClientModels = {
   Campaign: Model<unknown>
   CampaignRecipient: Model<unknown>
+  CampaignStatusRule: Model<unknown>
   ManualRecipient: Model<unknown>
   EmailTemplate: Model<unknown>
   EmailTemplateCategory: Model<unknown>
@@ -37,6 +39,9 @@ export function getTenantClientModels(conn: Connection): TenantClientModels {
     CampaignRecipient:
       conn.models.CampaignRecipient ||
       conn.model('CampaignRecipient', campaignRecipientSchema),
+    CampaignStatusRule:
+      conn.models.CampaignStatusRule ||
+      conn.model('CampaignStatusRule', campaignStatusRuleSchema),
     ManualRecipient:
       conn.models.ManualRecipient ||
       conn.model('ManualRecipient', manualRecipientSchema),

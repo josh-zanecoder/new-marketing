@@ -7,11 +7,13 @@ import {
   loadCategoryNameMap
 } from '@server/utils/emailTemplate/emailTemplateCategoryLookup'
 import { requireMarketingFlyersPermission } from '@server/utils/flyer/requireMarketingFlyersPermission'
+import { requireTenantMarketingFlyers } from '@server/utils/requireTenantMarketingFlyers'
 import { serializeFlyer } from '@server/utils/flyer/flyerSerialize'
 import { MARKETING_FLYERS_READ_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
 import { ACTIVE_FLYER_FILTER } from '~~/shared/utils/flyerActive'
 
 export default defineEventHandler(async (event) => {
+  await requireTenantMarketingFlyers(event)
   requireMarketingFlyersPermission(event, MARKETING_FLYERS_READ_PERMISSION)
 
   const conn = await getTenantConnectionFromEvent(event)

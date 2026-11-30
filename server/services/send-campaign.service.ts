@@ -29,6 +29,12 @@ import {
 } from '../utils/emailMerge/campaignAudience'
 import { findUnsubscribedNormalizedEmails } from '../utils/contact/marketableContact'
 import {
+  findStatusExcludedEmails,
+  isCampaignFedByStatusEnrollRule
+} from '../utils/campaignStatusRules/statusRuleExclusion'
+import { rebuildRecipientListMembershipById } from '../utils/recipient/syncContactRecipientListMembership'
+import { isCampaignLiveListAudience } from '../../shared/campaignAdvancedRecipientFilters'
+import {
   applyDefaultUnsubscribeMergeValue,
   composeEmailMergeRoot,
   fetchEnabledEmailDynamicVariableBindings
@@ -50,11 +56,15 @@ import { applyEmailPreviewText } from '~~/shared/emailPreviewText'
 import { mergeMustacheTemplate } from '~~/shared/utils/emailTemplateMerge'
 import { resolveEmailTemplateHtml } from '~~/shared/utils/emailEditorHtml'
 import { renderCampaignEmailHtmlForSend } from '~~/shared/utils/renderCampaignEmailHtml'
+import { applyCampaignCtaLinks, rewriteCtaLinksForRedirect } from '~~/shared/campaignCtaLinks'
+import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
+import { ctaClickUrlBuilder } from '../utils/ctaClickToken'
 import { inlineEmailCss } from '../utils/email/inlineEmailCss'
 import { campaignBatchBrevoIdempotencyKey } from '../utils/campaignSend/campaignBatchBrevoIdempotencyKey'
 import { claimCampaignRecipientBatch } from '../utils/campaignSend/claimCampaignRecipientBatch'
 import { listUnsubscribeHeadersForContact } from '@server/utils/email/listUnsubscribeHeaders'
 import {
+  CAMPAIGN_RECIPIENT_STATUS_ABORTED,
   CAMPAIGN_RECIPIENT_STATUS_FAILED,
   CAMPAIGN_RECIPIENT_STATUS_PENDING,
   CAMPAIGN_RECIPIENT_STATUS_SENDING,
@@ -491,10 +501,49 @@ export async function beginCampaignSend(
     throw createError({ statusCode: 400, message: 'Campaign has already been queued for sending' })
   }
 
+  // A campaign fed by a status rule keeps its queue as the enrollment ledger; a manual
+  // "send to everyone" would wipe it and could mail people the rule has not enrolled.
+  if (await isCampaignFedByStatusEnrollRule(conn, campaignId)) {
+    throw createError({
+      statusCode: 409,
+      message:
+        'This campaign is fed by a status automation rule. Turn that rule off to send it manually.'
+    })
+  }
+
   await (CampaignRecipient as CampaignRecipientModel).deleteMany({ campaign: campaignId })
 
-  const emails = await recipientEmailsForCampaign(conn, campaign)
-  if (!emails.length) throw createError({ statusCode: 400, message: 'No recipients to send to' })
+  // Advanced Recipient Filtering: re-evaluate the filters against today's contacts right before
+  // the send, so the audience is current even if a contact-change event was missed or delayed.
+  if (isCampaignLiveListAudience(campaign)) {
+    try {
+      await rebuildRecipientListMembershipById(conn, String(campaign.recipientsListId ?? ''))
+    } catch (err) {
+      logSendWarn('liveAudienceRebuildFailed', {
+        campaignId,
+        dbName,
+        error: err instanceof Error ? err.message : String(err)
+      })
+    }
+  }
+
+  const audienceEmails = await recipientEmailsForCampaign(conn, campaign)
+  // Status automation: people whose CURRENT status is excluded never enter the send queue.
+  const statusExcluded = await findStatusExcludedEmails(conn, campaignId, audienceEmails)
+  const emails = statusExcluded.size
+    ? audienceEmails.filter((e) => !statusExcluded.has(normalizeMarketingEmail(e)))
+    : audienceEmails
+  if (statusExcluded.size) {
+    logSend('statusRulesExcluded', { campaignId, dbName, excluded: statusExcluded.size })
+  }
+  if (!emails.length) {
+    throw createError({
+      statusCode: 400,
+      message: statusExcluded.size
+        ? 'Every recipient is excluded by a status automation rule'
+        : 'No recipients to send to'
+    })
+  }
 
   const valid: string[] = []
   const invalid: string[] = []
@@ -825,6 +874,7 @@ export async function processBatch(
     let unsubscribeSigningSecret: string | undefined
     let unsubscribeCrmAppUrl: string | undefined
     let campaignFromAddressMode: CampaignFromAddressMode = 'default'
+    let ctaClickTrackingOn = false
     if (tenantDbNameForTags) {
       brevoTenantTagValue = tenantDbNameForTags
       try {
@@ -835,6 +885,7 @@ export async function processBatch(
         if (row?.clientKeyHash) unsubscribeSigningSecret = row.clientKeyHash
         if (row?.crmAppUrl) unsubscribeCrmAppUrl = row.crmAppUrl
         if (row?.campaignFromAddressMode) campaignFromAddressMode = row.campaignFromAddressMode
+        ctaClickTrackingOn = parseAllowTenantCtaClickTracking(row?.allowTenantCtaClickTracking)
       } catch (err) {
         console.warn('[SendCampaign] registry lookup for Brevo tenant tag failed', {
           dbName: tenantDbNameForTags,
@@ -855,9 +906,30 @@ export async function processBatch(
       version: CampaignBatchMessageVersion
       sender: { name: string; email: string }
       failed?: string
+      /** Removed from this send by a status automation rule (not a delivery failure). */
+      aborted?: string
     }
 
+    // Status automation: check each queued person's CURRENT status right before they are sent.
+    const statusExcluded = await findStatusExcludedEmails(
+      (Campaign as CampaignModel).db,
+      campaignId,
+      pendingEmails
+    )
+
     templateHtml = emailClientSafeImageHtml(templateHtml)
+    // Button tagging only for tenants with the CTA click tracking permission.
+    if (ctaClickTrackingOn) {
+      const tagged = applyCampaignCtaLinks(templateHtml, campaign.ctaLinks)
+      templateHtml = tagged.html
+      if (tagged.changed) {
+        await (Campaign as CampaignModel).updateOne(
+          { _id: campaign._id },
+          { $set: { ctaLinks: tagged.links } }
+        )
+        campaign.ctaLinks = tagged.links
+      }
+    }
 
     const prepared: Prepared[] = pending.map((r) => {
       const emailKey = normalizeMarketingEmail(r.email)
@@ -876,6 +948,20 @@ export async function processBatch(
           ),
           version: { to: [{ email: r.email }], subject: '', htmlContent: '' },
           failed: 'Contact unsubscribed'
+        }
+      }
+      const excludedBy = emailKey ? statusExcluded.get(emailKey) : undefined
+      if (excludedBy) {
+        return {
+          row: r,
+          sender: buildSenderFromContactOwner(
+            contact ?? null,
+            campaign.sender,
+            operatorUser,
+            variableFallback
+          ),
+          version: { to: [{ email: r.email }], subject: '', htmlContent: '' },
+          aborted: `Removed by status rule: ${excludedBy}`
         }
       }
       const mergeRoot = composeEmailMergeRoot(contact ?? null, dynamicVariableBindings)
@@ -898,12 +984,26 @@ export async function processBatch(
       }
       const subjectRendered = mergeMustacheTemplate(campaign.subject || '(No subject)', mergeRoot)
       const previewRendered = mergeMustacheTemplate(campaign.previewText || '', mergeRoot)
-      const htmlRendered = inlineEmailCss(
+      const htmlMerged = inlineEmailCss(
         applyEmailPreviewText(
           renderCampaignEmailHtmlForSend(templateHtml || '', mergeRoot),
           previewRendered
         )
       )
+      // Each recipient gets their own tracked address so a click names the button and the person.
+      const htmlRendered =
+        ctaClickTrackingOn && tenantDbNameForTags
+          ? rewriteCtaLinksForRedirect(
+              htmlMerged,
+              ctaClickUrlBuilder({
+                dbName: tenantDbNameForTags,
+                campaignId: String(campaign._id),
+                email: r.email ?? '',
+                operatorEmail: operatorUser?.email,
+                secret: unsubscribeSigningSecret
+              })
+            )
+          : htmlMerged
       const name =
         [contact?.firstName, contact?.lastName].filter(Boolean).join(' ').trim() || undefined
       const params = recipientBrevoParams(contact)
@@ -945,7 +1045,7 @@ export async function processBatch(
 
     processedInBatch = pending.length
 
-    const toSend = prepared.filter((p) => !p.failed)
+    const toSend = prepared.filter((p) => !p.failed && !p.aborted)
 
     function senderGroupKey(sender: { name: string; email: string }): string {
       return `${sender.email.trim().toLowerCase()}|${sender.name.trim()}`
@@ -1002,6 +1102,15 @@ export async function processBatch(
     const ops: Parameters<CampaignRecipientModel['bulkWrite']>[0] = []
 
     for (const p of prepared) {
+      if (p.aborted) {
+        ops.push({
+          updateOne: {
+            filter: { _id: p.row._id },
+            update: { $set: { status: CAMPAIGN_RECIPIENT_STATUS_ABORTED, error: p.aborted } }
+          }
+        })
+        continue
+      }
       if (p.failed) {
         ops.push({
           updateOne: {

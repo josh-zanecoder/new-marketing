@@ -9,9 +9,14 @@ import {
   type CampaignFromAddressMode
 } from '~~/shared/campaignFromAddressMode'
 import { parseAllowTenantEditSender } from '~~/shared/allowTenantEditSender'
+import { parseAllowTenantAdvancedRecipientFiltering } from '~~/shared/allowTenantAdvancedRecipientFiltering'
+import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
+import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbStatus'
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
+import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
 import { parseAllowTenantGrapesBuilder } from '~~/shared/allowTenantGrapesBuilder'
@@ -50,6 +55,20 @@ export function parseRegistryAllowTenantEditSender(doc: RegistryTenantDoc): bool
   return parseAllowTenantEditSender(doc.allowTenantEditSender)
 }
 
+export function parseRegistryAllowTenantAdvancedRecipientFiltering(
+  doc: RegistryTenantDoc
+): boolean {
+  return parseAllowTenantAdvancedRecipientFiltering(doc.allowTenantAdvancedRecipientFiltering)
+}
+
+export function parseRegistryAllowTenantCtaClickTracking(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantCtaClickTracking(doc.allowTenantCtaClickTracking)
+}
+
+export function parseRegistryAllowTenantLendingQbStatus(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantLendingQbStatus(doc.allowTenantLendingQbStatus)
+}
+
 export function parseRegistryAllowTenantLoRecipientLists(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantLoRecipientLists(doc.allowTenantLoRecipientLists)
 }
@@ -60,6 +79,14 @@ export function parseRegistryAllowTenantTemplateApproval(doc: RegistryTenantDoc)
 
 export function parseRegistryAllowTenantImages(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantImages(doc.allowTenantImages)
+}
+
+export function parseRegistryAllowTenantMarketingFlyers(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantMarketingFlyers(doc.allowTenantMarketingFlyers)
+}
+
+export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantStatusCampaignRules(doc.allowTenantStatusCampaignRules)
 }
 
 export function parseRegistryAllowTenantInsertImage(doc: RegistryTenantDoc): boolean {
@@ -372,9 +399,15 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     parseRegistryCampaignSenderFields(doc)
   const campaignFromAddressMode = parseRegistryCampaignFromAddressMode(doc)
   const allowTenantEditSender = parseRegistryAllowTenantEditSender(doc)
+  const allowTenantAdvancedRecipientFiltering =
+    parseRegistryAllowTenantAdvancedRecipientFiltering(doc)
+  const allowTenantCtaClickTracking = parseRegistryAllowTenantCtaClickTracking(doc)
+  const allowTenantLendingQbStatus = parseRegistryAllowTenantLendingQbStatus(doc)
   const allowTenantLoRecipientLists = parseRegistryAllowTenantLoRecipientLists(doc)
   const allowTenantTemplateApproval = parseRegistryAllowTenantTemplateApproval(doc)
   const allowTenantImages = parseRegistryAllowTenantImages(doc)
+  const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
+  const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -402,9 +435,14 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     defaultCampaignSenderName,
     campaignFromAddressMode,
     allowTenantEditSender,
+    allowTenantAdvancedRecipientFiltering,
+    allowTenantCtaClickTracking,
+    allowTenantLendingQbStatus,
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
     allowTenantImages,
+    allowTenantMarketingFlyers,
+    allowTenantStatusCampaignRules,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

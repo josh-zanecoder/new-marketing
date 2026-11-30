@@ -19,6 +19,7 @@ export function formatBrevoSmtpEventLabel(raw: string | undefined): string {
   if (normalized === 'uniqueopened' || normalized === 'firstopening') return 'First opening'
   if (normalized === 'proxyopened') return 'Proxy open'
   if (normalized === 'uniqueproxyopened') return 'Unique proxy open'
+  if (normalized === 'ctaclicks') return 'Button click'
   if (normalized === 'click' || normalized === 'clicks' || normalized === 'clicked') return 'Clicked'
   if (normalized === 'uniqueclicked' || normalized === 'uniqueclick') return 'Unique click'
   return u.charAt(0).toUpperCase() + u.slice(1)

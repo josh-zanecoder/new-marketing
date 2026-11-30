@@ -12,7 +12,23 @@ describe('tenant feature permissions', () => {
       'recipient-lists',
       'email-templates',
       'images',
-      'email-builder'
+      'email-builder',
+      'integrations',
+      'flyers'
+    ])
+    expect(
+      groups.find((group) => group.key === 'flyers')?.permissions.map((permission) => permission.key)
+    ).toEqual(['allowTenantMarketingFlyers'])
+    expect(
+      groups.find((group) => group.key === 'integrations')?.permissions.map((permission) => permission.key)
+    ).toEqual(['allowTenantLendingQbStatus'])
+    expect(
+      groups.find((group) => group.key === 'campaigns')?.permissions.map((permission) => permission.key)
+    ).toEqual([
+      'allowTenantEditSender',
+      'allowTenantAdvancedRecipientFiltering',
+      'allowTenantCtaClickTracking',
+      'allowTenantStatusCampaignRules'
     ])
     expect(
       groups.find((group) => group.key === 'email-builder')?.permissions.map((permission) => permission.key)
@@ -37,10 +53,12 @@ describe('tenant feature permissions', () => {
     expect(
       tenantFeaturePermissionStateFrom({
         allowTenantEditSender: true,
+        allowTenantAdvancedRecipientFiltering: true,
         allowTenantImages: false
       })
     ).toEqual({
       allowTenantEditSender: true,
+      allowTenantAdvancedRecipientFiltering: true,
       allowTenantLoRecipientLists: false,
       allowTenantTemplateApproval: false,
       allowTenantImages: false,
@@ -50,7 +68,12 @@ describe('tenant feature permissions', () => {
       allowTenantBeefreeBuilder: false,
       allowTenantTemplateBuilder: false,
       allowTenantEditText: false,
-      allowTenantResizeImage: false
+      allowTenantResizeImage: false,
+      allowTenantLendingQbStatus: false,
+      allowTenantCtaClickTracking: false,
+      allowTenantMarketingFlyers: false,
+      allowTenantStatusCampaignRules: false
     })
+    expect(tenantFeaturePermissionStateFrom({ allowTenantLendingQbStatus: true }).allowTenantLendingQbStatus).toBe(true)
   })
 })

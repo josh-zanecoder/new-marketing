@@ -4,11 +4,13 @@ import { downloadCustomMarketingObjectBuffer } from '@server/services/customMark
 import type { FlyerModel } from '@server/types/tenant/flyer.model'
 import { getTenantConnectionFromEvent } from '@server/tenant/connection'
 import { requireMarketingFlyersPermission } from '@server/utils/flyer/requireMarketingFlyersPermission'
+import { requireTenantMarketingFlyers } from '@server/utils/requireTenantMarketingFlyers'
 import { MARKETING_FLYERS_READ_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
 import { ACTIVE_FLYER_FILTER } from '~~/shared/utils/flyerActive'
 
 /** Stream a flyer binary (same-origin) so the client can render PDF page thumbnails. */
 export default defineEventHandler(async (event) => {
+  await requireTenantMarketingFlyers(event)
   requireMarketingFlyersPermission(event, MARKETING_FLYERS_READ_PERMISSION)
 
   const rawId = getRouterParam(event, 'id')

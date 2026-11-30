@@ -47,13 +47,34 @@ const {
   confirmDeleteFlyer
 } = useMarketingFlyersPage()
 
-onMounted(() => {
-  void loadAll()
-})
+const router = useRouter()
+const {
+  allowTenantMarketingFlyers,
+  loadDefaultCampaignSender,
+  loaded: flyersFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+const canUseMarketingFlyers = computed(
+  () => flyersFlagLoaded.value && allowTenantMarketingFlyers.value === true
+)
+
+watch(
+  [flyersFlagLoaded, allowTenantMarketingFlyers],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (!allowed) {
+      void router.replace('/tenant/dashboard')
+      return
+    }
+    void loadAll()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 sm:space-y-8">
+  <div v-if="canUseMarketingFlyers" class="mx-auto w-full min-w-0 max-w-6xl space-y-6 sm:space-y-8">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Content</p>

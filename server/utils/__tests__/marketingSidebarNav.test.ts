@@ -17,11 +17,12 @@ const items: MarketingSidebarNavItem[] = [
 
 describe("filterMarketingSidebarNavItems", () => {
   it("maps every Marketing sidebar page to a distinct permission", () => {
-    // Images, Beefree, builders, and Template approvals are gated by registry flags
+    // Images, Status Automation, Beefree, builders, and Template approvals are gated by registry flags
     // (builders may reuse email-templates:read). Page tabs each need a distinct CRM code.
     const permissionBound = marketingSidebarNavItems.filter(
       (item) =>
         !item.requiresTenantImages &&
+        !item.requiresTenantStatusCampaignRules &&
         !item.requiresTenantBeefree &&
         !item.requiresTenantGrapesBuilder &&
         !item.requiresTenantTemplateBuilder &&
@@ -33,6 +34,8 @@ describe("filterMarketingSidebarNavItems", () => {
     expect(permissions.every(Boolean)).toBe(true);
     expect(new Set(permissions).size).toBe(permissionBound.length);
     expect(permissions).toContain("marketing:flyers:read");
+    const flyersItem = marketingSidebarNavItems.find((item) => item.to === "/tenant/flyers");
+    expect(flyersItem?.requiresTenantMarketingFlyers).toBe(true);
   });
 
   it("keeps existing navigation for sessions without a CRM permission snapshot", () => {

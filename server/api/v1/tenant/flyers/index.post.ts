@@ -8,6 +8,7 @@ import {
   resolveCategoryObjectId
 } from '@server/utils/emailTemplate/emailTemplateCategoryHelpers'
 import { requireMarketingFlyersPermission } from '@server/utils/flyer/requireMarketingFlyersPermission'
+import { requireTenantMarketingFlyers } from '@server/utils/requireTenantMarketingFlyers'
 import { serializeFlyer } from '@server/utils/flyer/flyerSerialize'
 import { uploadFlyerDataUrlToGcs } from '@server/utils/flyer/uploadFlyerFileToGcs'
 import { hostedImageOwnershipFromAuth } from '@server/utils/hostedImage/hostedImageAccessFromAuth'
@@ -16,6 +17,7 @@ import { normalizeFlyerName } from '~~/shared/utils/normalizeFlyerName'
 import { sanitizeFlyerOriginalFileName } from '~~/shared/utils/sanitizeFlyerOriginalFileName'
 
 export default defineEventHandler(async (event) => {
+  await requireTenantMarketingFlyers(event)
   requireMarketingFlyersPermission(event, MARKETING_FLYERS_ADD_PERMISSION)
 
   const body = (await readBody(event).catch(() => null)) as Record<string, unknown> | null

@@ -144,6 +144,7 @@ function toTrackingEvent(params: {
   subject: string
   from: string
   reason?: string
+  link?: string
 }): BrevoTrackingEmailEvent {
   return {
     email: params.email,
@@ -153,7 +154,8 @@ function toTrackingEvent(params: {
     tag: params.tag,
     subject: params.subject,
     from: params.from,
-    reason: params.reason || ''
+    reason: params.reason || '',
+    ...(params.link ? { link: params.link } : {})
   }
 }
 
@@ -220,7 +222,8 @@ function mapDetailEvents(
         tag,
         subject: ev.subject || item.subject || '',
         from: item.from || '',
-        reason: ev.smtpResponse || item.error || ''
+        reason: ev.smtpResponse || item.error || '',
+        link: String(ev.link || ev.url || '').trim()
       })
     )
   }

@@ -17,6 +17,8 @@ export type ContactEngagementEvent = {
   campaignId: string
   campaignName: string
   link: string
+  /** Button name when CTA click tracking is on. Empty keeps the raw address. */
+  linkLabel?: string
   reason: string
 }
 
@@ -72,6 +74,7 @@ export function classifyTrackingEvent(raw: string): ContactEngagementKind | null
   if (name === 'blocked' || name === 'invalid' || name === 'error' || name === 'deferred') return 'failed'
   if (name === 'spam' || name === 'complaint') return 'complaint'
   if (name === 'unsubscribed' || name === 'unsubscribe') return 'unsubscribed'
+  if (name === 'ctaclicks') return 'clicked'
   if (name === 'click' || name === 'clicks' || name === 'clicked' || name === 'uniqueclicked' || name === 'uniqueclick') {
     return 'clicked'
   }
@@ -108,10 +111,27 @@ export function buildContactEngagementTimeline(
   type Folded = ContactEngagementEvent & { atMs: number; messageId: string; proxy: boolean }
   const byKey = new Map<string, Folded>()
 
+  // The provider's own click rows carry no link. Where our click redirect recorded the button,
+  // those rows are the same clicks, so only the button rows are shown.
+  const redirectCampaigns = new Set(
+    rows
+      .filter((row) => normalizeEventName(row.event) === 'ctaclicks')
+      .map((row) => String(row.campaignId || '').trim())
+      .filter(Boolean)
+  )
+
   for (const row of rows) {
     const kind = classifyTrackingEvent(row.event)
     const atMs = eventTime(row)
     if (!kind || atMs == null) continue
+    if (
+      kind === 'clicked' &&
+      normalizeEventName(row.event) !== 'ctaclicks' &&
+      !String(row.link || '').trim() &&
+      redirectCampaigns.has(String(row.campaignId || '').trim())
+    ) {
+      continue
+    }
     const messageId = String(row.messageId || '').trim()
     const link = kind === 'clicked' ? String(row.link || '').trim() : ''
     const key = `${messageId}|${kind}|${link}`

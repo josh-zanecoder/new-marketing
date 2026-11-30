@@ -21,6 +21,22 @@ export interface AdminTenantRow {
    */
   allowTenantEditSender: boolean
   /**
+   * When true, campaign create/schedule can use Advanced Recipient Filtering
+   * (CRM Contacts filters, match count, preview, live audience before send).
+   * Default false = classic recipient-list selection only.
+   */
+  allowTenantAdvancedRecipientFiltering: boolean
+  /**
+   * When true, a campaign shows each button's clicks and who clicked it.
+   * Default false keeps a single click total.
+   */
+  allowTenantCtaClickTracking: boolean
+  /**
+   * When true, borrower-status categories use the LendingQB loan status synced from the CRM.
+   * Default false = existing keyword rules on the borrower status.
+   */
+  allowTenantLendingQbStatus: boolean
+  /**
    * When true, retail/tenant marketing may create LO-scoped recipient lists.
    * Default false = existing recipient-list behavior only.
    */
@@ -35,6 +51,16 @@ export interface AdminTenantRow {
    * Default false hides the Images page.
    */
   allowTenantImages: boolean
+  /**
+   * When true, retail/tenant marketing may use Marketing Flyers.
+   * Default false hides the Marketing Flyers page.
+   */
+  allowTenantMarketingFlyers: boolean
+  /**
+   * When true, retail/tenant marketing may use status-based campaign rules.
+   * Default false hides Status Automation.
+   */
+  allowTenantStatusCampaignRules: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

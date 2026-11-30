@@ -445,9 +445,14 @@ async function fetchTenants() {
         defaultCampaignSenderName: string | null
         campaignFromAddressMode?: 'default' | 'contact_owner'
         allowTenantEditSender?: boolean
+        allowTenantAdvancedRecipientFiltering?: boolean
+        allowTenantCtaClickTracking?: boolean
+        allowTenantLendingQbStatus?: boolean
         allowTenantLoRecipientLists?: boolean
         allowTenantTemplateApproval?: boolean
         allowTenantImages?: boolean
+        allowTenantMarketingFlyers?: boolean
+        allowTenantStatusCampaignRules?: boolean
         allowTenantInsertImage?: boolean
         allowTenantReplaceImage?: boolean
         allowTenantGrapesBuilder?: boolean
@@ -485,9 +490,14 @@ async function fetchTenants() {
       campaignFromAddressMode:
         t.campaignFromAddressMode === 'contact_owner' ? 'contact_owner' : 'default',
       allowTenantEditSender: t.allowTenantEditSender === true,
+      allowTenantAdvancedRecipientFiltering: t.allowTenantAdvancedRecipientFiltering === true,
+      allowTenantCtaClickTracking: t.allowTenantCtaClickTracking === true,
+      allowTenantLendingQbStatus: t.allowTenantLendingQbStatus === true,
       allowTenantLoRecipientLists: t.allowTenantLoRecipientLists === true,
       allowTenantTemplateApproval: t.allowTenantTemplateApproval === true,
       allowTenantImages: t.allowTenantImages === true,
+      allowTenantMarketingFlyers: t.allowTenantMarketingFlyers === true,
+      allowTenantStatusCampaignRules: t.allowTenantStatusCampaignRules === true,
       allowTenantInsertImage: t.allowTenantInsertImage === true,
       allowTenantReplaceImage: t.allowTenantReplaceImage === true,
       allowTenantGrapesBuilder: t.allowTenantGrapesBuilder === true,

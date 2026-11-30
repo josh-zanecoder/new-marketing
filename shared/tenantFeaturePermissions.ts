@@ -4,6 +4,7 @@
  */
 export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantEditSender',
+  'allowTenantAdvancedRecipientFiltering',
   'allowTenantLoRecipientLists',
   'allowTenantTemplateApproval',
   'allowTenantImages',
@@ -13,7 +14,11 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantBeefreeBuilder',
   'allowTenantTemplateBuilder',
   'allowTenantEditText',
-  'allowTenantResizeImage'
+  'allowTenantResizeImage',
+  'allowTenantLendingQbStatus',
+  'allowTenantCtaClickTracking',
+  'allowTenantMarketingFlyers',
+  'allowTenantStatusCampaignRules'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -40,6 +45,26 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'campaigns',
     groupLabel: 'Campaigns',
     patchPath: 'allow-tenant-edit-sender'
+  },
+  {
+    key: 'allowTenantAdvancedRecipientFiltering',
+    code: 'campaigns:advanced-recipient-filtering',
+    label: 'Advanced recipient filtering',
+    description:
+      'Tenant can filter and select campaign recipients with CRM Contacts filters (assigned LO, borrower status, contact info, contact type), see match counts, preview recipients, and keep audiences live before each send.',
+    group: 'campaigns',
+    groupLabel: 'Campaigns',
+    patchPath: 'allow-tenant-advanced-recipient-filtering'
+  },
+  {
+    key: 'allowTenantCtaClickTracking',
+    code: 'campaigns:cta-click-tracking',
+    label: 'CTA click tracking',
+    description:
+      'A campaign shows each button and link with its total and unique clicks, and who clicked it, including their assigned loan officer. When off, campaigns keep a single click total.',
+    group: 'campaigns',
+    groupLabel: 'Campaigns',
+    patchPath: 'allow-tenant-cta-click-tracking'
   },
   {
     key: 'allowTenantLoRecipientLists',
@@ -110,7 +135,8 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     key: 'allowTenantTemplateBuilder',
     code: 'email-builder:template',
     label: 'Template builder',
-    description: 'Tenant can edit campaign emails and saved templates in the visual template builder.',
+    description:
+      'Tenant can open Template Builder to create and edit emails from scratch, including Add blocks (text, headings, buttons, rows) and images.',
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-template-builder'
@@ -119,7 +145,8 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     key: 'allowTenantEditText',
     code: 'email-builder:edit-text',
     label: 'Edit text',
-    description: 'Tenant can change the words in the visual template builder.',
+    description:
+      'On Email editor / Add template, unlocks the Add panel (text, headings, buttons, rows) and inline word editing. Template Builder always includes Add blocks.',
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-edit-text'
@@ -132,6 +159,36 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-resize-image'
+  },
+  {
+    key: 'allowTenantLendingQbStatus',
+    code: 'integrations:lendingqb-status',
+    label: 'LendingQB loan status',
+    description:
+      'Borrower-status categories (New & Active Leads, Active Borrowers, Past Clients, Inactive Leads, On Hold) use the LendingQB loan status synced from the CRM. Original LendingQB statuses are never changed. When off, categories use the existing borrower-status rules.',
+    group: 'integrations',
+    groupLabel: 'Integrations',
+    patchPath: 'allow-tenant-lendingqb-status'
+  },
+  {
+    key: 'allowTenantMarketingFlyers',
+    code: 'flyers:library',
+    label: 'Marketing Flyers',
+    description:
+      'Shows the Marketing Flyers page. Tenant can view, upload, and delete marketing flyers (subject to CRM role permissions).',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-marketing-flyers'
+  },
+  {
+    key: 'allowTenantStatusCampaignRules',
+    code: 'campaigns:status-rules',
+    label: 'Status-based campaign triggers',
+    description:
+      'Shows Status Automation. Tenant can automatically add contacts to a campaign when their LendingQB loan status changes to a chosen status, and automatically remove them from campaigns when it changes to an excluded status. Uses the synced LendingQB loan status, so turn on LendingQB loan status too. When off, no rule runs and the page is hidden.',
+    group: 'campaigns',
+    groupLabel: 'Campaign automation',
+    patchPath: 'allow-tenant-status-campaign-rules'
   }
 ]
 
@@ -144,6 +201,7 @@ export type TenantFeaturePermissionGroup = {
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
   return {
     allowTenantEditSender: false,
+    allowTenantAdvancedRecipientFiltering: false,
     allowTenantLoRecipientLists: false,
     allowTenantTemplateApproval: false,
     allowTenantImages: false,
@@ -153,7 +211,11 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantBeefreeBuilder: false,
     allowTenantTemplateBuilder: false,
     allowTenantEditText: false,
-    allowTenantResizeImage: false
+    allowTenantResizeImage: false,
+    allowTenantLendingQbStatus: false,
+    allowTenantCtaClickTracking: false,
+    allowTenantMarketingFlyers: false,
+    allowTenantStatusCampaignRules: false
   }
 }
 

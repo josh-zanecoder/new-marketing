@@ -20,6 +20,18 @@ describe('parseZcMailEmailStatusWebhookPayload', () => {
     expect(parsed!.event).toBe('delivered')
     expect(resolveDbNameFromBrevoTags(parsed!.tags)).toBe('tenant_db')
     expect(parsed!.tags).toContain('campaign:abc')
+    expect(parsed!.link).toBe('')
+  })
+
+  it('keeps the clicked address when the provider sends one', () => {
+    const parsed = parseZcMailEmailStatusWebhookPayload({
+      type: 'email.status',
+      event: 'click',
+      messageId: 'uuid-1',
+      email: 'a@b.com',
+      link: 'https://example.com/apply'
+    })
+    expect(parsed).toMatchObject({ event: 'clicks', link: 'https://example.com/apply' })
   })
 
   it('falls back to messageId when sesMessageId missing', () => {
@@ -46,8 +58,10 @@ describe('parseZcMailEmailStatusWebhookPayload', () => {
       from: 'from@x.com',
       date: '2026-08-30T00:00:00.000Z',
       tags: ['db:tenant_db'],
-      reason: ''
+      reason: '',
+      link: 'https://example.com/apply'
     })
+    expect(body.link).toBe('https://example.com/apply')
     expect(body['message-id']).toBe('ses-1')
     expect(body.tags).toEqual(['db:tenant_db'])
   })

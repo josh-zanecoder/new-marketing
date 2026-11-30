@@ -1371,9 +1371,14 @@ interface TenantDetail {
   defaultCampaignSenderEmail: string | null
   defaultCampaignSenderName: string | null
   allowTenantEditSender?: boolean
+  allowTenantAdvancedRecipientFiltering?: boolean
+  allowTenantCtaClickTracking?: boolean
+  allowTenantLendingQbStatus?: boolean
   allowTenantLoRecipientLists?: boolean
   allowTenantTemplateApproval?: boolean
   allowTenantImages?: boolean
+  allowTenantMarketingFlyers?: boolean
+  allowTenantStatusCampaignRules?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean

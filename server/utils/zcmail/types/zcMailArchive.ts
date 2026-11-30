@@ -27,6 +27,8 @@ export type ZcMailArchiveEvent = {
   eventTimestamp?: string | null
   createdAt?: string
   smtpResponse?: string
+  link?: string
+  url?: string
 }
 
 export type ZcMailArchiveDetail = ZcMailArchiveListItem & {
