@@ -17,7 +17,7 @@ import { reconcileStatusRulesForConnection } from '@server/services/campaignStat
 import { parseStatusRuleInput } from '~~/shared/campaignStatusRules'
 
 /**
- * Update a rule. A body with only `enabled` turns it on/off. Turning a rule ON (or editing an ON
+ * Update a rule. A body with only `enabled` starts (true) or pauses (false) it. Turning a rule ON (or editing an ON
  * rule) restarts its clock: only statuses entered after that moment enroll.
  */
 export default defineEventHandler(async (event) => {

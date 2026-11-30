@@ -8,6 +8,7 @@ import {
   normalizeStatusRuleTokens,
   parseStatusRuleInput,
   parseStatusRuleToken,
+  statusRuleCampaignBlockReason,
   type StatusRuleLite
 } from './campaignStatusRules'
 
@@ -160,5 +161,25 @@ describe('parseStatusRuleInput', () => {
   })
   it('rules are off unless explicitly enabled', () => {
     expect(parseStatusRuleInput(base)).toMatchObject({ ok: true, value: { enabled: false } })
+  })
+})
+
+describe('statusRuleCampaignBlockReason (which campaigns a rule may add people to)', () => {
+  it('allows a Draft campaign with hand-picked recipients', () => {
+    expect(statusRuleCampaignBlockReason({ status: 'Draft', recipientsType: 'manual' })).toBeNull()
+  })
+
+  it.each(['Sending', 'Paused', 'Stopped', 'Sent', 'Failed'])('blocks a %s campaign', (status) => {
+    expect(statusRuleCampaignBlockReason({ status })).toMatch(/Draft/)
+  })
+
+  it('blocks a Scheduled campaign with its own message', () => {
+    expect(statusRuleCampaignBlockReason({ status: 'Scheduled' })).toMatch(/scheduled/)
+  })
+
+  it('blocks a campaign that sends to a recipient list', () => {
+    expect(
+      statusRuleCampaignBlockReason({ status: 'Draft', recipientsType: 'list', recipientsListId: 'l1' })
+    ).toMatch(/recipient list/)
   })
 })
