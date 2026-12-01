@@ -222,9 +222,6 @@
               >
                 {{ contactAddressLine(row) }}
               </p>
-              <p v-if="showLoanStatusColumn && (row.loanNumber || row.loanFiles?.length)" class="mt-0.5 text-xs text-slate-500">
-                <TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" />
-              </p>
               <p v-if="row.company" class="mt-1 truncate text-xs text-slate-500" :title="row.company">
                 {{ row.company }}
               </p>
@@ -352,14 +349,6 @@
                 Loan status
               </th>
               <th
-                v-if="showLoanStatusColumn"
-                scope="col"
-                class="min-w-[7.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
-                data-testid="contacts-loan-number-header"
-              >
-                Loan number
-              </th>
-              <th
                 scope="col"
                 class="hidden min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 2xl:table-cell"
               >
@@ -457,9 +446,6 @@
                   </span>
                 </div>
                 <span v-else class="text-slate-400">—</span>
-              </td>
-              <td v-if="showLoanStatusColumn" class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600" data-testid="contacts-loan-number-cell">
-                <TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" empty-text="—" />
               </td>
               <td class="hidden max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600 2xl:table-cell" :title="contactAddressLine(row) || undefined">
                 {{ contactAddressLine(row) || '—' }}
@@ -699,12 +685,6 @@
                         </span>
                       </dd>
                       <dd v-else class="mt-1 text-sm text-slate-400">—</dd>
-                    </div>
-                    <div v-if="showLoanStatusColumn && (viewContactDetail.loanNumber || viewContactDetail.loanFiles?.length)">
-                      <dt class="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-400">Loan number</dt>
-                      <dd class="mt-1 text-sm font-medium text-slate-900">
-                        <TenantContactLoanNumber :loan-number="viewContactDetail.loanNumber" :loan-files="viewContactDetail.loanFiles" />
-                      </dd>
                     </div>
                     <div v-if="showLoanStatusColumn && viewContactDetail.loanStatusUpdatedAt">
                       <dt class="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-400">Loan status updated</dt>
@@ -1867,7 +1847,7 @@ const filteredContacts = computed(() => {
       row.brokerRole,
       row.ownerEmail,
       ...(showLoanStatusColumn.value
-        ? [row.loanStatus, row.loanStatusCategoryLabel, row.loanNumber, ...(row.loanFiles ?? []).map((file) => file.loanNumber)]
+        ? [row.loanStatus, row.loanStatusCategoryLabel]
         : []),
       row.primaryTypeLabel,
       ...(row.contactType ?? []),

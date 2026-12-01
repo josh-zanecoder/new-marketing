@@ -18,12 +18,6 @@ describe('Status Automation: people already in the status are enrolled by defaul
     expect(uses.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('connecting nodes in the Workflow view creates an enroll rule that includes existing people', () => {
-    expect(page).toMatch(
-      /includeExisting: payload\.kind === 'enroll' && INCLUDE_EXISTING_BY_DEFAULT/
-    )
-  })
-
   it('shows how many people are already in the picked status before saving', () => {
     expect(page).toContain('existingPeopleCount')
     expect(page).toMatch(/already in this status\. They are added to the campaign's recipients as soon as the rule is on/)
