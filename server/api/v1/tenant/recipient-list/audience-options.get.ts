@@ -1,7 +1,7 @@
 import { getTenantConnectionFromEvent } from '@server/tenant/connection'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import { requireTenantAdvancedRecipientFiltering } from '@server/utils/requireTenantAdvancedRecipientFiltering'
-import { listCampaignSenderCandidates } from '@server/utils/campaign/listCampaignSenderCandidates'
+import { listAudienceLoanOfficers } from '@server/utils/campaign/listAudienceLoanOfficers'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
 import { withMarketableContactFilter } from '@server/utils/contact/marketableContact'
 import { isLendingQbStatusEnabledForDb } from '@server/utils/recipient/lendingQbStatusFeature'
@@ -22,7 +22,8 @@ const MAX_UNMAPPED_STATUSES = 25
 
 /**
  * Advanced Recipient Filtering pickers.
- * - `loanOfficers`: CRM account owners the caller may send on behalf of (searchable with `q`).
+ * - `loanOfficers`: active Retail loan officers (broker role, including multi-role), searchable with `q`.
+ *   Falls back to contact owners until the LO directory has been synced.
  * - `statuses`: the predefined marketing categories (New & Active Leads, Active Borrowers, Past
  *   Clients, Inactive Leads, On Hold) with how many of the caller's marketable contacts fall in each.
  *   By default contacts are placed by keyword rule on their borrower status
@@ -47,7 +48,7 @@ export default defineEventHandler(async (event) => {
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.floor(limitRaw), 1), 100) : 100
 
   const conn = await getTenantConnectionFromEvent(event)
-  const { Contact } = getTenantClientModels(conn)
+  const { Contact, LoanOfficerDirectory } = getTenantClientModels(conn)
   const lendingQb = await isLendingQbStatusEnabledForDb(dbName)
 
   const scoped = (extra: Record<string, unknown>) =>
@@ -57,8 +58,9 @@ export default defineEventHandler(async (event) => {
     >
 
   const [candidates, statusRows, loanRows] = await Promise.all([
-    listCampaignSenderCandidates(
-      Contact as unknown as Parameters<typeof listCampaignSenderCandidates>[0],
+    listAudienceLoanOfficers(
+      LoanOfficerDirectory as unknown as Parameters<typeof listAudienceLoanOfficers>[0],
+      Contact as unknown as Parameters<typeof listAudienceLoanOfficers>[1],
       auth,
       { q, limit }
     ),
@@ -124,7 +126,7 @@ export default defineEventHandler(async (event) => {
   }
 
   return {
-    loanOfficers: candidates.map((c) => ({ email: c.email, name: c.displayName })),
+    loanOfficers: candidates.map((c) => ({ email: c.email, name: c.name })),
     source: lendingQb ? 'lendingqb' : 'borrower-status',
     statuses: MARKETING_STATUS_CATEGORIES.map((category) => ({
       value: category.token,
