@@ -307,8 +307,9 @@ export async function reconcileStatusRulesForConnection(
   if (!rules.length) return result
 
   // 1) Removal first, so nobody excluded is enrolled in the same pass.
+  const excludeRules = rules.filter((r) => r.kind === 'exclude')
   const excludeKeys = loanStatusKeysForStatusRuleTokens(
-    rules.filter((r) => r.kind === 'exclude').flatMap((r) => [...r.statuses])
+    excludeRules.flatMap((r) => [...r.statuses])
   )
   if (excludeKeys.length) {
     await forEachContactPage(
@@ -322,6 +323,9 @@ export async function reconcileStatusRulesForConnection(
         )
       }
     )
+    for (const rule of excludeRules) {
+      await recordRuleRun(conn, rule.id, '')
+    }
   }
 
   // 2) Enrollment.

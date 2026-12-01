@@ -11,6 +11,16 @@
  */
 export const MARKETING_STATUS_CATEGORY_PREFIX = 'category:'
 
+/**
+ * A single LendingQB loan status picked under a category, stored as `loanstatus:<status>` (for
+ * example `loanstatus:new lead`). Matched against the contact's synced LendingQB status only.
+ */
+export const LENDINGQB_STATUS_TOKEN_PREFIX = 'loanstatus:'
+
+export function isLendingQbStatusToken(token: unknown): boolean {
+  return typeof token === 'string' && token.trim().toLowerCase().startsWith(LENDINGQB_STATUS_TOKEN_PREFIX)
+}
+
 export type MarketingStatusCategoryKey =
   | 'on_hold'
   | 'inactive_leads'
@@ -94,6 +104,8 @@ export function marketingStatusCategoryRegexSource(key: MarketingStatusCategoryK
 export function categoryTokensFromStatuses(statuses: readonly string[]): string[] {
   const out = new Set<string>()
   for (const s of statuses) {
+    // A specific LendingQB status is not a category (and must not be guessed into one by keyword).
+    if (isLendingQbStatusToken(s)) continue
     const key = marketingStatusCategoryKeyFromToken(s) ?? marketingStatusCategoryOf(s)
     if (key) out.add(`${MARKETING_STATUS_CATEGORY_PREFIX}${key}`)
   }

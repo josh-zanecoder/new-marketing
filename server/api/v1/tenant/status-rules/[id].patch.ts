@@ -77,9 +77,11 @@ export default defineEventHandler(async (event) => {
   if (!updated) throw createError({ statusCode: 404, message: 'Rule not found' })
 
   if (enabled) {
-    void reconcileStatusRulesForConnection(conn).catch((err) =>
+    try {
+      await reconcileStatusRulesForConnection(conn)
+    } catch (err) {
       console.error('[StatusRules] reconcile after update failed', err)
-    )
+    }
   }
   return { ok: true, rule: statusRuleToResponse(updated) }
 })

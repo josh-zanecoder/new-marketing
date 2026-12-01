@@ -170,12 +170,32 @@ export function matchingEnrollRules<T extends StatusRuleLite>(
   )
 }
 
+/** True when a contact's LendingQB status key matches an exact `status:` token (not just a broad category). */
+export function loanStatusKeyMatchesExactStatusToken(
+  loanStatusKey: unknown,
+  tokens: readonly string[]
+): boolean {
+  const key = typeof loanStatusKey === 'string' ? loanStatusKey.trim() : ''
+  if (!key) return false
+  const canonical = canonicalLendingQbStatusKey(key)
+  for (const token of tokens) {
+    const parsed = parseStatusRuleToken(token)
+    if (parsed?.type === 'status' && canonicalLendingQbStatusKey(parsed.key) === canonical) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * The exclude rule (if any) that keeps this contact out of `campaignId` right now.
- * - `selected` scope: the campaign must be listed.
+ * - `selected` scope: the campaign must be listed (always overrides enroll rules).
  * - `all` scope: every campaign, EXCEPT one an enabled enroll rule deliberately feeds for the
  *   contact's current status (so "New Lead" can enter a nurture campaign while "Processing"
  *   leaves general promotions, and a "Processing updates" enroll rule is never self-blocked).
+ *   However, a more specific exclude rule (an exact status like `LQB In Underwriting`) still
+ *   overrides a broad category enroll rule (like `Active Borrowers`), so you can carve out
+ *   specific statuses from a category campaign.
  */
 export function findExcludingRule<T extends StatusRuleLite>(
   rules: readonly T[],
@@ -185,8 +205,14 @@ export function findExcludingRule<T extends StatusRuleLite>(
 ): T | null {
   if (!loanStatusKey) return null
   const id = String(campaignId)
-  const fedByEnroll = matchingEnrollRules(rules, loanStatusKey, contactOwnerEmail).some(
-    (r) => String(r.campaignId) === id
+  const matchingEnrollsForCampaign = matchingEnrollRules(
+    rules,
+    loanStatusKey,
+    contactOwnerEmail
+  ).filter((r) => String(r.campaignId) === id)
+  const fedByEnroll = matchingEnrollsForCampaign.length > 0
+  const fedByExactEnroll = matchingEnrollsForCampaign.some((r) =>
+    loanStatusKeyMatchesExactStatusToken(loanStatusKey, r.statuses)
   )
   for (const rule of rules) {
     if (!rule.enabled || rule.kind !== 'exclude') continue
@@ -198,6 +224,9 @@ export function findExcludingRule<T extends StatusRuleLite>(
       continue
     }
     if (!fedByEnroll) return rule
+    if (!fedByExactEnroll && loanStatusKeyMatchesExactStatusToken(loanStatusKey, rule.statuses)) {
+      return rule
+    }
   }
   return null
 }

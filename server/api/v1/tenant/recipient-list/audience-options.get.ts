@@ -7,9 +7,15 @@ import { withMarketableContactFilter } from '@server/utils/contact/marketableCon
 import { isLendingQbStatusEnabledForDb } from '@server/utils/recipient/lendingQbStatusFeature'
 import {
   MARKETING_STATUS_CATEGORIES,
-  marketingStatusCategoryOf
+  marketingStatusCategoryOf,
+  type MarketingStatusCategoryKey
 } from '~~/shared/marketingStatusCategories'
-import { lendingQbCategoryOfKey } from '~~/shared/lendingQbStatusCategories'
+import {
+  LENDINGQB_STANDARD_STATUSES,
+  canonicalLendingQbStatusKey,
+  lendingQbCategoryOfKey,
+  lendingQbStatusToken
+} from '~~/shared/lendingQbStatusCategories'
 
 const MAX_STATUS_OPTIONS = 100
 const MAX_UNMAPPED_STATUSES = 25
@@ -24,6 +30,10 @@ const MAX_UNMAPPED_STATUSES = 25
  *   only by an exact lookup of their synced LendingQB loan status (same semantics as the audience
  *   filter); contacts without one are not counted in any category — there is no fallback to the
  *   CRM borrower status.
+ * - `statuses[].children` (LendingQB toggle ON only): the specific statuses inside each category
+ *   (`loanstatus:<status>` tokens) with their own counts, so a campaign can target one status such
+ *   as "New Lead" instead of the whole group. The standard statuses always show; any other status
+ *   found on contacts shows under the category it maps to.
  * - `source`: which rule set produced the counts (`borrower-status` | `lendingqb`).
  * - `unmappedLoanStatuses`: LendingQB statuses that match no category (e.g. "Legacy Record"),
  *   only when the toggle is ON, so Operations can confirm where they belong.
@@ -78,12 +88,39 @@ export default defineEventHandler(async (event) => {
   }
 
   const unmappedLoanStatuses: Array<{ status: string; count: number }> = []
+  /** Per canonical status: contacts that have it, and the label LendingQB uses for it. */
+  const statusCounts = new Map<string, { count: number; label: string }>()
   for (const row of loanRows) {
     const key = lendingQbCategoryOfKey(row._id)
-    if (key) categoryCounts.set(key, (categoryCounts.get(key) ?? 0) + row.n)
-    else if (unmappedLoanStatuses.length < MAX_UNMAPPED_STATUSES) {
+    if (key) {
+      categoryCounts.set(key, (categoryCounts.get(key) ?? 0) + row.n)
+      const canonical = canonicalLendingQbStatusKey(row._id)
+      const entry = statusCounts.get(canonical) ?? { count: 0, label: String(row.label || row._id).trim() }
+      entry.count += row.n
+      statusCounts.set(canonical, entry)
+    } else if (unmappedLoanStatuses.length < MAX_UNMAPPED_STATUSES) {
       unmappedLoanStatuses.push({ status: row.label || row._id, count: row.n })
     }
+  }
+
+  /** The specific statuses of one category: the standard list first, then any other seen on contacts. */
+  const childrenOf = (categoryKey: MarketingStatusCategoryKey) => {
+    const out: Array<{ value: string; label: string; count: number }> = []
+    const seen = new Set<string>()
+    for (const label of LENDINGQB_STANDARD_STATUSES[categoryKey]) {
+      const canonical = canonicalLendingQbStatusKey(label)
+      seen.add(canonical)
+      out.push({
+        value: lendingQbStatusToken(label),
+        label,
+        count: statusCounts.get(canonical)?.count ?? 0
+      })
+    }
+    for (const [canonical, entry] of statusCounts) {
+      if (seen.has(canonical) || lendingQbCategoryOfKey(canonical) !== categoryKey) continue
+      out.push({ value: lendingQbStatusToken(canonical), label: entry.label, count: entry.count })
+    }
+    return out
   }
 
   return {
@@ -92,7 +129,8 @@ export default defineEventHandler(async (event) => {
     statuses: MARKETING_STATUS_CATEGORIES.map((category) => ({
       value: category.token,
       label: category.label,
-      count: categoryCounts.get(category.key) ?? 0
+      count: categoryCounts.get(category.key) ?? 0,
+      ...(lendingQb ? { children: childrenOf(category.key) } : {})
     })),
     ...(lendingQb ? { unmappedLoanStatuses } : {})
   }

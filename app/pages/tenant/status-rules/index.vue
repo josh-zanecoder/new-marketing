@@ -4,6 +4,12 @@ import StatusRulesWorkflowCanvas, {
 } from '~/components/tenant/StatusRulesWorkflowCanvas.vue'
 import { canonicalLendingQbStatusKey } from '~~/shared/lendingQbStatusCategories'
 import { STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES } from '~~/shared/campaignStatusRules'
+import {
+  isGroupPartiallySelected,
+  isStatusSelected,
+  toggleGroupSelection,
+  toggleStatusSelection
+} from '~~/shared/statusRuleSelection'
 import type {
   StatusRuleBody,
   StatusRuleRow,
@@ -195,6 +201,7 @@ function openCreate(kind: 'enroll' | 'exclude') {
   editingId.value = null
   formError.value = ''
   statusSearch.value = ''
+  showExactStatuses.value = false
   Object.assign(form, {
     name: '',
     kind,
@@ -212,6 +219,7 @@ function openEdit(row: StatusRuleRow) {
   editingId.value = row.id
   formError.value = ''
   statusSearch.value = ''
+  showExactStatuses.value = row.statuses.some((t) => t.startsWith('status:'))
   Object.assign(form, {
     name: row.name,
     kind: row.kind,
@@ -229,6 +237,7 @@ function openDuplicate(row: StatusRuleRow) {
   editingId.value = null
   formError.value = ''
   statusSearch.value = ''
+  showExactStatuses.value = row.statuses.some((t) => t.startsWith('status:'))
   Object.assign(form, {
     name: `${row.name} (copy)`.slice(0, 120),
     kind: row.kind,
@@ -248,10 +257,51 @@ function toggleIn(list: string[], value: string) {
   else list.push(value)
 }
 
+/** The group checkbox (`category:<key>`) a specific status belongs to, if it has one. */
+function groupTokenOf(opt: { category?: string | null }): string | null {
+  if (!opt.category) return null
+  return categoryOptions.value.find((c) => c.category === opt.category)?.value ?? null
+}
+
+const groupTokensOf = (category?: string | null) => statusesInGroup(category).map((o) => o.value)
+
+function isStatusChecked(opt: { value: string, category?: string | null }): boolean {
+  return isStatusSelected(form.statuses, opt.value, groupTokenOf(opt))
+}
+
+/** The specific statuses that sit inside one group. */
+function statusesInGroup(category?: string | null) {
+  return category ? exactStatusOptions.value.filter((o) => o.category === category) : []
+}
+
+/** Some, but not all, of a group's statuses are picked (the group box shows a dash). */
+function isGroupPartial(opt: { value: string, category?: string | null }): boolean {
+  return isGroupPartiallySelected(form.statuses, opt.value, groupTokensOf(opt.category))
+}
+
+/** Ticking a group picks every status in it; the separately picked ones are folded into the group. */
+function toggleGroup(opt: { value: string, category?: string | null }) {
+  form.statuses = toggleGroupSelection(form.statuses, opt.value, groupTokensOf(opt.category))
+}
+
+/** Tick or untick one specific status (see `toggleStatusSelection` for how groups react). */
+function toggleStatusOption(opt: { value: string, category?: string | null }) {
+  form.statuses = toggleStatusSelection(
+    form.statuses,
+    opt.value,
+    groupTokenOf(opt),
+    groupTokensOf(opt.category)
+  )
+}
+
 const matchesSearch = (label: string) =>
   !statusSearch.value.trim() || label.toLowerCase().includes(statusSearch.value.trim().toLowerCase())
 const shownExactStatuses = computed(() => exactStatusOptions.value.filter((o) => matchesSearch(o.label)))
-const shownCategories = computed(() => categoryOptions.value.filter((o) => matchesSearch(o.label)))
+/** Whether the dropdown of specific statuses is open. Opens by itself when a rule already uses specific statuses. */
+const showExactStatuses = ref(false)
+function onExactStatusesToggle(event: Event) {
+  showExactStatuses.value = (event.target as HTMLDetailsElement).open
+}
 
 const selectedLabels = computed(() =>
   form.statuses.map((s) => statusLabel.value.get(s) ?? s.replace(/^(category|status):/, ''))
@@ -265,23 +315,6 @@ const existingPeopleCount = computed(() => {
     .reduce((sum, o) => sum + (o.count ?? 0), 0)
 })
 const campaignNameById = (id: string) => data.value?.campaigns.find((c) => c.id === id)?.name ?? ''
-
-/** Plain-language sentence shown above the Save button so people can check what the rule does. */
-const summary = computed(() => {
-  const when = selectedLabels.value.length ? selectedLabels.value.join(' or ') : '(pick a status)'
-  if (form.kind === 'enroll') {
-    const name = campaignNameById(form.campaignId) || '(pick a campaign)'
-    const lead = form.includeExisting
-      ? `Everyone who is already ${when}, and anyone who becomes ${when} later, is`
-      : `Whenever a contact\u2019s status becomes ${when}, they are`
-    return `${lead} added to the recipients of "${name}". You send the campaign yourself.`
-  }
-  const scope =
-    form.campaignScope === 'all'
-      ? 'every campaign'
-      : form.campaignIds.map(campaignNameById).filter(Boolean).join(', ') || '(pick campaigns)'
-  return `While a contact\u2019s status is ${when}, they are taken out of the recipients of ${scope}. When their status changes, they can be added again.`
-})
 
 const missing = computed(() => {
   const list: string[] = []
@@ -367,6 +400,7 @@ async function handleWorkflowConnect(payload: WorkflowConnectPayload) {
     toast.error(msg)
     editingId.value = null
     formError.value = msg
+    showExactStatuses.value = payload.statusValue.startsWith('status:')
     Object.assign(form, {
       name,
       kind: payload.kind,
@@ -444,6 +478,30 @@ const sections = computed(() => [
               Workflow
             </button>
           </div>
+
+          <!-- Beginner guide: book icon, only in the Form view (the guide lives there) -->
+          <button
+            v-if="viewMode === 'form'"
+            type="button"
+            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border transition"
+            :class="
+              guideOpen
+                ? 'border-primary-300 bg-primary-50 text-primary-700'
+                : 'border-zinc-300 bg-white text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800'
+            "
+            :title="guideOpen ? 'Hide the beginner guide' : 'Show the beginner guide'"
+            :aria-label="guideOpen ? 'Hide the beginner guide' : 'Show the beginner guide'"
+            :aria-pressed="guideOpen"
+            @click="setGuide(!guideOpen)"
+          >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
+              />
+            </svg>
+          </button>
 
           <button
             type="button"
@@ -581,14 +639,6 @@ const sections = computed(() => [
         </p>
       </div>
     </section>
-    <button
-      v-else
-      type="button"
-      class="inline-flex items-center rounded-sm py-1 text-xs font-medium text-primary-700 hover:underline"
-      @click="setGuide(true)"
-    >
-      Show the beginner guide
-    </button>
 
     <!-- What do you want to do? -->
     <section class="grid gap-3 sm:grid-cols-2" aria-label="Create a rule">
@@ -769,254 +819,359 @@ const sections = computed(() => [
     <!-- Create / edit -->
     <div
       v-if="modalOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/50 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="status-rule-modal-title"
       @keydown.escape="modalOpen = false"
     >
-      <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded bg-white p-6 shadow-xl">
-        <h2 class="text-lg font-semibold text-zinc-900">
-          {{
-            editingId
-              ? 'Edit rule'
-              : form.kind === 'enroll'
-                ? 'Add people to a campaign'
-                : 'Keep people out of campaigns'
-          }}
-        </h2>
-        <p class="mt-1 text-sm text-zinc-500">
-          {{
-            form.kind === 'enroll'
-              ? 'Fill in the steps below. People are added to the campaign\u2019s recipients. Nothing is sent automatically.'
-              : 'Fill in the steps below. This takes people out of the campaign\u2019s recipients; emails already sent stay sent.'
-          }}
-        </p>
-
-        <div class="mt-5 space-y-6">
-          <!-- Step 1: status -->
-          <section>
-            <h3 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-              <span class="flex h-5 w-5 items-center justify-center rounded-sm bg-primary-600 text-xs text-white">1</span>
-              {{ form.kind === 'enroll' ? 'Which loan status should trigger this?' : 'Which loan statuses should be protected?' }}
-            </h3>
-            <p class="mt-1 text-xs text-zinc-500">
-              You can pick more than one. The number is how many contacts are in that status right now.
+      <div class="flex max-h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
+        <!-- Header -->
+        <header
+          class="flex items-start gap-3 border-b px-5 py-3"
+          :class="form.kind === 'enroll' ? 'border-emerald-100 bg-emerald-50/70' : 'border-rose-100 bg-rose-50/70'"
+        >
+          <span
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+            :class="form.kind === 'enroll' ? 'bg-emerald-600' : 'bg-rose-600'"
+          >
+            <svg v-if="form.kind === 'enroll'" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+            </svg>
+            <svg v-else class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 10.5h-6m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z" />
+            </svg>
+          </span>
+          <div class="min-w-0 flex-1">
+            <h2 id="status-rule-modal-title" class="text-lg font-semibold text-zinc-900">
+              {{
+                editingId
+                  ? 'Edit rule'
+                  : form.kind === 'enroll'
+                    ? 'Add people to a campaign'
+                    : 'Keep people out of campaigns'
+              }}
+            </h2>
+            <p class="mt-0.5 text-sm text-zinc-600">
+              {{
+                form.kind === 'enroll'
+                  ? 'People are added to the campaign\u2019s recipients automatically. Nothing is sent \u2014 you send the campaign yourself.'
+                  : 'People are taken out of the campaign\u2019s recipients. Emails already sent stay sent.'
+              }}
             </p>
+          </div>
+          <button
+            type="button"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-white/80 hover:text-zinc-800"
+            aria-label="Close"
+            :disabled="saving"
+            @click="modalOpen = false"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </header>
 
-            <div v-if="form.statuses.length" class="mt-2 flex flex-wrap gap-1.5">
-              <button
-                v-for="(label, i) in selectedLabels"
-                :key="form.statuses[i]"
-                type="button"
-                class="inline-flex items-center gap-1 rounded-sm bg-primary-600 px-2.5 py-1 text-xs font-medium text-white"
-                :title="`Remove ${label}`"
-                @click="toggleIn(form.statuses, form.statuses[i]!)"
-              >
-                {{ label }} <span aria-hidden="true">×</span>
-              </button>
-            </div>
-
-            <input
-              v-model="statusSearch"
-              type="search"
-              placeholder="Search statuses…"
-              class="mt-2 w-full rounded-sm border border-zinc-300 px-3 py-2 text-sm"
-            >
-
-            <div class="mt-2 max-h-44 overflow-y-auto rounded-sm border border-zinc-200 p-2">
-              <p v-if="!exactStatusOptions.length" class="px-1 py-2 text-xs text-zinc-500">
-                No loan statuses have come in from LendingQB yet. You can still use the groups below.
+        <!-- Body: two columns on wide screens so nothing needs scrolling -->
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+            <!-- Step 1: status -->
+            <section class="rounded-xl border border-zinc-200 p-3.5">
+              <h3 class="flex items-center gap-2.5 text-sm font-semibold text-zinc-900">
+                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-xs font-bold text-white">1</span>
+                <svg class="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
+                  <path d="M6 6h.008v.008H6V6z" />
+                </svg>
+                {{ form.kind === 'enroll' ? 'Which loan status should trigger this?' : 'Which loan statuses should be protected?' }}
+              </h3>
+              <p class="mt-1 text-xs text-zinc-500">
+                Pick one or more. The number is how many contacts are in that status right now.
               </p>
-              <div class="flex flex-wrap gap-2">
+
+              <!-- Groups: the main choice -->
+              <div class="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
                 <label
-                  v-for="opt in shownExactStatuses"
+                  v-for="opt in categoryOptions"
                   :key="opt.value"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-sm"
-                  :class="form.statuses.includes(opt.value) ? 'border-primary-500 bg-primary-50' : 'border-zinc-200 hover:bg-zinc-50'"
+                  class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition"
+                  :class="form.statuses.includes(opt.value) ? 'border-primary-500 bg-primary-50 text-primary-900' : isGroupPartial(opt) ? 'border-primary-300 bg-primary-50/40' : 'border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50'"
                 >
                   <input
                     type="checkbox"
+                    class="h-4 w-4 rounded border-zinc-300 text-primary-600"
                     :checked="form.statuses.includes(opt.value)"
-                    @change="toggleIn(form.statuses, opt.value)"
+                    :indeterminate="isGroupPartial(opt)"
+                    @change="toggleGroup(opt)"
                   >
-                  {{ opt.label }} <span class="text-xs text-zinc-400">{{ opt.count }}</span>
+                  <span class="min-w-0 flex-1 truncate font-medium" :title="opt.label">{{ opt.label }}</span>
+                  <span class="rounded-full bg-zinc-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-zinc-500">{{ opt.count }}</span>
                 </label>
               </div>
-            </div>
-
-            <details v-if="shownCategories.length" class="mt-2 text-sm" :open="!!statusSearch">
-              <summary class="cursor-pointer text-xs font-medium text-primary-700">
-                Advanced: pick a whole group of statuses
-              </summary>
-              <p class="mt-1 text-xs text-zinc-500">
+              <p class="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
+                <svg class="h-3.5 w-3.5 shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
+                </svg>
                 A group covers every status that fits it, including statuses added later.
               </p>
-              <div class="mt-2 flex flex-wrap gap-2">
-                <label
-                  v-for="opt in shownCategories"
-                  :key="opt.value"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 py-1.5"
-                  :class="form.statuses.includes(opt.value) ? 'border-primary-500 bg-primary-50' : 'border-zinc-200 hover:bg-zinc-50'"
-                >
+
+              <!-- Specific statuses -->
+              <details
+                class="mt-2.5 rounded-lg border border-zinc-200 bg-zinc-50/60 px-3 py-2 text-sm"
+                :open="showExactStatuses || !!statusSearch"
+                @toggle="onExactStatusesToggle"
+              >
+                <summary class="cursor-pointer text-xs font-semibold text-primary-700">
+                  Or pick specific statuses
+                </summary>
+                <div class="relative mt-2">
+                  <svg class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />
+                  </svg>
                   <input
-                    type="checkbox"
-                    :checked="form.statuses.includes(opt.value)"
-                    @change="toggleIn(form.statuses, opt.value)"
+                    v-model="statusSearch"
+                    type="search"
+                    placeholder="Search statuses…"
+                    class="w-full rounded-lg border border-zinc-300 bg-white py-1.5 pl-8 pr-3 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
                   >
-                  {{ opt.label }}
-                </label>
-              </div>
-            </details>
-          </section>
+                </div>
+                <div class="mt-2 max-h-32 overflow-y-auto">
+                  <p v-if="!exactStatusOptions.length" class="px-1 py-2 text-xs text-zinc-500">
+                    No loan statuses have come in from LendingQB yet. You can still use the groups above.
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <label
+                      v-for="opt in shownExactStatuses"
+                      :key="opt.value"
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition"
+                      :class="isStatusChecked(opt) ? 'border-primary-500 bg-primary-50 text-primary-900' : 'border-zinc-200 bg-white hover:border-zinc-300'"
+                    >
+                      <input
+                        type="checkbox"
+                        class="h-3.5 w-3.5 rounded border-zinc-300 text-primary-600"
+                        :checked="isStatusChecked(opt)"
+                        @change="toggleStatusOption(opt)"
+                      >
+                      {{ opt.label }} <span class="text-zinc-400">{{ opt.count }}</span>
+                    </label>
+                  </div>
+                </div>
+              </details>
 
-          <!-- Step 2 -->
-          <section v-if="form.kind === 'enroll'">
-            <h3 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-              <span class="flex h-5 w-5 items-center justify-center rounded-sm bg-primary-600 text-xs text-white">2</span>
-              Which campaign should they be added to?
-            </h3>
-            <select
-              v-model="form.campaignId"
-              class="mt-2 w-full rounded-sm border border-zinc-300 px-3 py-2 text-sm"
-            >
-              <option value="">Choose a campaign…</option>
-              <option v-for="c in enrollCampaigns" :key="c.id" :value="c.id">{{ c.name }} ({{ c.status }})</option>
-            </select>
-            <p v-if="!enrollCampaigns.length" class="mt-2 rounded-sm bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              You don't have a campaign to pick yet.
-              <NuxtLink to="/tenant/campaigns/add" class="font-semibold underline">Create a campaign first</NuxtLink>,
-              then come back.
-            </p>
-            <p class="mt-1 text-xs text-zinc-500">
-              Only Draft campaigns are listed. The rule adds people to its recipients; you send the campaign
-              yourself when you are ready.
-            </p>
-          </section>
-
-          <section v-else>
-            <h3 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-              <span class="flex h-5 w-5 items-center justify-center rounded-sm bg-primary-600 text-xs text-white">2</span>
-              Which campaigns should they be removed from?
-            </h3>
-            <div class="mt-2 space-y-2 text-sm">
-              <label class="flex items-start gap-2">
-                <input v-model="form.campaignScope" type="radio" value="all" class="mt-1">
-                <span>
-                  <span class="font-medium text-zinc-800">All campaigns (recommended)</span>
-                  <span class="block text-xs text-zinc-500">Including campaigns you create later.</span>
-                </span>
-              </label>
-              <label class="flex items-start gap-2">
-                <input v-model="form.campaignScope" type="radio" value="selected" class="mt-1">
-                <span class="font-medium text-zinc-800">Only the campaigns I choose</span>
-              </label>
-            </div>
-            <div
-              v-if="form.campaignScope === 'selected'"
-              class="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-sm border border-zinc-200 p-2 text-sm"
-            >
-              <p v-if="!(data?.campaigns ?? []).length" class="text-xs text-zinc-500">No campaigns yet.</p>
-              <label v-for="c in data?.campaigns ?? []" :key="c.id" class="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  :checked="form.campaignIds.includes(c.id)"
-                  @change="toggleIn(form.campaignIds, c.id)"
+              <!-- What is picked -->
+              <div v-if="form.statuses.length" class="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-2.5">
+                <span class="text-xs font-medium text-zinc-500">Picked:</span>
+                <button
+                  v-for="(label, i) in selectedLabels"
+                  :key="form.statuses[i]"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full bg-primary-600 px-2.5 py-0.5 text-xs font-medium text-white hover:bg-primary-700"
+                  :title="`Remove ${label}`"
+                  @click="toggleIn(form.statuses, form.statuses[i]!)"
                 >
-                {{ c.name }} <span class="text-xs text-zinc-400">({{ c.status }})</span>
-              </label>
+                  {{ label }} <span aria-hidden="true">×</span>
+                </button>
+              </div>
+            </section>
+
+            <div class="space-y-4">
+              <!-- Step 2: campaign (enroll) -->
+              <section v-if="form.kind === 'enroll'" class="rounded-xl border border-zinc-200 p-3.5">
+                <h3 class="flex items-center gap-2.5 text-sm font-semibold text-zinc-900">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-xs font-bold text-white">2</span>
+                  <svg class="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                  </svg>
+                  Which campaign should they be added to?
+                </h3>
+                <select
+                  v-model="form.campaignId"
+                  class="mt-2.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                >
+                  <option value="">Choose a campaign…</option>
+                  <option v-for="c in enrollCampaigns" :key="c.id" :value="c.id">{{ c.name }} ({{ c.status }})</option>
+                </select>
+                <p v-if="!enrollCampaigns.length" class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  You don't have a campaign to pick yet.
+                  <NuxtLink to="/tenant/campaigns/add" class="font-semibold underline">Create a campaign first</NuxtLink>,
+                  then come back.
+                </p>
+                <p v-else class="mt-1.5 text-xs text-zinc-500">
+                  Only Draft campaigns are listed.
+                </p>
+              </section>
+
+              <!-- Step 2: campaigns (exclude) -->
+              <section v-else class="rounded-xl border border-zinc-200 p-3.5">
+                <h3 class="flex items-center gap-2.5 text-sm font-semibold text-zinc-900">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-xs font-bold text-white">2</span>
+                  <svg class="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                  </svg>
+                  Which campaigns should they be removed from?
+                </h3>
+                <div class="mt-2.5 grid gap-2 sm:grid-cols-2">
+                  <label
+                    class="flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition"
+                    :class="form.campaignScope === 'all' ? 'border-primary-500 bg-primary-50' : 'border-zinc-200 hover:bg-zinc-50'"
+                  >
+                    <input v-model="form.campaignScope" type="radio" value="all" class="mt-1">
+                    <span>
+                      <span class="font-medium text-zinc-900">All campaigns</span>
+                      <span class="block text-xs text-zinc-500">Recommended. Includes ones you create later.</span>
+                    </span>
+                  </label>
+                  <label
+                    class="flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition"
+                    :class="form.campaignScope === 'selected' ? 'border-primary-500 bg-primary-50' : 'border-zinc-200 hover:bg-zinc-50'"
+                  >
+                    <input v-model="form.campaignScope" type="radio" value="selected" class="mt-1">
+                    <span>
+                      <span class="font-medium text-zinc-900">Only the ones I choose</span>
+                      <span class="block text-xs text-zinc-500">Pick campaigns below.</span>
+                    </span>
+                  </label>
+                </div>
+                <div
+                  v-if="form.campaignScope === 'selected'"
+                  class="mt-2 max-h-28 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 text-sm"
+                >
+                  <p v-if="!(data?.campaigns ?? []).length" class="text-xs text-zinc-500">No campaigns yet.</p>
+                  <label v-for="c in data?.campaigns ?? []" :key="c.id" class="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      class="h-4 w-4 rounded border-zinc-300 text-primary-600"
+                      :checked="form.campaignIds.includes(c.id)"
+                      @change="toggleIn(form.campaignIds, c.id)"
+                    >
+                    {{ c.name }} <span class="text-xs text-zinc-400">({{ c.status }})</span>
+                  </label>
+                </div>
+                <p class="mt-2 text-xs text-zinc-500">
+                  Tip: a specific status (like In Underwriting) still removes people from a campaign fed by a
+                  broad group (like Active Borrowers).
+                </p>
+              </section>
+
+              <!-- Step 3: who (enroll only) -->
+              <section v-if="form.kind === 'enroll'" class="rounded-xl border border-zinc-200 p-3.5">
+                <h3 class="flex items-center gap-2.5 text-sm font-semibold text-zinc-900">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-xs font-bold text-white">3</span>
+                  <svg class="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0z" />
+                  </svg>
+                  Who should be included?
+                </h3>
+                <div class="mt-2.5 grid gap-2 sm:grid-cols-2">
+                  <label
+                    class="flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition"
+                    :class="form.includeExisting ? 'border-primary-500 bg-primary-50' : 'border-zinc-200 hover:bg-zinc-50'"
+                  >
+                    <input v-model="form.includeExisting" type="radio" :value="true" class="mt-1">
+                    <span>
+                      <span class="font-medium text-zinc-900">Everyone in this status, and anyone who changes later</span>
+                      <span class="block text-xs text-zinc-500">Recommended.</span>
+                      <span v-if="existingPeopleCount > 0" class="mt-1 block text-xs font-medium text-amber-700">
+                        {{ existingPeopleCount }} {{ existingPeopleCount === 1 ? 'person is' : 'people are' }}
+                        already in this status. They are added to the campaign's recipients as soon as the rule is on.
+                      </span>
+                      <span v-else class="block text-xs text-zinc-500">
+                        Anyone already in this status is added as soon as the rule is on.
+                      </span>
+                    </span>
+                  </label>
+                  <label
+                    class="flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition"
+                    :class="!form.includeExisting ? 'border-primary-500 bg-primary-50' : 'border-zinc-200 hover:bg-zinc-50'"
+                  >
+                    <input v-model="form.includeExisting" type="radio" :value="false" class="mt-1">
+                    <span>
+                      <span class="font-medium text-zinc-900">Only people whose status changes from now on</span>
+                      <span class="block text-xs text-zinc-500">Nobody already in the status is added.</span>
+                    </span>
+                  </label>
+                </div>
+              </section>
+
+              <!-- Name + on -->
+              <section class="rounded-xl border border-zinc-200 p-3.5">
+                <h3 class="flex items-center gap-2.5 text-sm font-semibold text-zinc-900">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-xs font-bold text-white">{{ form.kind === 'enroll' ? 4 : 3 }}</span>
+                  <svg class="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                  </svg>
+                  Name it
+                  <span class="text-xs font-normal text-zinc-400">(optional)</span>
+                </h3>
+                <input
+                  v-model="form.name"
+                  type="text"
+                  maxlength="120"
+                  class="mt-2.5 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  placeholder="Leave empty and we'll name it for you"
+                >
+                <div class="mt-2.5 flex items-center justify-between gap-3 rounded-lg bg-zinc-50 px-3 py-2">
+                  <span>
+                    <span class="block text-sm font-medium text-zinc-900">Turn this rule on right away</span>
+                    <span class="block text-xs text-zinc-500">You can pause it any time from the list.</span>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="form.enabled"
+                    aria-label="Turn this rule on right away"
+                    class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition"
+                    :class="form.enabled ? 'bg-emerald-500' : 'bg-zinc-300'"
+                    @click="form.enabled = !form.enabled"
+                  >
+                    <span
+                      class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition"
+                      :class="form.enabled ? 'translate-x-5' : 'translate-x-0.5'"
+                    />
+                  </button>
+                </div>
+              </section>
             </div>
-            <p class="mt-2 text-xs text-zinc-500">
-              Tip: a campaign that an "Add to campaign" rule feeds for the same status is never emptied by
-              "All campaigns".
-            </p>
-          </section>
-
-          <!-- Step 3 (enroll only) -->
-          <section v-if="form.kind === 'enroll'">
-            <h3 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-              <span class="flex h-5 w-5 items-center justify-center rounded-sm bg-primary-600 text-xs text-white">3</span>
-              Who should be included?
-            </h3>
-            <div class="mt-2 space-y-2 text-sm">
-              <label class="flex items-start gap-2">
-                <input v-model="form.includeExisting" type="radio" :value="true" class="mt-1">
-                <span>
-                  <span class="font-medium text-zinc-800">
-                    Everyone already in this status, and anyone who changes later (recommended)
-                  </span>
-                  <span v-if="existingPeopleCount > 0" class="block text-xs text-amber-700">
-                    {{ existingPeopleCount }} {{ existingPeopleCount === 1 ? 'person is' : 'people are' }}
-                    already in this status. They are added to the campaign's recipients as soon as the rule is on.
-                  </span>
-                  <span v-else class="block text-xs text-zinc-500">
-                    Anyone already in this status is added as soon as the rule is on.
-                  </span>
-                </span>
-              </label>
-              <label class="flex items-start gap-2">
-                <input v-model="form.includeExisting" type="radio" :value="false" class="mt-1">
-                <span>
-                  <span class="font-medium text-zinc-800">Only people whose status changes from now on</span>
-                  <span class="block text-xs text-zinc-500">
-                    Nobody gets an email either way; you send the campaign yourself.
-                  </span>
-                </span>
-              </label>
-            </div>
-          </section>
-
-          <!-- Name + on -->
-          <section>
-            <h3 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-              <span class="flex h-5 w-5 items-center justify-center rounded-sm bg-primary-600 text-xs text-white">{{ form.kind === 'enroll' ? 4 : 3 }}</span>
-              Name it (optional)
-            </h3>
-            <input
-              v-model="form.name"
-              type="text"
-              maxlength="120"
-              class="mt-2 w-full rounded-sm border border-zinc-300 px-3 py-2 text-sm"
-              placeholder="Leave empty and we'll name it for you"
-            >
-            <label class="mt-3 flex items-center gap-2 text-sm">
-              <input v-model="form.enabled" type="checkbox">
-              <span class="font-medium text-zinc-800">Turn this rule on right away</span>
-            </label>
-          </section>
-
-          <div class="rounded-sm border border-primary-100 bg-primary-50/50 p-3">
-            <p class="text-xs font-semibold uppercase tracking-wide text-primary-700">What this rule will do</p>
-            <p class="mt-1 text-sm text-zinc-800">{{ summary }}</p>
           </div>
+        </div>
 
-          <p v-if="formError" class="rounded-sm bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+        <!-- Footer: what it does + actions -->
+        <footer class="border-t border-zinc-200 bg-zinc-50/80 px-5 py-3">
+          <p v-if="formError" class="mb-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" />
+            </svg>
             {{ formError }}
           </p>
-        </div>
 
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-zinc-500">
-            <template v-if="missing.length">To save, {{ missing.join(' and ') }}.</template>
-          </p>
-          <div class="flex gap-2">
-            <button
-              type="button"
-              class="h-9 rounded-sm border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
-              :disabled="saving"
-              @click="modalOpen = false"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              class="h-9 rounded-sm bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
-              :disabled="saving || missing.length > 0"
-              @click="save"
-            >
-              {{ saving ? 'Saving…' : editingId ? 'Save changes' : 'Create rule' }}
-            </button>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-zinc-500">
+              <template v-if="missing.length">To save, {{ missing.join(' and ') }}.</template>
+            </p>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="h-10 rounded-lg border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+                :disabled="saving"
+                @click="modalOpen = false"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-lg bg-primary-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-60"
+                :disabled="saving || missing.length > 0"
+                @click="save"
+              >
+                <svg v-if="!saving" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+                {{ saving ? 'Saving…' : editingId ? 'Save changes' : 'Create rule' }}
+              </button>
+            </div>
           </div>
-        </div>
+        </footer>
       </div>
     </div>
   </div>

@@ -52,9 +52,11 @@ export default defineEventHandler(async (event) => {
   })
 
   if (input.enabled) {
-    void reconcileStatusRulesForConnection(conn).catch((err) =>
+    try {
+      await reconcileStatusRulesForConnection(conn)
+    } catch (err) {
       console.error('[StatusRules] reconcile after create failed', err)
-    )
+    }
   }
   return { ok: true, rule: statusRuleToResponse(doc.toObject() as CampaignStatusRuleLean) }
 })

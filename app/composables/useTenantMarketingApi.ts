@@ -242,7 +242,13 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
   async function fetchAdvancedAudienceOptions(q = '') {
     return $fetch<{
       loanOfficers: { email: string; name: string }[]
-      statuses: { value: string; label: string; count: number }[]
+      statuses: {
+        value: string
+        label: string
+        count: number
+        /** Specific LendingQB statuses inside this group (only with the toggle ON). */
+        children?: { value: string; label: string; count: number }[]
+      }[]
       /** `lendingqb` when the tenant's LendingQB loan-status toggle drives the categories. */
       source?: 'lendingqb' | 'borrower-status'
       /** LendingQB statuses that match no category (only with the toggle ON). */
