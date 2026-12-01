@@ -114,6 +114,44 @@ describe('exclude rules', () => {
     // ...but general promotions are still blocked.
     expect(findExcludingRule([excludeProcessingAll, processingUpdates], ID_A, 'processing')?.id).toBe('r2')
   })
+  it('a specific status exclude rule overrides a broad category enroll rule even with scope "all"', () => {
+    const enrollActiveBorrowers: StatusRuleLite = {
+      id: 'r-active',
+      kind: 'enroll',
+      enabled: true,
+      statuses: ['category:active_borrowers'],
+      campaignId: ID_B
+    }
+    const excludeInUnderwriting: StatusRuleLite = {
+      id: 'r-uw',
+      kind: 'exclude',
+      enabled: true,
+      statuses: ['status:in underwriting'],
+      campaignScope: 'all'
+    }
+    // LQB In Underwriting is inside Active Borrowers, but the specific exclude wins:
+    expect(findExcludingRule([enrollActiveBorrowers, excludeInUnderwriting], ID_B, 'in underwriting')?.id).toBe('r-uw')
+    // Other Active Borrowers statuses (like Loan Open) are still left alone:
+    expect(findExcludingRule([enrollActiveBorrowers, excludeInUnderwriting], ID_B, 'loan open')).toBeNull()
+  })
+  it('scope "all" still does not self-block when both enroll and exclude target the same exact status', () => {
+    const enrollUw: StatusRuleLite = {
+      id: 'r-uw-enroll',
+      kind: 'enroll',
+      enabled: true,
+      statuses: ['status:in underwriting'],
+      campaignId: ID_B
+    }
+    const excludeUw: StatusRuleLite = {
+      id: 'r-uw-exclude',
+      kind: 'exclude',
+      enabled: true,
+      statuses: ['status:in underwriting'],
+      campaignScope: 'all'
+    }
+    expect(findExcludingRule([enrollUw, excludeUw], ID_B, 'in underwriting')).toBeNull()
+    expect(findExcludingRule([enrollUw, excludeUw], ID_A, 'in underwriting')?.id).toBe('r-uw-exclude')
+  })
   it('an explicitly selected campaign is blocked even if an enroll rule feeds it', () => {
     const selected: StatusRuleLite = { ...excludeProcessingAll, campaignScope: 'selected', campaignIds: [ID_B] }
     const feed: StatusRuleLite = { ...enrollNewLead, statuses: ['category:active_borrowers'], campaignId: ID_B }

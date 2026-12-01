@@ -21,7 +21,9 @@ import {
 import { buildPreviewAudiencePipeline, previewSearchClause } from '@server/utils/recipient/previewAudiencePipeline'
 import { pickJoinsForQuery } from '@server/utils/recipient/recipientListMutation'
 import { loadWritePayload } from '@server/utils/recipient/recipientListService'
-import { withAudienceStatusScopeForTenant } from '@server/utils/recipient/audienceStatusScope'
+import { withAudienceStatusScope } from '@server/utils/recipient/audienceStatusScope'
+import { isLendingQbStatusEnabledForConnection } from '@server/utils/recipient/lendingQbStatusFeature'
+import { lendingQbStatusDisplayLabel } from '~~/shared/lendingQbStatusCategories'
 import { formatPersonDisplayName } from '~~/shared/formatPersonDisplayName'
 import { normalizeMarketingEmail } from '@server/helpers/marketingEmail'
 
@@ -39,6 +41,13 @@ export type RecipientListAudiencePreview = {
   page: number
   limit: number
   contacts: RecipientListAudiencePreviewContact[]
+}
+
+/** LendingQB tenants show the loan status the filter uses. Everyone else keeps the borrower status. */
+function previewStatusLabel(doc: ContactLean, lendingQb: boolean): string {
+  const borrowerStatus = String(doc.status ?? '').trim()
+  if (!lendingQb) return borrowerStatus
+  return lendingQbStatusDisplayLabel(doc.loanStatus) || borrowerStatus
 }
 
 const DEFAULT_SAMPLE = 25
@@ -106,10 +115,11 @@ export async function previewRecipientListAudience(params: {
           )
         : mergeTenantOwnerEmailScopeFilter(contactQuery as Record<string, unknown>, auth)
 
-  const statusScoped = await withAudienceStatusScopeForTenant(
-    tenantConn,
+  const lendingQb = await isLendingQbStatusEnabledForConnection(tenantConn)
+  const statusScoped = withAudienceStatusScope(
     scoped as Record<string, unknown>,
-    w.audienceStatuses
+    w.audienceStatuses,
+    { lendingQb }
   )
   const marketableBase = withMarketableContactFilter(statusScoped)
   const searchClause = previewSearchClause(params.search)
@@ -134,6 +144,7 @@ export async function previewRecipientListAudience(params: {
         displayName: 1,
         name: 1,
         status: 1,
+        loanStatus: 1,
         'address.city': 1,
         'address.state': 1
       }
@@ -157,7 +168,7 @@ export async function previewRecipientListAudience(params: {
       id: String(doc._id),
       email,
       name,
-      status: String((doc as { status?: string }).status ?? '').trim(),
+      status: previewStatusLabel(doc, lendingQb),
       city: String(address?.city ?? '').trim(),
       state: String(address?.state ?? '').trim()
     }

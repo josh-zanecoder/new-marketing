@@ -230,7 +230,6 @@
               </div>
               <div
                 v-if="allowTenantAdvancedRecipientFiltering && recipientsMethod === 'filters'"
-                class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5"
               >
                 <TenantCampaignAdvancedRecipientFilters @update="onAdvancedRecipientFiltersUpdate" />
               </div>

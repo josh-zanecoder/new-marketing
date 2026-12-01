@@ -1,4 +1,7 @@
-import type { MarketingStatusCategoryKey } from './marketingStatusCategories'
+import {
+  LENDINGQB_STATUS_TOKEN_PREFIX,
+  type MarketingStatusCategoryKey
+} from './marketingStatusCategories'
 
 /**
  * LendingQB loan status -> marketing category (exact-name lookup, no keyword guessing).
@@ -93,25 +96,25 @@ export function lendingQbStatusKeysForCanonical(canonical: string): string[] {
  * be set up ahead of time. Each name maps to its group via `lendingQbCategoryOf` (see the test).
  */
 export const LENDINGQB_STANDARD_STATUSES: Readonly<Record<MarketingStatusCategoryKey, readonly string[]>> = {
-  new_active_leads: ['New Lead', 'Attempting Contact', 'Contacted', 'LQB Pre-Qual', 'LQB Pre-approved'],
+  new_active_leads: ['New Lead', 'Attempting Contact', 'Contacted', 'Pre-Qual', 'Pre-approved'],
   active_borrowers: [
-    'LQB Loan Open',
-    'LQB Pre-Processing',
-    'LQB Processing',
-    'LQB Loan Submitted',
-    'LQB In Underwriting',
-    'LQB Approved',
-    'LQB Final Underwriting',
-    'LQB Clear to Close',
-    'LQB Docs Out',
-    'LQB Docs Back',
-    'LQB Funding Conditions',
-    'LQB Final Docs',
-    'LQB Funding'
+    'Loan Open',
+    'Pre-Processing',
+    'Processing',
+    'Loan Submitted',
+    'In Underwriting',
+    'Approved',
+    'Final Underwriting',
+    'Clear to Close',
+    'Docs Out',
+    'Docs Back',
+    'Funding Conditions',
+    'Final Docs',
+    'Funding'
   ],
-  past_clients: ['LQB Funded', 'LQB Loan Shipped', 'LQB Loan Sold', 'LQB Recorded', 'LQB Loan Closed'],
-  inactive_leads: ['Not Interested', 'Did Not Qualify', 'LQB Loan Denied', 'LQB Loan Canceled'],
-  on_hold: ['LQB Loan Suspended', 'LQB Loan On-hold']
+  past_clients: ['Funded', 'Loan Shipped', 'Loan Sold', 'Recorded', 'Loan Closed'],
+  inactive_leads: ['Not Interested', 'Did Not Qualify', 'Loan Denied', 'Loan Canceled'],
+  on_hold: ['Loan Suspended', 'Loan On-hold']
 }
 
 /**
@@ -181,4 +184,46 @@ export function lendingQbStatusKeysForCategory(category: MarketingStatusCategory
     if (cat === category) keys.push(key)
   }
   return keys
+}
+
+/** Standard label for each canonical key ("Lead New" and "New Lead" both display as "New Lead"). */
+const STANDARD_LABEL_BY_CANONICAL: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>()
+  for (const labels of Object.values(LENDINGQB_STANDARD_STATUSES)) {
+    for (const label of labels) {
+      const key = canonicalLendingQbStatusKey(label)
+      if (key && !map.has(key)) map.set(key, label)
+    }
+  }
+  return map
+})()
+
+/** The name people see for a LendingQB status, folding spellings like "Lead New" to "New Lead". */
+export function lendingQbStatusDisplayLabel(raw: unknown): string {
+  const canonical = canonicalLendingQbStatusKey(raw)
+  if (!canonical) return ''
+  return STANDARD_LABEL_BY_CANONICAL.get(canonical) ?? (typeof raw === 'string' ? raw.trim() : '')
+}
+
+/** `loanstatus:<canonical key>` token for one LendingQB status (any spelling folds to the same token). */
+export function lendingQbStatusToken(rawStatus: unknown): string {
+  return `${LENDINGQB_STATUS_TOKEN_PREFIX}${canonicalLendingQbStatusKey(rawStatus)}`
+}
+
+/** Canonical status key inside a `loanstatus:` token, or null when it is not one. */
+export function lendingQbCanonicalFromToken(token: unknown): string | null {
+  const t = typeof token === 'string' ? token.trim().toLowerCase() : ''
+  if (!t.startsWith(LENDINGQB_STATUS_TOKEN_PREFIX)) return null
+  const key = canonicalLendingQbStatusKey(t.slice(LENDINGQB_STATUS_TOKEN_PREFIX.length))
+  return key || null
+}
+
+/** Only the `loanstatus:` tokens of a saved status list, folded to one token per status. */
+export function lendingQbStatusTokensFromStatuses(statuses: readonly string[]): string[] {
+  const out = new Set<string>()
+  for (const s of statuses) {
+    const key = lendingQbCanonicalFromToken(s)
+    if (key) out.add(`${LENDINGQB_STATUS_TOKEN_PREFIX}${key}`)
+  }
+  return [...out]
 }

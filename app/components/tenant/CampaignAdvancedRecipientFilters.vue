@@ -15,6 +15,7 @@ import {
 } from '~/utils/recipientDisplay'
 import { isBuiltinFilterId } from '~~/shared/campaignBuiltinFilters'
 import { categoryTokensFromStatuses } from '~~/shared/marketingStatusCategories'
+import { lendingQbStatusTokensFromStatuses } from '~~/shared/lendingQbStatusCategories'
 import type { AdvancedRecipientFiltersInitial } from '~~/shared/campaignAdvancedRecipientFilters'
 
 export interface CampaignAdvancedRecipientFiltersPayload {
@@ -93,19 +94,49 @@ const previewOpen = ref(false)
 const previewPending = ref(false)
 const previewError = ref('')
 let previewSeq = 0
+
+/**
+ * Search box inside the recipients card. It only narrows the names shown below; the headline
+ * count (and the recipient total the campaign uses) always stays the full filter result.
+ */
+const recipientSearch = ref('')
+const searchTerm = computed(() => recipientSearch.value.trim())
+const searchSample = ref<PreviewContact[]>([])
+const searchTotal = ref(0)
+const searchPage = ref(1)
+const searchPending = ref(false)
+let searchSeq = 0
+let searchTimer: ReturnType<typeof setTimeout> | null = null
 let previewTimer: ReturnType<typeof setTimeout> | null = null
 
 /** Who the campaign is sent on behalf of; empty = every contact the sender can see. */
 const selectedLoanOfficers = ref<{ email: string; name: string }[]>([])
-/** Marketing status categories (`category:<key>`) to limit to; empty = any status. */
+/**
+ * Borrower statuses to limit to; empty = any status. A whole group is `category:<key>`, one
+ * specific LendingQB status inside a group is `loanstatus:<status>`.
+ */
 const selectedStatuses = ref<string[]>([])
 
-const statusChoices = ref<{ value: string; label: string; count: number }[]>([])
+type StatusChoice = {
+  value: string
+  label: string
+  count: number
+  /** Specific statuses inside this group (only when the tenant's LendingQB toggle is ON). */
+  children?: { value: string; label: string; count: number }[]
+}
+const statusChoices = ref<StatusChoice[]>([])
 /** True when the tenant's LendingQB loan-status toggle drives the category counts and filter. */
 const statusFromLendingQb = ref(false)
-const unmappedLoanStatusCount = ref(0)
+const hasSpecificStatuses = computed(
+  () => statusFromLendingQb.value && statusChoices.value.some((s) => (s.children?.length ?? 0) > 0)
+)
+const groupsWithStatuses = computed(() =>
+  statusChoices.value.filter((group) => (group.children?.length ?? 0) > 0)
+)
 const loanOfficerChoices = ref<{ email: string; name: string }[]>([])
 const loanOfficerSearch = ref('')
+/** The loan officer pick-list shows while the search box is focused. */
+const loanOfficerOpen = ref(false)
 let loanOfficerSearchTimer: ReturnType<typeof setTimeout> | null = null
 
 const availableLoanOfficers = computed(() => {
@@ -129,10 +160,6 @@ async function loadAudienceOptions() {
     const res = await marketingApi.fetchAdvancedAudienceOptions()
     statusChoices.value = res.statuses
     statusFromLendingQb.value = res.source === 'lendingqb'
-    unmappedLoanStatusCount.value = (res.unmappedLoanStatuses ?? []).reduce(
-      (sum, row) => sum + row.count,
-      0
-    )
     loanOfficerChoices.value = res.loanOfficers
     rememberLoanOfficers(res.loanOfficers)
   } catch {
@@ -199,7 +226,10 @@ async function applyInitial() {
     filterGroups: init.filterGroups,
     groupJoins: init.groupJoins
   })
-  selectedStatuses.value = categoryTokensFromStatuses(init.audienceStatuses)
+  selectedStatuses.value = [
+    ...categoryTokensFromStatuses(init.audienceStatuses),
+    ...lendingQbStatusTokensFromStatuses(init.audienceStatuses)
+  ]
   selectedLoanOfficers.value = init.loanOfficerEmails.map((email) => ({
     email,
     name: knownLoanOfficerNames.get(email) ?? email
@@ -218,9 +248,48 @@ function removeLoanOfficer(email: string) {
 }
 
 function toggleStatus(value: string) {
-  selectedStatuses.value = selectedStatuses.value.includes(value)
-    ? selectedStatuses.value.filter((s) => s !== value)
-    : [...selectedStatuses.value, value]
+  if (selectedStatuses.value.includes(value)) {
+    selectedStatuses.value = selectedStatuses.value.filter((s) => s !== value)
+    return
+  }
+  // Picking a whole group covers every status in it, so its separately picked statuses are dropped.
+  const group = statusChoices.value.find((s) => s.value === value)
+  const covered = new Set((group?.children ?? []).map((c) => c.value))
+  selectedStatuses.value = [...selectedStatuses.value.filter((s) => !covered.has(s)), value]
+}
+
+/** A specific status is already covered while its whole group is selected. */
+function isCoveredByGroup(groupValue: string) {
+  return selectedStatuses.value.includes(groupValue)
+}
+
+function statusChoiceLabel(value: string): string {
+  for (const group of statusChoices.value) {
+    if (group.value === value) return group.label
+    const child = group.children?.find((item) => item.value === value)
+    if (child) return child.label
+  }
+  return value.replace(/^(category|loanstatus):/, '')
+}
+
+/** The filter card starts open. Closing it only hides the fields. */
+const filtersOpen = ref(true)
+
+/** Puts the filters back to an empty audience. The contact type stays, because a campaign needs one. */
+function resetAudienceFilters() {
+  selectedStatuses.value = []
+  selectedLoanOfficers.value = []
+  loanOfficerSearch.value = ''
+  recipientSearch.value = ''
+}
+
+/** A dropdown adds one status, then resets so another can be picked. */
+function addStatusFromSelect(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const value = select.value
+  select.value = ''
+  if (!value || selectedStatuses.value.includes(value)) return
+  toggleStatus(value)
 }
 
 watch(loanOfficerSearch, (q) => {
@@ -248,9 +317,25 @@ const bodyKey = computed(() =>
   })
 )
 
-const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PREVIEW_PAGE_SIZE)))
-const rangeFrom = computed(() => (total.value === 0 ? 0 : (page.value - 1) * PREVIEW_PAGE_SIZE + 1))
-const rangeTo = computed(() => Math.min(total.value, page.value * PREVIEW_PAGE_SIZE))
+/** What the recipients card lists: the search results while searching, else the filter result. */
+const shownSample = computed(() => (searchTerm.value ? searchSample.value : sample.value))
+const shownTotal = computed(() => (searchTerm.value ? searchTotal.value : total.value))
+const shownPage = computed(() => (searchTerm.value ? searchPage.value : page.value))
+const shownPending = computed(() => (searchTerm.value ? searchPending.value : previewPending.value))
+
+const pageCount = computed(() => Math.max(1, Math.ceil(shownTotal.value / PREVIEW_PAGE_SIZE)))
+const rangeFrom = computed(() =>
+  shownTotal.value === 0 ? 0 : (shownPage.value - 1) * PREVIEW_PAGE_SIZE + 1
+)
+const rangeTo = computed(() => Math.min(shownTotal.value, shownPage.value * PREVIEW_PAGE_SIZE))
+const visiblePages = computed(() => {
+  const count = pageCount.value
+  const current = shownPage.value
+  const windowSize = 5
+  const end = Math.min(count, Math.max(current + 2, windowSize))
+  const start = Math.max(1, end - windowSize + 1)
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index)
+})
 
 /** One page of the full recipient list for the Preview pop-up, always for the current filters. */
 function loadPreviewPage(args: { page: number, limit: number, search: string }) {
@@ -288,13 +373,59 @@ async function runPreview(body: Record<string, unknown>) {
   }
 }
 
-/** Move through the matching contacts; the filter itself is unchanged. */
+async function runSearch() {
+  const seq = ++searchSeq
+  searchPending.value = true
+  try {
+    const res = await marketingApi.previewRecipientFilters({
+      ...(JSON.parse(bodyKey.value) as Record<string, unknown>),
+      page: searchPage.value,
+      limit: PREVIEW_PAGE_SIZE,
+      search: searchTerm.value
+    })
+    if (seq !== searchSeq) return
+    searchTotal.value = res.total
+    searchSample.value = res.contacts
+  } catch {
+    if (seq !== searchSeq) return
+    searchTotal.value = 0
+    searchSample.value = []
+  } finally {
+    if (seq === searchSeq) searchPending.value = false
+  }
+}
+
+/** Move through the matching contacts (or the search results); the filter itself is unchanged. */
 function goToPage(next: number) {
   const clamped = Math.min(pageCount.value, Math.max(1, next))
-  if (clamped === page.value || !ready.value) return
+  if (clamped === shownPage.value || !ready.value) return
+  if (searchTerm.value) {
+    searchPage.value = clamped
+    void runSearch()
+    return
+  }
   page.value = clamped
   void runPreview(JSON.parse(bodyKey.value) as Record<string, unknown>)
 }
+
+function clearRecipientSearch() {
+  recipientSearch.value = ''
+}
+
+// Re-run the search when the text or the filters change (always from the first page).
+watch([recipientSearch, bodyKey, ready], () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchSeq += 1
+  searchPage.value = 1
+  if (!searchTerm.value || !ready.value) {
+    searchSample.value = []
+    searchTotal.value = 0
+    searchPending.value = false
+    return
+  }
+  searchPending.value = true
+  searchTimer = setTimeout(() => void runSearch(), 350)
+})
 
 watch(
   [ready, bodyKey],
@@ -330,6 +461,7 @@ watch(
 
 onBeforeUnmount(() => {
   if (previewTimer) clearTimeout(previewTimer)
+  if (searchTimer) clearTimeout(searchTimer)
   if (loanOfficerSearchTimer) clearTimeout(loanOfficerSearchTimer)
 })
 </script>
@@ -351,114 +483,196 @@ onBeforeUnmount(() => {
     />
 
     <template v-else-if="data">
-      <div class="grid gap-x-6 gap-y-5 md:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]">
-        <div class="space-y-5 self-start rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
-      <div>
-        <label
-          for="campaign-filter-contact-type"
-          class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500"
-        >
-          <TenantCampaignFilterIcon name="users" class="h-4 w-4 text-slate-400" />
-          Contact type
-        </label>
-        <TenantFilterSelect
-          id="campaign-filter-contact-type"
-          v-model="form.audience"
-          label="Contact type"
-          variant="field"
-          :options="audienceFieldSelectOptions"
-          :disabled="!audienceOptions.length"
-        />
-        <p
-          v-if="!audienceOptions.length"
-          class="mt-2 text-sm text-slate-500"
-        >
-          Add at least one enabled contact type under tenant contact types (Admin).
-        </p>
-      </div>
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+            @click="resetAudienceFilters"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 4v6h6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M20 20v-6h-6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M20 10a8 8 0 00-14.9-3M4 14a8 8 0 0014.9 3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Reset
+          </button>
+        </div>
+        <div class="relative z-30 overflow-visible rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex items-center gap-3 px-4 py-4 sm:px-5">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
+              <TenantCampaignFilterIcon name="filter" class="h-4 w-4" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-slate-900">Set your filters</span>
+              <span class="block text-xs text-slate-500">Narrow down your recipients with precise filters.</span>
+            </span>
+            <button
+              type="button"
+              class="inline-flex h-9 items-center justify-center rounded-lg px-2 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+              :aria-expanded="filtersOpen"
+              aria-label="Show or hide filters"
+              @click="filtersOpen = !filtersOpen"
+            >
+              <svg class="h-4 w-4 transition" :class="filtersOpen ? 'rotate-180' : ''" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <div v-show="filtersOpen" class="space-y-4 border-t border-slate-100 px-4 py-4 sm:px-5">
+            <div class="grid grid-cols-1 gap-x-8 gap-y-4 xl:grid-cols-2">
+              <div class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-3">
+                <label for="campaign-filter-contact-type" class="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700">
+                  <TenantCampaignFilterIcon name="person" class="h-4 w-4 text-slate-500" />
+                  Contact type
+                </label>
+                <div class="min-w-0 flex-1">
+                  <TenantFilterSelect
+                    id="campaign-filter-contact-type"
+                    v-model="form.audience"
+                    label="Contact type"
+                    variant="plain"
+                    :options="audienceFieldSelectOptions"
+                    :disabled="!audienceOptions.length"
+                  />
+                  <p v-if="!audienceOptions.length" class="mt-2 text-sm text-slate-500">
+                    Add at least one enabled contact type under tenant contact types (Admin).
+                  </p>
+                </div>
+              </div>
 
-      <div v-if="loanOfficerChoices.length || loanOfficerSearch || selectedLoanOfficers.length">
-        <label
-          for="campaign-filter-loan-officer"
-          class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500"
-        >
-          <TenantCampaignFilterIcon name="officer" class="h-4 w-4 text-slate-400" />
-          Assigned loan officers
-        </label>
-        <div
-          v-if="selectedLoanOfficers.length"
-          class="mb-2 flex flex-wrap gap-1.5"
-        >
-          <span
-            v-for="lo in selectedLoanOfficers"
-            :key="lo.email"
-            class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white py-1 pl-1 pr-1.5 text-xs font-semibold text-sky-900 shadow-sm"
-          >
-            <span
-              class="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold"
-              :class="avatarTone(lo.email)"
-            >{{ initials(lo.name) }}</span>
-            {{ lo.name }}
-            <button
-              type="button"
-              class="flex h-5 w-5 items-center justify-center rounded-full text-sky-700 hover:bg-sky-100"
-              :aria-label="`Remove ${lo.name}`"
-              @click="removeLoanOfficer(lo.email)"
-            >
-              ×
-            </button>
-          </span>
+              <div
+                v-if="loanOfficerChoices.length || loanOfficerSearch || selectedLoanOfficers.length"
+                class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-start gap-3"
+              >
+                <label for="campaign-filter-loan-officer" class="flex items-center gap-2 whitespace-nowrap pt-2.5 text-sm font-medium text-slate-700">
+                  <TenantCampaignFilterIcon name="shield" class="h-4 w-4 text-slate-500" />
+                  Loan officer
+                </label>
+                <div class="min-w-0 flex-1">
+                  <div v-if="selectedLoanOfficers.length" class="mb-2 flex flex-wrap gap-1.5">
+                    <span
+                      v-for="lo in selectedLoanOfficers"
+                      :key="lo.email"
+                      class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white py-1 pl-1 pr-1.5 text-xs font-semibold text-sky-900"
+                    >
+                      <span class="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold" :class="avatarTone(lo.email)">{{ initials(lo.name) }}</span>
+                      {{ lo.name }}
+                      <button type="button" class="flex h-5 w-5 items-center justify-center rounded-full text-sky-700 hover:bg-sky-100" :aria-label="`Remove ${lo.name}`" @click="removeLoanOfficer(lo.email)">×</button>
+                    </span>
+                  </div>
+                  <div class="relative">
+                    <TenantCampaignFilterIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="campaign-filter-loan-officer"
+                      v-model="loanOfficerSearch"
+                      type="search"
+                      autocomplete="off"
+                      placeholder="Search loan officers..."
+                      class="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                      @focus="loanOfficerOpen = true"
+                      @blur="loanOfficerOpen = false"
+                      @keydown.esc="loanOfficerOpen = false"
+                    >
+                    <ul
+                      v-if="loanOfficerOpen && availableLoanOfficers.length"
+                      class="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                    >
+                      <li v-for="lo in availableLoanOfficers" :key="lo.email">
+                        <button type="button" class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50" @mousedown.prevent @click="addLoanOfficer(lo)">
+                          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold" :class="avatarTone(lo.email)">{{ initials(lo.name) }}</span>
+                          <span class="min-w-0 flex-1">
+                            <span class="block truncate font-medium text-slate-900">{{ lo.name }}</span>
+                            <span class="block truncate text-xs text-slate-500">{{ lo.email }}</span>
+                          </span>
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                  <p v-if="loanOfficerSearch && !availableLoanOfficers.length" class="mt-2 text-sm text-slate-500">
+                    No loan officers match “{{ loanOfficerSearch }}”.
+                  </p>
+                </div>
+              </div>
+
+              <div v-if="statusChoices.length" class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-3">
+                <label class="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700" for="status-group-filter">
+                  <TenantCampaignFilterIcon name="users" class="h-4 w-4 text-slate-500" />
+                  Status group
+                </label>
+                <div class="relative min-w-0">
+                <select
+                  id="status-group-filter"
+                  class="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  aria-label="Status group"
+                  data-testid="status-group-filter"
+                  @change="addStatusFromSelect"
+                >
+                  <option value="">Any group</option>
+                  <option v-for="s in statusChoices" :key="s.value" :value="s.value" :disabled="selectedStatuses.includes(s.value)">
+                    {{ s.label }} ({{ s.count.toLocaleString() }})
+                  </option>
+                </select>
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                </div>
+              </div>
+
+              <div v-if="hasSpecificStatuses" class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-3">
+                <label class="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700" for="specific-status-filter">
+                  <TenantCampaignFilterIcon name="pulse" class="h-4 w-4 text-slate-500" />
+                  Specific status
+                </label>
+                <div class="relative min-w-0">
+                <select
+                  id="specific-status-filter"
+                  class="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  aria-label="Specific status"
+                  data-testid="specific-status-filter"
+                  @change="addStatusFromSelect"
+                >
+                  <option value="">Any specific status</option>
+                  <optgroup v-for="s in groupsWithStatuses" :key="`group-${s.value}`" :label="s.label">
+                    <option
+                      v-for="c in s.children"
+                      :key="c.value"
+                      :value="c.value"
+                      :disabled="isCoveredByGroup(s.value) || selectedStatuses.includes(c.value)"
+                    >
+                      {{ c.label }} ({{ c.count.toLocaleString() }})
+                    </option>
+                  </optgroup>
+                </select>
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="selectedStatuses.length" class="flex flex-wrap items-center gap-1.5">
+              <span class="mr-1 text-xs font-medium text-slate-500">Selected</span>
+              <button
+                v-for="value in selectedStatuses"
+                :key="value"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pl-2.5 pr-1.5 text-xs font-medium text-slate-800 hover:bg-slate-200"
+                @click="toggleStatus(value)"
+              >
+                {{ statusChoiceLabel(value) }}
+                <span class="sr-only">Remove</span>
+                <span aria-hidden="true" class="text-slate-500">×</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="relative">
-          <TenantCampaignFilterIcon
-            name="search"
-            class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            id="campaign-filter-loan-officer"
-            v-model="loanOfficerSearch"
-            type="search"
-            autocomplete="off"
-            placeholder="Search loan officers"
-            class="w-full rounded-xl border border-slate-200/90 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
-          >
-        </div>
-        <ul
-          v-if="availableLoanOfficers.length"
-          class="mt-2 max-h-44 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200/80 bg-white"
-        >
-          <li
-            v-for="lo in availableLoanOfficers"
-            :key="lo.email"
-          >
-            <button
-              type="button"
-              class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50"
-              @click="addLoanOfficer(lo)"
-            >
-              <span
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
-                :class="avatarTone(lo.email)"
-              >{{ initials(lo.name) }}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium text-slate-900">{{ lo.name }}</span>
-                <span class="block truncate text-xs text-slate-500">{{ lo.email }}</span>
-              </span>
-            </button>
-          </li>
-        </ul>
-        <p
-          v-else-if="loanOfficerSearch"
-          class="mt-2 text-sm text-slate-500"
-        >
-          No loan officers match “{{ loanOfficerSearch }}”.
-        </p>
-      </div>
 
       <div
         v-if="form.filterGroups.length"
-        class="border-t border-slate-100 pt-5"
+        class="space-y-5 border-t border-slate-100 pt-6"
       >
+      <div>
         <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <TenantCampaignFilterIcon name="filter" class="h-4 w-4 text-slate-400" />
           More filters
@@ -606,62 +820,14 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </template>
-
-
-        </div>
-        <div class="space-y-5">
-      <div v-if="statusChoices.length">
-        <p class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <TenantCampaignFilterIcon name="status" class="h-4 w-4 text-slate-400" />
-          Borrower status
-        </p>
-        <p
-          v-if="statusFromLendingQb"
-          class="mb-2 text-xs text-slate-500"
-          data-testid="lendingqb-status-note"
-        >
-          Based on each borrower's LendingQB loan status.
-          <template v-if="unmappedLoanStatusCount > 0">
-            {{ unmappedLoanStatusCount.toLocaleString() }} contacts have a LendingQB status that is
-            not in any category yet.
-          </template>
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="s in statusChoices"
-            :key="s.value"
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm transition"
-            :class="
-              selectedStatuses.includes(s.value)
-                ? 'border-emerald-600 bg-emerald-600 text-white'
-                : s.count === 0
-                  ? 'border-slate-200 bg-white text-slate-400 hover:border-emerald-300'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
-            "
-            :aria-pressed="selectedStatuses.includes(s.value)"
-            @click="toggleStatus(s.value)"
-          >
-            <span
-              class="h-2 w-2 rounded-full"
-              :class="selectedStatuses.includes(s.value) ? 'bg-white' : statusTone(s.value).dot"
-            />
-            {{ s.label }}
-            <span
-              class="ml-1 tabular-nums"
-              :class="selectedStatuses.includes(s.value) ? 'text-emerald-100' : 'text-slate-400'"
-            >{{ s.count.toLocaleString() }}</span>
-          </button>
-        </div>
       </div>
-
 
       <div
         class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
         aria-live="polite"
       >
-        <div class="flex items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-700">
+        <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-600">
             <TenantCampaignFilterIcon
               name="users"
               class="h-5 w-5"
@@ -686,40 +852,83 @@ onBeforeUnmount(() => {
           >
             {{ previewError }}
           </p>
-          <p
-            v-else
-            class="text-2xl font-semibold leading-none tabular-nums text-slate-900"
-          >
-            {{ total.toLocaleString() }}
-            <span class="text-sm font-medium text-slate-500">
-              recipient{{ total === 1 ? '' : 's' }}
-            </span>
-          </p>
+          <div v-else class="min-w-0">
+            <p class="text-lg font-semibold leading-tight text-slate-900">
+              {{ total.toLocaleString() }} Recipient{{ total === 1 ? '' : 's' }}
+            </p>
+            <p class="text-xs text-slate-500">Matching your selected filters</p>
+          </div>
           <button
             type="button"
-            class="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-primary-300 hover:bg-primary-50/70 hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
+            class="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="!ready || previewPending || !!previewError || total === 0"
             @click="previewOpen = true"
           >
-            <TenantCampaignFilterIcon
-              name="users"
-              class="h-4 w-4"
-            />
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" stroke-linejoin="round" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg>
             Preview
           </button>
         </div>
         <template v-if="ready && !previewPending && !previewError">
-          <ul
-            v-if="sample.length"
-            class="divide-y divide-slate-100"
+          <div
+            v-if="total > 0"
+            class="relative px-4 py-3 sm:px-5"
           >
+            <svg
+              class="pointer-events-none absolute left-8 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 sm:left-8"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="9" cy="9" r="5.5" />
+              <path d="m13.5 13.5 3.5 3.5" stroke-linecap="round" />
+            </svg>
+            <input
+              v-model="recipientSearch"
+              type="search"
+              class="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+              placeholder="Search recipients by name or email..."
+              aria-label="Search recipients"
+              data-testid="recipient-search"
+              autocomplete="off"
+            >
+            <button
+              v-if="recipientSearch"
+              type="button"
+              class="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:text-slate-700 sm:right-8"
+              aria-label="Clear search"
+              @click="clearRecipientSearch"
+            >
+              <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <p
+            v-if="searchTerm && searchPending"
+            class="px-4 py-4 text-sm text-slate-500"
+          >
+            Searching…
+          </p>
+          <p
+            v-else-if="searchTerm && !shownSample.length"
+            class="px-4 py-4 text-sm text-slate-500"
+            data-testid="recipient-search-empty"
+          >
+            No recipients match "{{ searchTerm }}".
+          </p>
+          <ul v-else-if="shownSample.length" class="divide-y divide-slate-100">
             <li
-              v-for="c in sample"
+              v-for="c in shownSample"
               :key="c.id"
-              class="flex items-center gap-3 px-4 py-2.5 text-sm"
+              class="flex items-center gap-3 px-4 py-2.5 text-sm sm:px-5"
             >
               <span
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                 :class="avatarTone(c.email || c.name)"
               >{{ initials(c.name) }}</span>
               <span class="min-w-0 flex-1">
@@ -731,43 +940,51 @@ onBeforeUnmount(() => {
                 class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                 :class="statusTone(c.status).badge"
               >
-                <span
-                  class="h-1.5 w-1.5 rounded-full"
-                  :class="statusTone(c.status).dot"
-                />
+                <span class="h-1.5 w-1.5 rounded-full" :class="statusTone(c.status).dot" />
                 {{ borrowerStatusLabel(c.status) }}
               </span>
             </li>
           </ul>
           <div
-            v-if="total > PREVIEW_PAGE_SIZE"
-            class="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-2.5"
+            v-if="shownTotal > 0 && !(searchTerm && !shownSample.length)"
+            class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5"
           >
-            <p class="text-xs tabular-nums text-slate-500">
-              {{ rangeFrom.toLocaleString() }}–{{ rangeTo.toLocaleString() }} of {{ total.toLocaleString() }}
+            <p class="text-xs text-slate-500">
+              Showing {{ rangeFrom.toLocaleString() }}–{{ rangeTo.toLocaleString() }} of {{ shownTotal.toLocaleString() }} results
             </p>
-            <div class="flex items-center gap-1.5">
+            <div v-if="pageCount > 1" class="flex items-center gap-1">
               <button
                 type="button"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                :disabled="page <= 1 || previewPending"
-                @click="goToPage(page - 1)"
+                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40"
+                :disabled="shownPage <= 1 || shownPending"
+                aria-label="Previous page"
+                @click="goToPage(shownPage - 1)"
               >
-                Previous
+                ‹
+              </button>
+              <button
+                v-for="n in visiblePages"
+                :key="n"
+                type="button"
+                class="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold"
+                :class="n === shownPage ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                @click="goToPage(n)"
+              >
+                {{ n }}
               </button>
               <button
                 type="button"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                :disabled="page >= pageCount || previewPending"
-                @click="goToPage(page + 1)"
+                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40"
+                :disabled="shownPage >= pageCount || shownPending"
+                aria-label="Next page"
+                @click="goToPage(shownPage + 1)"
               >
-                Next
+                ›
               </button>
             </div>
           </div>
         </template>
       </div>
-        </div>
       </div>
     </template>
 

@@ -92,4 +92,15 @@ describe('status-based campaign rules wiring', () => {
     expect(page).toContain("router.replace('/tenant/dashboard')")
     expect(page).toContain('v-if="canUse"')
   })
+
+  it('ticking a group shows its specific statuses as checked, and each one can still be unticked', () => {
+    const page = read('app/pages/tenant/status-rules/index.vue')
+    expect(page).toContain('v-if="canUse"')
+    // group checkbox drops the group's separately-picked statuses
+    expect(page).toContain('@change="toggleGroup(opt)"')
+    // specific statuses read as checked while their group is ticked, and stay editable
+    expect(page).toContain(':checked="isStatusChecked(opt)"')
+    expect(page).toContain('@change="toggleStatusOption(opt)"')
+    expect(page).not.toContain(':disabled="isCoveredByGroup(opt)"')
+  })
 })
