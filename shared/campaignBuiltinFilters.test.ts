@@ -12,6 +12,8 @@ describe('built-in contact field filters', () => {
 
   it('covers address, company and the other standard contact fields', () => {
     expect(BUILTIN_FILTERS.map((f) => f.name)).toEqual([
+      'Email availability',
+      'Email',
       'State',
       'City',
       'ZIP code',
@@ -27,6 +29,8 @@ describe('built-in contact field filters', () => {
   })
 
   const expected: Record<string, [string, string]> = {
+    email_availability: ['email_availability', 'has'],
+    email: ['email', 'andy.america@example.com'],
     state: ['state', 'TX'],
     city: ['city', 'Austin'],
     zip: ['zip', '78701'],

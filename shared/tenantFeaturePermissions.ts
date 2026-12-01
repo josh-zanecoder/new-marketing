@@ -51,7 +51,7 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     code: 'campaigns:advanced-recipient-filtering',
     label: 'Advanced recipient filtering',
     description:
-      'Tenant can filter and select campaign recipients with CRM Contacts filters (assigned LO, borrower status, contact info, contact type), see match counts, preview recipients, and keep audiences live before each send.',
+      'Tenant can filter campaign recipients by contact type, assigned loan officer, borrower status, email availability, and address (street, city, state, ZIP), see match counts, preview recipients, and keep audiences live before each send.',
     group: 'campaigns',
     groupLabel: 'Campaigns',
     patchPath: 'allow-tenant-advanced-recipient-filtering'

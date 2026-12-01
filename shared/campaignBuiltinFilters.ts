@@ -18,6 +18,8 @@ export interface BuiltinFilterDef {
 }
 
 export const BUILTIN_FILTERS: readonly BuiltinFilterDef[] = [
+  { key: 'email_availability', name: 'Email availability', property: 'email_availability', propertyType: 'none', valuesFromContacts: false },
+  { key: 'email', name: 'Email', property: 'email', propertyType: 'none', valuesFromContacts: false },
   { key: 'state', name: 'State', property: 'address', propertyType: 'state', valuesFromContacts: true },
   { key: 'city', name: 'City', property: 'address', propertyType: 'city', valuesFromContacts: true },
   { key: 'zip', name: 'ZIP code', property: 'address', propertyType: 'zip', valuesFromContacts: true },

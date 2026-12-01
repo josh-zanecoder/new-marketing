@@ -7,6 +7,7 @@ import { ADMIN_TENANT_DB_HEADER } from '~/constants/adminTenantProxy'
 import type { AdvancedRecipientFiltersInitial } from '~~/shared/campaignAdvancedRecipientFilters'
 import type { RegistryFilterRow } from '~/composables/useRecipientListForm'
 import type {
+  TenantContactLoanFile,
   TenantRecipientListDetailPayload,
   TenantRecipientListMemberRow,
   TenantRecipientListResourcePayload
@@ -231,7 +232,17 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
       total: number
       page: number
       limit: number
-      contacts: { id: string; email: string; name: string; status: string; city: string; state: string }[]
+      contacts: {
+        id: string
+        email: string
+        name: string
+        status: string
+        city: string
+        state: string
+        address?: string
+        loanNumber?: string
+        loanFiles?: TenantContactLoanFile[]
+      }[]
     }>(
       '/api/v1/tenant/recipient-list/preview',
       tenantFetchInit({ method: 'POST', body, timeout: 20000 })
@@ -264,6 +275,14 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
     return $fetch<{ filters: RegistryFilterRow[] }>(
       '/api/v1/tenant/recipient-list/builtin-filters',
       { ...tenantFetchInit(), query: { audience } }
+    )
+  }
+
+  /** Advanced Recipient Filtering: emails to pick from for "Specific email". */
+  async function fetchAdvancedEmailOptions(audience: string, q = '') {
+    return $fetch<{ emails: { email: string; name: string }[] }>(
+      '/api/v1/tenant/recipient-list/email-options',
+      { ...tenantFetchInit(), query: { audience, q } }
     )
   }
 
@@ -782,6 +801,7 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
     previewRecipientFilters,
     fetchAdvancedAudienceOptions,
     fetchAdvancedBuiltinFilters,
+    fetchAdvancedEmailOptions,
     removeRecipientListMember,
     bulkRemoveRecipientListMembers,
     restoreRecipientListMember,

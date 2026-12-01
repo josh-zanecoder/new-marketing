@@ -19,8 +19,10 @@ export function buildPreviewAudiencePipeline(params: {
    * non-deleted contact with the same email is unsubscribed (the send blocks it the same way).
    */
   contactCollection?: string
+  /** When false, contacts with no usable email stay in the list (the "No email" filter). */
+  requireValidEmail?: boolean
 }): PipelineStage[] {
-  const { match, skip, limit, select, contactCollection } = params
+  const { match, skip, limit, select, contactCollection, requireValidEmail = true } = params
   const unsubscribedEmailGuard: PipelineStage[] = contactCollection
     ? ([
         {
@@ -53,11 +55,26 @@ export function buildPreviewAudiencePipeline(params: {
         }
       }
     },
-    { $match: { __normalizedEmail: { $regex: PREVIEW_VALID_EMAIL_REGEX } } },
+    ...(requireValidEmail
+      ? ([{ $match: { __normalizedEmail: { $regex: PREVIEW_VALID_EMAIL_REGEX } } }] as PipelineStage[])
+      : []),
     ...unsubscribedEmailGuard,
     { $sort: { _id: 1 } },
     // First contact (lowest _id) represents each distinct email.
-    { $group: { _id: '$__normalizedEmail', doc: { $first: '$$ROOT' } } },
+    {
+      $group: {
+        _id: requireValidEmail
+          ? '$__normalizedEmail'
+          : {
+              $cond: [
+                { $eq: ['$__normalizedEmail', ''] },
+                { $toString: '$_id' },
+                '$__normalizedEmail'
+              ]
+            },
+        doc: { $first: '$$ROOT' }
+      }
+    },
     { $replaceRoot: { newRoot: '$doc' } },
     { $sort: { _id: 1 } },
     {

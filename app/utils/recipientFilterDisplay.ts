@@ -69,6 +69,10 @@ export function recipientFilterValueDisplay(
     return formatRegistryLabelForDisplay(raw)
   }
   // Borrower status arrives from retail origination as a slug (`active_borrower`).
+  if (normalized(property) === 'email_availability') {
+    if (normalized(raw) === 'has') return 'Has an email'
+    if (normalized(raw) === 'missing') return 'No email'
+  }
   if (normalized(property) === 'status') {
     return borrowerStatusLabel(raw) || String(raw ?? '').trim()
   }

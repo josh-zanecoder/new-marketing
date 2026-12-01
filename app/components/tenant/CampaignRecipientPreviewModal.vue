@@ -5,6 +5,7 @@
  * It reloads whenever `refreshKey` changes while open, so it always shows the current audience.
  */
 import { Search, X, RefreshCw, Users } from 'lucide-vue-next'
+import type { TenantContactLoanFile } from '~/types/tenantContact'
 import { borrowerStatusLabel } from '~~/shared/utils/borrowerStatusLabel'
 import {
   recipientAvatarTone,
@@ -19,6 +20,9 @@ export interface RecipientPreviewRow {
   status?: string
   city?: string
   state?: string
+  address?: string
+  loanNumber?: string
+  loanFiles?: TenantContactLoanFile[]
 }
 
 export interface RecipientPreviewPage {
@@ -276,6 +280,10 @@ function place(row: RecipientPreviewRow): string {
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-slate-900">{{ c.name || c.email }}</span>
                 <span class="block truncate text-xs text-slate-500">{{ c.email }}</span>
+                <span v-if="c.loanNumber || c.loanFiles?.length" class="block text-xs text-slate-500">
+                  <TenantContactLoanNumber :loan-number="c.loanNumber" :loan-files="c.loanFiles" />
+                </span>
+                <span v-if="c.address" class="block truncate text-xs text-slate-400">{{ c.address }}</span>
               </span>
               <span
                 v-if="place(c)"

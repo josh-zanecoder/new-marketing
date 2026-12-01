@@ -45,6 +45,18 @@ export interface ContactLean {
   /** Normalized `loanStatus` used for marketing-category matching. */
   loanStatusKey?: string
   loanStatusUpdatedAt?: Date | null
+  /** Subject-property address of the loan file that produced `loanStatus`. */
+  loanPropertyAddress?: ContactAddress | null
+  /** Loan number of the loan file behind `loanStatus`. */
+  loanNumber?: string
+  /** Every loan file of the borrower, newest first. */
+  loanFiles?: Array<{
+    loanNumber?: string
+    loanStatus?: string
+    loanStatusKey?: string
+    updatedAt?: Date | null
+    loanPropertyAddress?: ContactAddress | null
+  }>
   /** When `loanStatusKey` last changed to a different status. */
   loanStatusChangedAt?: Date | null
   /** Optional structured segment (type + subtypes), e.g. synced from retail partners. */
