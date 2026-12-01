@@ -16,6 +16,7 @@ import {
 import { isBuiltinFilterId } from '~~/shared/campaignBuiltinFilters'
 import { categoryTokensFromStatuses } from '~~/shared/marketingStatusCategories'
 import { lendingQbStatusTokensFromStatuses } from '~~/shared/lendingQbStatusCategories'
+import type { TenantContactLoanFile } from '~/types/tenantContact'
 import type { AdvancedRecipientFiltersInitial } from '~~/shared/campaignAdvancedRecipientFilters'
 
 export interface CampaignAdvancedRecipientFiltersPayload {
@@ -34,6 +35,9 @@ interface PreviewContact {
   status: string
   city: string
   state: string
+  address?: string
+  loanNumber?: string
+  loanFiles?: TenantContactLoanFile[]
 }
 
 const props = defineProps<{
@@ -86,7 +90,8 @@ const reasons = computed(() =>
 const ready = computed(() => reasons.value.length === 0)
 
 const total = ref(0)
-const PREVIEW_PAGE_SIZE = 25
+/** How many recipients the side list shows at once, so it stays level with the filters. */
+const PREVIEW_PAGE_SIZE = 8
 
 const sample = ref<PreviewContact[]>([])
 const page = ref(1)
@@ -125,14 +130,6 @@ type StatusChoice = {
   children?: { value: string; label: string; count: number }[]
 }
 const statusChoices = ref<StatusChoice[]>([])
-/** True when the tenant's LendingQB loan-status toggle drives the category counts and filter. */
-const statusFromLendingQb = ref(false)
-const hasSpecificStatuses = computed(
-  () => statusFromLendingQb.value && statusChoices.value.some((s) => (s.children?.length ?? 0) > 0)
-)
-const groupsWithStatuses = computed(() =>
-  statusChoices.value.filter((group) => (group.children?.length ?? 0) > 0)
-)
 const loanOfficerChoices = ref<{ email: string; name: string }[]>([])
 const loanOfficerSearch = ref('')
 /** The loan officer pick-list shows while the search box is focused. */
@@ -159,7 +156,6 @@ async function loadAudienceOptions() {
   try {
     const res = await marketingApi.fetchAdvancedAudienceOptions()
     statusChoices.value = res.statuses
-    statusFromLendingQb.value = res.source === 'lendingqb'
     loanOfficerChoices.value = res.loanOfficers
     rememberLoanOfficers(res.loanOfficers)
   } catch {
@@ -276,20 +272,277 @@ function statusChoiceLabel(value: string): string {
 const filtersOpen = ref(true)
 
 /** Puts the filters back to an empty audience. The contact type stays, because a campaign needs one. */
+type AddressFilterField = {
+  id: string
+  label: string
+  placeholder: string
+  icon: 'mail' | 'pin'
+  /** Typed text (street, email contains) instead of a dropdown of values. */
+  text?: boolean
+}
+
+const ADDRESS_FILTER_FIELDS: AddressFilterField[] = [
+  { id: 'builtin:state', label: 'State', placeholder: 'All states', icon: 'pin' },
+  { id: 'builtin:city', label: 'City', placeholder: 'All cities', icon: 'pin' },
+  { id: 'builtin:zip', label: 'ZIP code', placeholder: 'All ZIP codes', icon: 'pin' },
+  { id: 'builtin:street', label: 'Street address', placeholder: 'Type a street or part of one...', icon: 'pin', text: true },
+  { id: 'builtin:county', label: 'County', placeholder: 'All counties', icon: 'pin' }
+]
+const EMAIL_FILTER_ID = 'builtin:email'
+const dedicatedAddressIds = new Set([...ADDRESS_FILTER_FIELDS.map((field) => field.id), EMAIL_FILTER_ID])
+const TEXT_FILTER_IDS = ADDRESS_FILTER_FIELDS.filter((f) => f.text).map((f) => f.id)
+
+function isDedicatedAddressFilter(id: string): boolean {
+  return dedicatedAddressIds.has(id)
+}
+
+function groupHasExtraFilters(group: { rows: { recipientFilterId: string }[] }): boolean {
+  return group.rows.some((row) => row.recipientFilterId && !isDedicatedAddressFilter(row.recipientFilterId))
+}
+
+function addressFilterCurrent(id: string): string {
+  for (const group of form.filterGroups) {
+    for (const row of group.rows) {
+      if (row.recipientFilterId === id) return row.listPropertyValue
+    }
+  }
+  return ''
+}
+
+function addressFilterChoices(id: string): { value: string; label: string }[] {
+  const filter = data.value?.recipientFilters.find((row) => row.id === id)
+  return (filter?.valueOptions ?? [])
+    .map((value) => String(value ?? '').trim())
+    .filter(Boolean)
+    .map((value) => ({ value, label: value }))
+}
+
+const addressFilterFields = computed(() =>
+  ADDRESS_FILTER_FIELDS.filter((field) => {
+    if (field.text) return true
+    return addressFilterChoices(field.id).length > 0 || Boolean(addressFilterCurrent(field.id))
+  })
+)
+
+/** A blank join fails the preview request, so dedicated filters join with And. */
+function fillBlankJoins(group: { rows: { recipientFilterId: string }[]; joins: string[] }) {
+  const need = Math.max(0, group.rows.filter((row) => row.recipientFilterId.trim()).length - 1)
+  while (group.joins.length < need) group.joins.push('and')
+  if (group.joins.length > need) group.joins.splice(need)
+  for (let index = 0; index < need; index++) {
+    if (group.joins[index] !== 'and' && group.joins[index] !== 'or') group.joins[index] = 'and'
+  }
+}
+
+function fillDedicatedJoins() {
+  for (const group of form.filterGroups) {
+    const ids = group.rows.map((row) => row.recipientFilterId.trim()).filter(Boolean)
+    if (ids.some((id) => !isDedicatedAddressFilter(id))) continue
+    fillBlankJoins(group)
+  }
+}
+
+function dropEmptyFilterGroups() {
+  for (let index = form.filterGroups.length - 1; index >= 0; index--) {
+    const group = form.filterGroups[index]
+    if (group?.rows.some((row) => row.recipientFilterId.trim())) continue
+    form.filterGroups.splice(index, 1)
+    if (index === 0) form.groupJoins.splice(0, 1)
+    else form.groupJoins.splice(index - 1, 1)
+  }
+}
+
+function setAddressFilter(id: string, value: string) {
+  for (const group of form.filterGroups) {
+    for (let index = group.rows.length - 1; index >= 0; index--) {
+      if (group.rows[index]?.recipientFilterId === id) group.rows.splice(index, 1)
+    }
+  }
+  const trimmed = value.trim()
+  if (trimmed) {
+    if (!form.filterGroups.length) form.filterGroups.push({ rows: [], joins: [] })
+    form.filterGroups[0]?.rows.push({ recipientFilterId: id, listPropertyValue: trimmed })
+  }
+  fillDedicatedJoins()
+  dropEmptyFilterGroups()
+}
+
+/** Email: "All emails", or one or more specific emails (a contact matches any of them). */
+const emailMode = ref<'all' | 'specific'>('all')
+const emailSearch = ref('')
+const emailChoices = ref<{ email: string; name: string }[]>([])
+const emailOpen = ref(false)
+let emailTimer: ReturnType<typeof setTimeout> | undefined
+
+function selectedEmailValues(): string[] {
+  const out: string[] = []
+  for (const group of form.filterGroups) {
+    for (const row of group.rows) {
+      if (row.recipientFilterId !== EMAIL_FILTER_ID) continue
+      const value = row.listPropertyValue.trim()
+      if (value && !out.some((email) => email.toLowerCase() === value.toLowerCase())) out.push(value)
+    }
+  }
+  return out
+}
+
+const selectedEmails = computed(() => selectedEmailValues())
+
+const visibleEmailChoices = computed(() => {
+  const picked = new Set(selectedEmails.value.map((email) => email.toLowerCase()))
+  return emailChoices.value.filter((choice) => !picked.has(choice.email.toLowerCase()))
+})
+
+async function loadEmailChoices(q: string) {
+  try {
+    const res = await marketingApi.fetchAdvancedEmailOptions(form.audience, q)
+    if (q === emailSearch.value) emailChoices.value = res.emails
+  } catch {
+    emailChoices.value = []
+  }
+}
+
+watch([emailSearch, emailMode, () => form.audience], () => {
+  clearTimeout(emailTimer)
+  if (emailMode.value !== 'specific') return
+  emailTimer = setTimeout(() => void loadEmailChoices(emailSearch.value), 250)
+})
+
+watch(emailMode, (mode) => {
+  if (mode !== 'all') return
+  setSelectedEmails([])
+  emailSearch.value = ''
+  emailChoices.value = []
+})
+
+/** A saved audience with specific emails reopens in "Specific email" mode. */
+watch(
+  selectedEmails,
+  (value) => {
+    if (value.length && emailMode.value !== 'specific') emailMode.value = 'specific'
+  },
+  { immediate: true }
+)
+
+/**
+ * The picked emails live in their own group, joined with Or, and that group is joined to the
+ * other filters with And. A left-to-right chain would turn "state and email or email" into the
+ * wrong match.
+ */
+function setSelectedEmails(emails: string[]) {
+  const unique: string[] = []
+  for (const raw of emails) {
+    const value = raw.trim()
+    if (!value || unique.some((email) => email.toLowerCase() === value.toLowerCase())) continue
+    unique.push(value)
+  }
+  for (const group of form.filterGroups) {
+    for (let index = group.rows.length - 1; index >= 0; index--) {
+      if (group.rows[index]?.recipientFilterId === EMAIL_FILTER_ID) group.rows.splice(index, 1)
+    }
+  }
+  fillDedicatedJoins()
+  dropEmptyFilterGroups()
+  if (!unique.length) return
+  form.filterGroups.push({
+    rows: unique.map((email) => ({ recipientFilterId: EMAIL_FILTER_ID, listPropertyValue: email })),
+    joins: unique.slice(1).map(() => 'or')
+  })
+  const slot = form.filterGroups.length - 2
+  if (slot >= 0 && form.groupJoins[slot] !== 'and' && form.groupJoins[slot] !== 'or') {
+    form.groupJoins[slot] = 'and'
+  }
+}
+
+function pickEmail(email: string) {
+  setSelectedEmails([...selectedEmailValues(), email])
+  emailSearch.value = ''
+}
+
+function removeEmail(email: string) {
+  setSelectedEmails(selectedEmailValues().filter((value) => value.toLowerCase() !== email.toLowerCase()))
+}
+
+/** Typed address/email filters: the box shows what you type, the filter applies after a short pause. */
+const textDrafts = reactive<Record<string, string>>({})
+const textTimers: Record<string, ReturnType<typeof setTimeout> | undefined> = {}
+for (const id of TEXT_FILTER_IDS) {
+  watch(
+    () => addressFilterCurrent(id),
+    (value) => {
+      if (value !== (textDrafts[id] ?? '')) textDrafts[id] = value
+    }
+  )
+  watch(
+    () => textDrafts[id],
+    (value) => {
+      clearTimeout(textTimers[id])
+      textTimers[id] = setTimeout(() => {
+        if (textDrafts[id] !== value) return
+        if ((value ?? '').trim() === addressFilterCurrent(id).trim()) return
+        setAddressFilter(id, value ?? '')
+      }, 300)
+    }
+  )
+}
+
 function resetAudienceFilters() {
   selectedStatuses.value = []
   selectedLoanOfficers.value = []
   loanOfficerSearch.value = ''
   recipientSearch.value = ''
+  for (const id of TEXT_FILTER_IDS) {
+    clearTimeout(textTimers[id])
+    textDrafts[id] = ''
+  }
+  for (const id of dedicatedAddressIds) setAddressFilter(id, '')
+  emailMode.value = 'all'
+  emailSearch.value = ''
 }
 
 /** A dropdown adds one status, then resets so another can be picked. */
-function addStatusFromSelect(event: Event) {
-  const select = event.target as HTMLSelectElement
-  const value = select.value
-  select.value = ''
+function addStatusFromSelect(value: string) {
   if (!value || selectedStatuses.value.includes(value)) return
   toggleStatus(value)
+}
+
+const statusMenuOpen = ref(false)
+const statusMenuRef = ref<HTMLElement | null>(null)
+const expandedStatusGroups = ref<string[]>([])
+
+function statusGroupChildren(group: StatusChoice) {
+  if (isCoveredByGroup(group.value)) return []
+  return (group.children ?? []).filter((child) => !selectedStatuses.value.includes(child.value))
+}
+
+function toggleStatusGroupOpen(value: string) {
+  expandedStatusGroups.value = expandedStatusGroups.value.includes(value)
+    ? expandedStatusGroups.value.filter((item) => item !== value)
+    : [...expandedStatusGroups.value, value]
+}
+
+function pickStatus(value: string) {
+  addStatusFromSelect(value)
+  statusMenuOpen.value = false
+}
+
+function onStatusMenuPointerDown(event: MouseEvent) {
+  if (!statusMenuOpen.value) return
+  const target = event.target
+  if (!(target instanceof Node) || statusMenuRef.value?.contains(target)) return
+  statusMenuOpen.value = false
+}
+
+const emailModeOptions = [
+  { value: 'all', label: 'All emails' },
+  { value: 'specific', label: 'Specific email' }
+]
+
+function addressSelectOptions(field: AddressFilterField) {
+  const choices = addressFilterChoices(field.id)
+  const current = addressFilterCurrent(field.id)
+  if (current && !choices.some((c) => c.value === current)) choices.unshift({ value: current, label: current })
+  return [{ value: '', label: field.placeholder }, ...choices]
 }
 
 watch(loanOfficerSearch, (q) => {
@@ -307,6 +560,7 @@ watch(loanOfficerSearch, (q) => {
 
 onMounted(() => {
   void loadAudienceOptions()
+  document.addEventListener('mousedown', onStatusMenuPointerDown)
 })
 
 const bodyKey = computed(() =>
@@ -460,6 +714,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onStatusMenuPointerDown)
   if (previewTimer) clearTimeout(previewTimer)
   if (searchTimer) clearTimeout(searchTimer)
   if (loanOfficerSearchTimer) clearTimeout(loanOfficerSearchTimer)
@@ -483,33 +738,24 @@ onBeforeUnmount(() => {
     />
 
     <template v-else-if="data">
-      <div class="space-y-4">
-        <div class="flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-            @click="resetAudienceFilters"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <path d="M4 4v6h6" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M20 20v-6h-6" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M20 10a8 8 0 00-14.9-3M4 14a8 8 0 0014.9 3" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            Reset
-          </button>
-        </div>
-        <div class="relative z-30 overflow-visible rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div class="flex items-center gap-3 px-4 py-4 sm:px-5">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
-              <TenantCampaignFilterIcon name="filter" class="h-4 w-4" />
-            </span>
+      <div class="grid items-start gap-8 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
+        <div class="min-w-0 space-y-6">
+        <div class="relative z-30">
+          <div class="mb-4 flex items-center gap-3">
             <span class="min-w-0 flex-1">
-              <span class="block text-sm font-semibold text-slate-900">Set your filters</span>
-              <span class="block text-xs text-slate-500">Narrow down your recipients with precise filters.</span>
+              <span class="block text-sm font-semibold text-slate-900">Filters</span>
+              <span class="block text-xs text-slate-500">Narrow who receives this campaign.</span>
             </span>
             <button
               type="button"
-              class="inline-flex h-9 items-center justify-center rounded-lg px-2 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+              class="text-sm font-medium text-slate-500 hover:text-slate-900"
+              @click="resetAudienceFilters"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               :aria-expanded="filtersOpen"
               aria-label="Show or hide filters"
               @click="filtersOpen = !filtersOpen"
@@ -519,10 +765,38 @@ onBeforeUnmount(() => {
               </svg>
             </button>
           </div>
-          <div v-show="filtersOpen" class="space-y-4 border-t border-slate-100 px-4 py-4 sm:px-5">
-            <div class="grid grid-cols-1 gap-x-8 gap-y-4 xl:grid-cols-2">
-              <div class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-3">
-                <label for="campaign-filter-contact-type" class="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700">
+          <div v-if="selectedStatuses.length" class="mb-5 rounded-xl bg-primary-50/70 px-3 py-3">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-800">
+                Selected
+                <span class="ml-1 tabular-nums text-primary-600">{{ selectedStatuses.length }}</span>
+              </p>
+              <button
+                type="button"
+                class="text-xs font-medium text-primary-700 hover:text-primary-900"
+                @click="selectedStatuses.splice(0, selectedStatuses.length)"
+              >
+                Clear
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="value in selectedStatuses"
+                :key="value"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full bg-white py-1.5 pl-3 pr-2 text-xs font-semibold text-slate-900 shadow-sm shadow-slate-900/5 hover:bg-slate-50"
+                @click="toggleStatus(value)"
+              >
+                {{ statusChoiceLabel(value) }}
+                <span class="sr-only">Remove</span>
+                <span aria-hidden="true" class="flex h-4 w-4 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700">×</span>
+              </button>
+            </div>
+          </div>
+          <div v-show="filtersOpen" class="space-y-4">
+            <div class="flex flex-col gap-4">
+              <div class="flex min-w-0 flex-col gap-1.5">
+                <label for="campaign-filter-contact-type" class="flex items-center gap-2 text-xs font-medium text-slate-500">
                   <TenantCampaignFilterIcon name="person" class="h-4 w-4 text-slate-500" />
                   Contact type
                 </label>
@@ -543,9 +817,9 @@ onBeforeUnmount(() => {
 
               <div
                 v-if="loanOfficerChoices.length || loanOfficerSearch || selectedLoanOfficers.length"
-                class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-start gap-3"
+                class="flex min-w-0 flex-col gap-1.5"
               >
-                <label for="campaign-filter-loan-officer" class="flex items-center gap-2 whitespace-nowrap pt-2.5 text-sm font-medium text-slate-700">
+                <label for="campaign-filter-loan-officer" class="flex items-center gap-2 text-xs font-medium text-slate-500">
                   <TenantCampaignFilterIcon name="shield" class="h-4 w-4 text-slate-500" />
                   Loan officer
                 </label>
@@ -554,7 +828,7 @@ onBeforeUnmount(() => {
                     <span
                       v-for="lo in selectedLoanOfficers"
                       :key="lo.email"
-                      class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white py-1 pl-1 pr-1.5 text-xs font-semibold text-sky-900"
+                      class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 py-1 pl-1 pr-1.5 text-xs font-semibold text-sky-900"
                     >
                       <span class="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold" :class="avatarTone(lo.email)">{{ initials(lo.name) }}</span>
                       {{ lo.name }}
@@ -569,7 +843,7 @@ onBeforeUnmount(() => {
                       type="search"
                       autocomplete="off"
                       placeholder="Search loan officers..."
-                      class="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                      class="h-10 w-full rounded-lg bg-slate-100/80 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
                       @focus="loanOfficerOpen = true"
                       @blur="loanOfficerOpen = false"
                       @keydown.esc="loanOfficerOpen = false"
@@ -595,82 +869,198 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div v-if="statusChoices.length" class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-3">
-                <label class="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700" for="status-group-filter">
+              <div v-if="statusChoices.length" class="flex min-w-0 flex-col gap-1.5">
+                <label class="flex items-center gap-2 text-xs font-medium text-slate-500" for="status-group-filter">
                   <TenantCampaignFilterIcon name="users" class="h-4 w-4 text-slate-500" />
-                  Status group
+                  Status
                 </label>
-                <div class="relative min-w-0">
-                <select
-                  id="status-group-filter"
-                  class="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
-                  aria-label="Status group"
-                  data-testid="status-group-filter"
-                  @change="addStatusFromSelect"
-                >
-                  <option value="">Any group</option>
-                  <option v-for="s in statusChoices" :key="s.value" :value="s.value" :disabled="selectedStatuses.includes(s.value)">
-                    {{ s.label }} ({{ s.count.toLocaleString() }})
-                  </option>
-                </select>
-                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                </div>
-              </div>
-
-              <div v-if="hasSpecificStatuses" class="grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-3">
-                <label class="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700" for="specific-status-filter">
-                  <TenantCampaignFilterIcon name="pulse" class="h-4 w-4 text-slate-500" />
-                  Specific status
-                </label>
-                <div class="relative min-w-0">
-                <select
-                  id="specific-status-filter"
-                  class="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
-                  aria-label="Specific status"
-                  data-testid="specific-status-filter"
-                  @change="addStatusFromSelect"
-                >
-                  <option value="">Any specific status</option>
-                  <optgroup v-for="s in groupsWithStatuses" :key="`group-${s.value}`" :label="s.label">
-                    <option
-                      v-for="c in s.children"
-                      :key="c.value"
-                      :value="c.value"
-                      :disabled="isCoveredByGroup(s.value) || selectedStatuses.includes(c.value)"
+                <div ref="statusMenuRef" class="relative min-w-0" data-testid="status-group-filter">
+                  <button
+                    id="status-group-filter"
+                    type="button"
+                    class="relative flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-100/80 px-3 text-left text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+                    :aria-expanded="statusMenuOpen"
+                    aria-haspopup="listbox"
+                    @click="statusMenuOpen = !statusMenuOpen"
+                  >
+                    <span class="min-w-0 truncate">All Status</span>
+                    <svg class="h-4 w-4 shrink-0 text-slate-400 transition-transform" :class="statusMenuOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                  <div
+                    v-if="statusMenuOpen"
+                    class="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-slate-200/90 bg-white py-1 shadow-lg shadow-slate-900/10"
+                    role="listbox"
+                    aria-label="Status"
+                  >
+                    <button
+                      type="button"
+                      class="flex w-full items-center justify-between gap-2 bg-primary-50/80 px-4 py-2.5 text-left text-sm font-semibold text-primary-900"
+                      @click="statusMenuOpen = false"
                     >
-                      {{ c.label }} ({{ c.count.toLocaleString() }})
-                    </option>
-                  </optgroup>
-                </select>
-                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                      <span class="min-w-0 truncate">All Status</span>
+                      <svg class="h-4 w-4 shrink-0 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </button>
+                    <div v-for="group in statusChoices" :key="group.value">
+                      <div v-if="!selectedStatuses.includes(group.value)" class="flex items-stretch">
+                        <button
+                          type="button"
+                          class="min-w-0 flex-1 px-4 py-2.5 text-left text-sm font-medium text-slate-800 hover:bg-slate-50"
+                          @click="pickStatus(group.value)"
+                        >
+                          <span class="block truncate">{{ group.label }} ({{ group.count.toLocaleString() }})</span>
+                        </button>
+                        <button
+                          v-if="statusGroupChildren(group).length"
+                          type="button"
+                          class="flex w-9 shrink-0 items-center justify-center text-slate-400 hover:bg-slate-50"
+                          :aria-expanded="expandedStatusGroups.includes(group.value)"
+                          :aria-label="`Show statuses in ${group.label}`"
+                          @click="toggleStatusGroupOpen(group.value)"
+                        >
+                          <svg class="h-4 w-4 transition-transform" :class="expandedStatusGroups.includes(group.value) ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                      </div>
+                      <div v-if="expandedStatusGroups.includes(group.value) && !selectedStatuses.includes(group.value)">
+                        <button
+                          v-for="child in statusGroupChildren(group)"
+                          :key="child.value"
+                          type="button"
+                          class="flex w-full items-center px-4 py-2 pl-8 text-left text-sm text-slate-700 hover:bg-slate-50"
+                          @click="pickStatus(child.value)"
+                        >
+                          <span class="min-w-0 truncate">{{ child.label }} ({{ child.count.toLocaleString() }})</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div v-if="selectedStatuses.length" class="flex flex-wrap items-center gap-1.5">
-              <span class="mr-1 text-xs font-medium text-slate-500">Selected</span>
-              <button
-                v-for="value in selectedStatuses"
-                :key="value"
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pl-2.5 pr-1.5 text-xs font-medium text-slate-800 hover:bg-slate-200"
-                @click="toggleStatus(value)"
+              <div
+                v-for="field in addressFilterFields"
+                :key="field.id"
+                class="flex min-w-0 flex-col gap-1.5"
               >
-                {{ statusChoiceLabel(value) }}
-                <span class="sr-only">Remove</span>
-                <span aria-hidden="true" class="text-slate-500">×</span>
-              </button>
+                <label
+                  class="flex items-center gap-2 text-xs font-medium text-slate-500"
+                  :for="`address-filter-${field.id}`"
+                >
+                  <TenantCampaignFilterIcon :name="field.icon" class="h-4 w-4 text-slate-500" />
+                  {{ field.label }}
+                </label>
+                <div class="relative min-w-0">
+                  <input
+                    v-if="field.text"
+                    :id="`address-filter-${field.id}`"
+                    v-model="textDrafts[field.id]"
+                    type="search"
+                    maxlength="200"
+                    :placeholder="field.placeholder"
+                    class="h-10 w-full rounded-lg bg-slate-100/80 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  >
+                  <template v-else>
+                    <TenantFilterSelect
+                      :id="`address-filter-${field.id}`"
+                      :model-value="addressFilterCurrent(field.id)"
+                      :label="field.label"
+                      variant="plain"
+                      :options="addressSelectOptions(field)"
+                      @update:model-value="setAddressFilter(field.id, $event)"
+                    />
+                  </template>
+                </div>
+              </div>
+              <div class="flex min-w-0 flex-col gap-4">
+              <div class="flex min-w-0 flex-col gap-1.5">
+                <label class="flex items-center gap-2 text-xs font-medium text-slate-500" for="email-mode-filter">
+                  <TenantCampaignFilterIcon name="mail" class="h-4 w-4 text-slate-500" />
+                  Email availability
+                </label>
+                <div class="min-w-0" data-testid="email-mode-filter">
+                  <TenantFilterSelect
+                    id="email-mode-filter"
+                    v-model="emailMode"
+                    label="Email availability"
+                    variant="plain"
+                    :options="emailModeOptions"
+                  />
+                </div>
+              </div>
+              <div
+                v-if="emailMode === 'specific'"
+                class="flex min-w-0 flex-col gap-1.5"
+              >
+                <label class="flex items-center gap-2 text-xs font-medium text-slate-500" for="specific-email-filter">
+                  <TenantCampaignFilterIcon name="mail" class="h-4 w-4 text-slate-500" />
+                  Select emails
+                </label>
+                <div class="min-w-0 space-y-2">
+                  <div class="relative">
+                    <TenantCampaignFilterIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="specific-email-filter"
+                      v-model="emailSearch"
+                      type="search"
+                      autocomplete="off"
+                      placeholder="Search and select emails..."
+                      class="h-10 w-full rounded-lg bg-slate-100/80 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+                      @focus="emailOpen = true"
+                      @blur="emailOpen = false"
+                      @keydown.esc="emailOpen = false"
+                    >
+                    <ul
+                      v-if="emailOpen && visibleEmailChoices.length"
+                      class="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                    >
+                      <li v-for="choice in visibleEmailChoices" :key="choice.email">
+                        <button type="button" class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50" @mousedown.prevent @click="pickEmail(choice.email)">
+                          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold" :class="avatarTone(choice.email)">{{ initials(choice.name) }}</span>
+                          <span class="min-w-0 flex-1">
+                            <span class="block truncate font-medium text-slate-900">{{ choice.name }}</span>
+                            <span class="block truncate text-xs text-slate-500">{{ choice.email }}</span>
+                          </span>
+                        </button>
+                      </li>
+                    </ul>
+                    <p v-else-if="emailOpen && emailSearch && !visibleEmailChoices.length" class="mt-2 text-sm text-slate-500">
+                      No emails match “{{ emailSearch }}”.
+                    </p>
+                  </div>
+                  <div v-if="selectedEmails.length" class="rounded-lg bg-slate-100/70 p-2">
+                    <div class="mb-1.5 flex items-center justify-between gap-2">
+                      <span class="text-xs font-medium text-slate-500">{{ selectedEmails.length }} selected</span>
+                      <button type="button" class="text-xs font-medium text-slate-500 hover:text-slate-800" @click="setSelectedEmails([])">
+                        Clear
+                      </button>
+                    </div>
+                    <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                      <span
+                        v-for="email in selectedEmails"
+                        :key="email"
+                        class="inline-flex max-w-[16rem] items-center gap-1.5 rounded-full bg-white py-1 pl-3 pr-1.5 text-sm font-semibold text-sky-900"
+                        :title="email"
+                      >
+                        <span class="truncate">{{ email }}</span>
+                        <button type="button" class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-sky-700 hover:bg-sky-100" :aria-label="`Remove ${email}`" @click="removeEmail(email)">×</button>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              </div>
             </div>
           </div>
         </div>
 
       <div
-        v-if="form.filterGroups.length"
-        class="space-y-5 border-t border-slate-100 pt-6"
+        v-if="form.filterGroups.some((group) => groupHasExtraFilters(group))"
+        class="space-y-5"
       >
       <div>
         <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -680,6 +1070,7 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-for="(group, gIdx) in form.filterGroups" :key="gIdx">
+        <template v-if="groupHasExtraFilters(group)">
         <div
           v-if="gIdx > 0"
           class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500"
@@ -723,6 +1114,7 @@ onBeforeUnmount(() => {
             :key="idx"
             class="mb-3 last:mb-0"
           >
+            <template v-if="!isDedicatedAddressFilter(row.recipientFilterId)">
             <div
               v-if="showCombineBeforeFormRow(group, idx)"
               class="mb-3 flex justify-center"
@@ -808,6 +1200,7 @@ onBeforeUnmount(() => {
                 </button>
               </div>
             </div>
+            </template>
           </div>
 
           <button
@@ -819,14 +1212,16 @@ onBeforeUnmount(() => {
             Add a condition to this group
           </button>
         </div>
+        </template>
       </template>
       </div>
+        </div>
 
       <div
-        class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+        class="min-w-0 overflow-hidden rounded-2xl bg-slate-50/80 lg:sticky lg:top-4"
         aria-live="polite"
       >
-        <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+        <div class="flex items-center gap-3 px-4 py-4 sm:px-5">
           <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-600">
             <TenantCampaignFilterIcon
               name="users"
@@ -860,7 +1255,7 @@ onBeforeUnmount(() => {
           </div>
           <button
             type="button"
-            class="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            class="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             :disabled="!ready || previewPending || !!previewError || total === 0"
             @click="previewOpen = true"
           >
@@ -890,7 +1285,7 @@ onBeforeUnmount(() => {
             <input
               v-model="recipientSearch"
               type="search"
-              class="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+              class="h-10 w-full rounded-lg bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
               placeholder="Search recipients by name or email..."
               aria-label="Search recipients"
               data-testid="recipient-search"
@@ -921,11 +1316,11 @@ onBeforeUnmount(() => {
           >
             No recipients match "{{ searchTerm }}".
           </p>
-          <ul v-else-if="shownSample.length" class="divide-y divide-slate-100">
+          <ul v-else-if="shownSample.length" class="space-y-0.5 px-2 pb-2">
             <li
               v-for="c in shownSample"
               :key="c.id"
-              class="flex items-center gap-3 px-4 py-2.5 text-sm sm:px-5"
+              class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-white"
             >
               <span
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
@@ -934,6 +1329,10 @@ onBeforeUnmount(() => {
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-slate-900">{{ c.name }}</span>
                 <span class="block truncate text-xs text-slate-500">{{ c.email }}</span>
+                <span v-if="c.loanNumber || c.loanFiles?.length" class="block text-xs text-slate-500">
+                  <TenantContactLoanNumber :loan-number="c.loanNumber" :loan-files="c.loanFiles" />
+                </span>
+                <span v-if="c.address" class="block truncate text-xs text-slate-400">{{ c.address }}</span>
               </span>
               <span
                 v-if="c.status"
@@ -947,7 +1346,7 @@ onBeforeUnmount(() => {
           </ul>
           <div
             v-if="shownTotal > 0 && !(searchTerm && !shownSample.length)"
-            class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5"
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
           >
             <p class="text-xs text-slate-500">
               Showing {{ rangeFrom.toLocaleString() }}–{{ rangeTo.toLocaleString() }} of {{ shownTotal.toLocaleString() }} results
@@ -955,7 +1354,7 @@ onBeforeUnmount(() => {
             <div v-if="pageCount > 1" class="flex items-center gap-1">
               <button
                 type="button"
-                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-white disabled:opacity-40"
                 :disabled="shownPage <= 1 || shownPending"
                 aria-label="Previous page"
                 @click="goToPage(shownPage - 1)"
@@ -974,7 +1373,7 @@ onBeforeUnmount(() => {
               </button>
               <button
                 type="button"
-                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-white disabled:opacity-40"
                 :disabled="shownPage >= pageCount || shownPending"
                 aria-label="Next page"
                 @click="goToPage(shownPage + 1)"

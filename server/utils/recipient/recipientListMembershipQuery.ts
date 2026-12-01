@@ -18,6 +18,7 @@ import {
   mergeTenantOwnerEmailScopeFilter
 } from '@server/utils/contactOwnerFilter'
 import { recipientListExcludedContactIds } from '@server/utils/recipient/recipientListMutation'
+import { PREVIEW_VALID_EMAIL_REGEX } from '@server/utils/recipient/previewAudiencePipeline'
 import { withAudienceStatusScopeForTenant } from '@server/utils/recipient/audienceStatusScope'
 
 const MEMBER_INSERT_BATCH = 1000
@@ -73,6 +74,41 @@ function brokerRoleOrMatch(values: string[]): Record<string, unknown> {
     return brokerRoleTokenQuery(only)
   }
   return { $or: uniq.map((v) => brokerRoleTokenQuery(v)) }
+}
+
+/** Home address or the loan file property address that the recipient list displays. */
+function addressOrLoanMatch(
+  sub: 'state' | 'city' | 'zip' | 'county',
+  value: string
+): Record<string, unknown> {
+  return {
+    $or: [exactField(`address.${sub}`, value), exactField(`loanPropertyAddress.${sub}`, value)]
+  }
+}
+
+function addressOrLoanOrMatch(
+  sub: 'state' | 'city' | 'zip' | 'county',
+  values: string[]
+): Record<string, unknown> {
+  const parts = values.map((value) => addressOrLoanMatch(sub, value))
+  if (parts.length === 1) return parts[0] ?? {}
+  return { $or: parts }
+}
+
+function streetMatch(value: string): Record<string, unknown> {
+  const re = new RegExp(escapeRegex(value), 'i')
+  return {
+    $or: [{ 'address.street': { $regex: re } }, { 'loanPropertyAddress.street': { $regex: re } }]
+  }
+}
+
+/** `has` = a sendable email. `missing` = blank or not a usable address. */
+function emailAvailabilityMatch(value: string): Record<string, unknown> | null {
+  const key = value.trim().toLowerCase()
+  const hasEmail = { email: { $regex: PREVIEW_VALID_EMAIL_REGEX, $options: 'i' } }
+  if (key === 'has') return hasEmail
+  if (key === 'missing') return { $nor: [hasEmail] }
+  return null
 }
 
 function exactField(path: string, value: string): Record<string, unknown> {
@@ -136,17 +172,17 @@ function criterionToLeaf(row: RecipientListCriterion): Record<string, unknown> |
 
   switch (prop) {
     case 'state':
-      return exactField('address.state', val)
+      return addressOrLoanMatch('state', val)
     case 'city':
-      return exactField('address.city', val)
+      return addressOrLoanMatch('city', val)
     case 'county':
-      return exactField('address.county', val)
+      return addressOrLoanMatch('county', val)
     case 'zip':
-      return exactField('address.zip', val)
+      return addressOrLoanMatch('zip', val)
     case 'street':
-      return {
-        'address.street': { $regex: new RegExp(escapeRegex(val), 'i') }
-      }
+      return streetMatch(val)
+    case 'email_availability':
+      return emailAvailabilityMatch(val)
     case 'channel':
       return exactField('channel', val)
     case 'company':
@@ -220,27 +256,33 @@ function buildAndMode(
     if (!uniq.length) continue
     switch (prop) {
       case 'state':
-        andParts.push(orExactField('address.state', uniq))
+        andParts.push(addressOrLoanOrMatch('state', uniq))
         break
       case 'city':
-        andParts.push(orExactField('address.city', uniq))
+        andParts.push(addressOrLoanOrMatch('city', uniq))
         break
       case 'county':
-        andParts.push(orExactField('address.county', uniq))
+        andParts.push(addressOrLoanOrMatch('county', uniq))
         break
       case 'zip':
-        andParts.push(orExactField('address.zip', uniq))
+        andParts.push(addressOrLoanOrMatch('zip', uniq))
         break
       case 'street': {
-        const ors = uniq.map((v) => ({
-          'address.street': { $regex: new RegExp(escapeRegex(v), 'i') }
-        }))
+        const ors = uniq.map((v) => streetMatch(v))
         if (ors.length === 1) {
           const one = ors[0]
           if (one) andParts.push(one)
         } else {
           andParts.push({ $or: ors })
         }
+        break
+      }
+      case 'email_availability': {
+        const parts = uniq
+          .map((value) => emailAvailabilityMatch(value))
+          .filter((part): part is Record<string, unknown> => part != null)
+        if (parts.length === 1 && parts[0]) andParts.push(parts[0])
+        else if (parts.length > 1) andParts.push({ $or: parts })
         break
       }
       case 'channel':

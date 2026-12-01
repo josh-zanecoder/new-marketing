@@ -18,6 +18,31 @@ describe('readInboundLoanStatusFields', () => {
     expect(out.loanStatusUpdatedAt?.toISOString()).toBe('2026-10-05T10:00:00.000Z')
   })
 
+  it('keeps the loan file property address with the status', () => {
+    const out = readInboundLoanStatusFields(
+      {
+        loanStatus: 'Loan Open',
+        loanPropertyAddress: { street: ' 522 Brentwood Drive ', city: 'The Dalles', state: 'TX', zip: '97058' }
+      },
+      '2026-10-01T00:00:00Z'
+    )
+    expect(out.loanPropertyAddress).toEqual({
+      street: '522 Brentwood Drive',
+      city: 'The Dalles',
+      state: 'TX',
+      zip: '97058'
+    })
+  })
+
+  it('ignores a property address when the event has no loan status', () => {
+    expect(
+      readInboundLoanStatusFields(
+        { loanPropertyAddress: { street: '1 Main', city: 'Austin', state: 'TX', zip: '78701' } },
+        '2026-10-01T00:00:00Z'
+      )
+    ).toEqual({})
+  })
+
   it('falls back to the event time when loanStatusUpdatedAt is missing or invalid', () => {
     const out = readInboundLoanStatusFields(
       { loanStatus: 'Funded', loanStatusUpdatedAt: 'not-a-date' },

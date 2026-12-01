@@ -18,6 +18,7 @@ const PROPERTIES = new Set<RecipientFilterProperty>([
   'relationship_partner',
   'source',
   'email',
+  'email_availability',
   'priority',
   'broker_role',
   'account_owner'

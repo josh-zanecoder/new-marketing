@@ -156,6 +156,8 @@ export function registryDocToCriteria(doc: {
       return tokens.map((value) => ({ property: 'source', value }))
     case 'email':
       return [{ property: 'email', value: tokens[0] ?? '' }]
+    case 'email_availability':
+      return [{ property: 'email_availability', value: tokens[0] ?? '' }]
     case 'priority':
       return tokens.map((value) => ({ property: 'priority', value }))
     case 'broker_role':

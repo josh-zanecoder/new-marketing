@@ -7,6 +7,7 @@ import {
   pickStableKeeper,
   type InboundContactExisting
 } from './collapseInboundContactsByEmail'
+import { mergeLoanFileEntries, storedLoanFileEntries } from './loanFiles'
 
 export type DuplicateMergePlan = {
   keepId: string
@@ -55,6 +56,9 @@ export function planDuplicateMerge(docs: InboundContactExisting[]): DuplicateMer
     for (const field of LOAN_STATUS_FIELDS) set[field] = best[field]
   }
 
+  const loanFiles = mergeLoanFileEntries(docs.map((doc) => storedLoanFileEntries(doc)))
+  if (loanFiles.length) set.loanFiles = loanFiles
+
   for (const field of FILL_IF_EMPTY_FIELDS) {
     if (!isBlankText(keeper[field])) continue
     const donor = others.find((doc) => !isBlankText(doc[field]))
@@ -69,7 +73,7 @@ export function planDuplicateMerge(docs: InboundContactExisting[]): DuplicateMer
 }
 
 const MERGE_SELECT =
-  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt'
+  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt loanPropertyAddress loanNumber loanFiles'
 
 const FIND_CHUNK = 500
 const WRITE_CHUNK = 1000

@@ -1,9 +1,34 @@
 import { normalizeLendingQbStatus } from '~~/shared/lendingQbStatusCategories'
+import { readLoanFileEntries, type LoanFileEntry } from './loanFiles'
+
+export type InboundLoanPropertyAddress = {
+  street: string
+  city: string
+  state: string
+  zip: string
+}
 
 export type InboundLoanStatusFields = {
   loanStatus?: string
   loanStatusKey?: string
   loanStatusUpdatedAt?: Date
+  loanPropertyAddress?: InboundLoanPropertyAddress
+  /** Loan number of the loan file the status belongs to. */
+  loanNumber?: string
+  /** Every loan file the event reports (merged with the stored ones when written). */
+  loanFiles?: LoanFileEntry[]
+}
+
+function readLoanPropertyAddress(value: unknown): InboundLoanPropertyAddress | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const row = value as Record<string, unknown>
+  const text = (key: string) => (typeof row[key] === 'string' ? row[key].trim() : '')
+  return {
+    street: text('street'),
+    city: text('city'),
+    state: text('state'),
+    zip: text('zip'),
+  }
 }
 
 function parseDate(value: unknown): Date | null {
@@ -26,5 +51,20 @@ export function readInboundLoanStatusFields(
   const key = normalizeLendingQbStatus(raw)
   if (!key) return {}
   const at = parseDate(payload.loanStatusUpdatedAt) ?? parseDate(fallbackAt) ?? new Date()
-  return { loanStatus: raw, loanStatusKey: key, loanStatusUpdatedAt: at }
+  const loanPropertyAddress = readLoanPropertyAddress(payload.loanPropertyAddress)
+  const loanNumber = typeof payload.loanNumber === 'string' ? payload.loanNumber.trim() : ''
+  const loanFiles = readLoanFileEntries([
+    ...(Array.isArray(payload.loanFiles) ? payload.loanFiles : []),
+    ...(loanNumber
+      ? [{ loanNumber, loanStatus: raw, loanStatusUpdatedAt: at, loanPropertyAddress }]
+      : []),
+  ])
+  return {
+    loanStatus: raw,
+    loanStatusKey: key,
+    loanStatusUpdatedAt: at,
+    ...(loanPropertyAddress ? { loanPropertyAddress } : {}),
+    ...(loanNumber ? { loanNumber } : {}),
+    ...(loanFiles.length ? { loanFiles } : {}),
+  }
 }

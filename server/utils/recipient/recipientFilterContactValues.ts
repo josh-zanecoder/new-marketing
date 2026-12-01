@@ -12,6 +12,15 @@ import { canonicalRecipientFilterFieldsFromDoc } from './recipientFilterValidati
 
 const MAX_VALUE_OPTIONS = 500
 
+/** Loan-file property address is shown on the recipient list, so its values are filter choices too. */
+const LOAN_PROPERTY_BY_CONTACT_PATH: Record<string, string> = {
+  'address.street': 'loanPropertyAddress.street',
+  'address.city': 'loanPropertyAddress.city',
+  'address.state': 'loanPropertyAddress.state',
+  'address.zip': 'loanPropertyAddress.zip',
+  'address.county': 'loanPropertyAddress.county'
+}
+
 type FilterDocForValues = {
   _id?: unknown
   contactType?: string
@@ -58,8 +67,14 @@ export async function recipientFilterContactValueOptions(params: {
       const query: Record<string, unknown> = { ...params.contactFilter }
       if (group.contactType) query.contactType = group.contactType
 
-      const raw = await Contact.distinct(group.fieldPath, query)
-      const texts = raw.map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean)
+      const loanPath = LOAN_PROPERTY_BY_CONTACT_PATH[group.fieldPath]
+      const [raw, loanRaw] = await Promise.all([
+        Contact.distinct(group.fieldPath, query),
+        loanPath ? Contact.distinct(loanPath, query) : Promise.resolve([])
+      ])
+      const texts = [...raw, ...loanRaw]
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter(Boolean)
       const values = (
         group.fieldPath === 'metadata.brokerRole'
           ? distinctBrokerRoleLabels(texts)
