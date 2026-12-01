@@ -274,6 +274,49 @@ describe('removal (LQB Processing leaves promotions)', () => {
     expect(state.listed).toHaveLength(0)
   })
 
+  it('removes a specific status (LQB In Underwriting) from a campaign fed by a broad category (Active Borrowers)', async () => {
+    const ACTIVE = NURTURE
+    const OPEN_ID = OID('d')
+    state.rules = [
+      {
+        id: 'r-active',
+        name: 'Active Borrowers',
+        kind: 'enroll',
+        enabled: true,
+        statuses: ['category:active_borrowers'],
+        campaignId: ACTIVE,
+        includeExisting: true,
+        enabledAt: ENABLED_AT,
+        contactOwnerEmails: []
+      },
+      {
+        id: 'r-uw',
+        name: 'Stop LQB In Underwriting',
+        kind: 'exclude',
+        enabled: true,
+        statuses: ['status:in underwriting'],
+        campaignScope: 'all',
+        campaignIds: [],
+        includeExisting: false,
+        enabledAt: ENABLED_AT,
+        contactOwnerEmails: []
+      }
+    ]
+    state.contacts = [
+      contact({ _id: CID, email: 'uw@example.com', loanStatusKey: 'in underwriting' }),
+      contact({ _id: OPEN_ID, email: 'open@example.com', loanStatusKey: 'loan open' })
+    ]
+    state.listed = [
+      { _id: 'l1', campaign: ACTIVE, contact: CID },
+      { _id: 'l2', campaign: ACTIVE, contact: OPEN_ID }
+    ]
+
+    await applyStatusRulesForContact(conn, CID)
+
+    // The LQB In Underwriting contact is removed and NOT re-added; Loan Open stays.
+    expect(state.listed.map((r) => String(r.contact))).toEqual([OPEN_ID])
+  })
+
   it('a rule that is turned off removes nobody', async () => {
     state.rules = [{ ...excludeProcessing, enabled: false }]
     state.listed = [{ _id: 'p1', campaign: PROMO, contact: CID }]

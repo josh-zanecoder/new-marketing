@@ -5,7 +5,12 @@ import { getTenantConnectionFromEvent } from '@server/tenant/connection'
 import { contactFirstLastFromDoc, formatContactFullName } from '@server/utils/contactPersonName'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
 import { isLendingQbStatusEnabledForConnection } from '@server/utils/recipient/lendingQbStatusFeature'
-import { lendingQbCategoryOf, lendingQbCategoryOfKey } from '~~/shared/lendingQbStatusCategories'
+import { loanFileSummaries } from '@server/utils/contact/loanFiles'
+import {
+  lendingQbCategoryOf,
+  lendingQbCategoryOfKey,
+  lendingQbStatusDisplayLabel
+} from '~~/shared/lendingQbStatusCategories'
 import { marketingStatusCategoryLabel } from '~~/shared/marketingStatusCategories'
 
 type ContactTypeLean = {
@@ -113,6 +118,14 @@ export default defineEventHandler(async (event) => {
         state: doc.address?.state ?? '',
         zip: doc.address?.zip ?? '',
         county: doc.address?.county ?? ''
+      },
+      loanNumber: doc.loanNumber ?? '',
+      loanFiles: loanFileSummaries(doc, (raw) => lendingQbStatusDisplayLabel(raw) || raw),
+      loanPropertyAddress: {
+        street: doc.loanPropertyAddress?.street ?? '',
+        city: doc.loanPropertyAddress?.city ?? '',
+        state: doc.loanPropertyAddress?.state ?? '',
+        zip: doc.loanPropertyAddress?.zip ?? ''
       },
       metadata,
       is_unsubscribe: doc.isUnsubscribe === true,

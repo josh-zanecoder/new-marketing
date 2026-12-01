@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8">
+  <div class="mx-auto w-full min-w-0 max-w-[90rem] space-y-6 overflow-x-hidden antialiased sm:space-y-8">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Audience</p>
@@ -69,7 +69,7 @@
       {{ subscriptionActionError }}
     </div>
 
-    <div class="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:gap-3">
+    <div class="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start">
       <div class="min-w-0 flex-1">
         <label class="sr-only" for="contacts-search">Search contacts</label>
         <div class="relative">
@@ -86,20 +86,20 @@
           >
         </div>
       </div>
-      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:shrink-0 lg:items-center">
+      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:w-[46rem] 2xl:shrink-0">
         <TenantFilterSelect
           id="contacts-subscription-filter"
           v-model="subscriptionFilter"
           label="Subscription"
           :options="subscriptionFilterSelectOptions"
-          class="w-full shrink-0 lg:w-[14rem]"
+          class="w-full min-w-0"
         />
         <TenantFilterSelect
           id="contacts-kind-filter"
           v-model="contactTypeFilter"
           label="Contact type"
           :options="contactTypeSelectOptions"
-          class="w-full shrink-0 lg:w-[14rem]"
+          class="w-full min-w-0"
         />
         <TenantFilterSelect
           v-if="showLoanStatusColumn"
@@ -107,7 +107,7 @@
           v-model="loanStatusFilter"
           label="Loan status"
           :options="loanStatusFilterOptions"
-          class="w-full shrink-0 lg:w-[14rem]"
+          class="w-full min-w-0"
         />
         <TenantFilterSelect
           v-if="brokerRoleFilterOptions.length > 1"
@@ -115,7 +115,7 @@
           v-model="brokerRoleFilter"
           label="Broker role"
           :options="brokerRoleFilterOptions"
-          class="w-full shrink-0 lg:w-[13rem]"
+          class="w-full min-w-0"
         />
         <TenantFilterSelect
           v-if="ownerFilterOptions.length > 2"
@@ -123,7 +123,7 @@
           v-model="ownerFilter"
           label="Account owner"
           :options="ownerFilterOptions"
-          class="w-full shrink-0 lg:w-[16rem]"
+          class="w-full min-w-0"
         />
       </div>
     </div>
@@ -214,6 +214,13 @@
               </p>
               <p class="mt-0.5 truncate text-xs text-slate-500" :title="row.email || undefined">
                 {{ row.email || '—' }}
+              </p>
+              <p
+                v-if="contactAddressLine(row)"
+                class="mt-0.5 truncate text-xs text-slate-400"
+                :title="contactAddressLine(row)"
+              >
+                {{ contactAddressLine(row) }}
               </p>
               <p v-if="row.company" class="mt-1 truncate text-xs text-slate-500" :title="row.company">
                 {{ row.company }}
@@ -307,93 +314,97 @@
         </li>
       </ul>
 
-      <div class="order-2 hidden min-w-0 lg:order-1 lg:block">
-        <table class="w-full table-fixed text-left text-sm leading-snug">
-          <thead class="sticky top-0 z-[1] border-b border-slate-100 bg-slate-50/95 backdrop-blur-sm">
+      <div class="order-2 hidden min-w-0 overflow-x-auto lg:order-1 lg:block">
+        <!--
+          Default 100% layout: essential columns always show; Address joins at 2xl and
+          Company / Priority / Broker role at very wide screens so the header never clips.
+        -->
+        <table class="w-full min-w-[40rem] border-separate border-spacing-0 text-left text-sm leading-snug">
+          <thead class="sticky top-0 z-[1]">
             <tr>
               <th
                 scope="col"
-                :class="showLoanStatusColumn ? 'w-[15%]' : 'w-[18%]'"
-                class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:pl-5"
+                class="sticky left-0 z-[2] min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Name
               </th>
               <th
                 scope="col"
-                :class="showLoanStatusColumn ? 'w-[18%]' : 'w-[24%]'"
-                class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Email
               </th>
               <th
                 scope="col"
-                :class="showLoanStatusColumn ? 'w-[11%]' : 'w-[16%]'"
-                class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[6.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Types
               </th>
               <th
                 v-if="showLoanStatusColumn"
                 scope="col"
-                class="w-[22%] min-w-[11rem] px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
                 data-testid="contacts-loan-status-header"
               >
                 Loan status
               </th>
               <th
                 scope="col"
-                class="w-[7rem] px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="hidden min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 2xl:table-cell"
               >
-                <span class="sr-only xl:not-sr-only">Subscription</span>
-                <span class="xl:hidden" aria-hidden="true">Sub</span>
+                Address
               </th>
               <th
                 scope="col"
-                :class="showLoanStatusColumn ? 'w-[9%]' : 'w-[14%]'"
-                class="hidden px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 xl:table-cell"
+                class="min-w-[9.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+              >
+                Subscription
+              </th>
+              <th
+                scope="col"
+                class="hidden min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
               >
                 Company
               </th>
               <th
                 scope="col"
-                class="hidden w-[8%] px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 2xl:table-cell"
+                class="hidden min-w-[5.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
               >
                 Priority
               </th>
               <th
                 scope="col"
-                :class="showLoanStatusColumn ? 'w-[8%]' : 'w-[12%]'"
-                class="hidden px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 2xl:table-cell"
+                class="hidden min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
               >
                 Broker role
               </th>
               <th
                 scope="col"
-                class="w-[8.5rem] px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:pr-5"
+                class="sticky right-0 z-[2] min-w-[8.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody>
             <tr
               v-for="row in paginatedContacts"
               :key="row.id"
-              class="bg-white transition-colors duration-150 ease-out hover:bg-slate-50/90"
+              class="group bg-white"
             >
               <td
-                class="truncate px-3 py-3 font-semibold text-slate-900 sm:pl-5"
+                class="sticky left-0 z-[1] max-w-[12rem] truncate border-b border-slate-100 bg-white px-4 py-3 font-semibold text-slate-900 group-hover:bg-slate-50"
                 :title="row.name || undefined"
               >
                 {{ row.name || '—' }}
               </td>
               <td
-                class="truncate px-3 py-3 text-slate-600"
+                class="max-w-[20rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600"
                 :title="row.email || undefined"
               >
                 {{ row.email || '—' }}
               </td>
-              <td class="px-3 py-3">
+              <td class="whitespace-nowrap border-b border-slate-100 px-3 py-3">
                 <div v-if="row.contactType?.length" class="flex flex-wrap gap-1">
                   <span
                     v-for="(label, idx) in row.contactTypeLabels"
@@ -414,7 +425,7 @@
                   {{ row.primaryTypeLabel }}
                 </span>
               </td>
-              <td v-if="showLoanStatusColumn" class="px-3 py-3" data-testid="contacts-loan-status-cell">
+              <td v-if="showLoanStatusColumn" class="border-b border-slate-100 px-3 py-3" data-testid="contacts-loan-status-cell">
                 <div v-if="row.loanStatus" class="flex min-w-0 flex-col items-start gap-0.5">
                   <span
                     class="inline-flex max-w-full items-center gap-1.5 rounded-2xl px-2.5 py-0.5 text-[11px] font-semibold leading-tight tracking-wide ring-1 ring-inset"
@@ -436,7 +447,10 @@
                 </div>
                 <span v-else class="text-slate-400">—</span>
               </td>
-              <td class="px-3 py-3">
+              <td class="hidden max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600 2xl:table-cell" :title="contactAddressLine(row) || undefined">
+                {{ contactAddressLine(row) || '—' }}
+              </td>
+              <td class="whitespace-nowrap border-b border-slate-100 px-3 py-3">
                 <div class="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -455,7 +469,7 @@
                     />
                   </button>
                   <span
-                    class="hidden truncate text-xs font-medium tabular-nums 2xl:inline"
+                    class="text-xs font-medium tabular-nums"
                     :class="row.is_unsubscribe ? 'text-amber-800' : 'text-emerald-800'"
                   >
                     {{ subscriptionSavingId === row.id ? 'Saving…' : row.is_unsubscribe ? 'Unsubscribed' : 'Subscribed' }}
@@ -463,24 +477,24 @@
                 </div>
               </td>
               <td
-                class="hidden truncate px-3 py-3 text-slate-600 xl:table-cell"
+                class="hidden max-w-[12rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
                 :title="row.company || undefined"
               >
                 {{ row.company || '—' }}
               </td>
               <td
-                class="hidden truncate px-3 py-3 text-slate-600 2xl:table-cell"
+                class="hidden whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
                 :title="row.priority || undefined"
               >
                 {{ row.priority || '—' }}
               </td>
               <td
-                class="hidden truncate px-3 py-3 text-slate-600 2xl:table-cell"
+                class="hidden whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
                 :title="row.brokerRole || undefined"
               >
                 {{ row.brokerRole || '—' }}
               </td>
-              <td class="px-3 py-3 text-right sm:pr-5">
+              <td class="sticky right-0 z-[1] whitespace-nowrap border-b border-slate-100 bg-white px-4 py-3 text-right group-hover:bg-slate-50">
                 <div class="inline-flex items-center justify-end gap-1.5">
                   <button
                     type="button"
@@ -1192,7 +1206,7 @@
 import { brokerRoleLabels } from '~~/shared/utils/recipientFilterContactField'
 import { MARKETING_STATUS_CATEGORIES } from '~~/shared/marketingStatusCategories'
 import { contactTypeKeyBadgeClass } from '~~/shared/utils/contactTypeBadgeClass'
-import { normalizeContactCounty, formatContactAddress } from '~~/shared/utils/contactAddress'
+import { normalizeContactCounty, formatContactAddress, formatLoanPropertyAddress } from '~~/shared/utils/contactAddress'
 import { formatUsPhoneInput, formatUsPhoneNumber, isUsPhoneInputKeyAllowed } from '~~/shared/utils/usNumberFormatter'
 import { notifyParentMarketingOverlay } from '~/composables/useMarketingEmbed'
 import type {
@@ -1658,6 +1672,12 @@ function loanStatusDotClass(category: string | null | undefined): string {
   }
 }
 
+function contactAddressLine(row: TenantContactListRow): string {
+  const loanLine = formatLoanPropertyAddress(row.loanPropertyAddress)
+  if (loanLine) return loanLine
+  return formatContactAddress(row.address)
+}
+
 function loanStatusTitle(row: TenantContactListRow): string {
   if (!row.loanStatus) return ''
   return row.loanStatusCategoryLabel
@@ -1826,7 +1846,9 @@ const filteredContacts = computed(() => {
       row.priority,
       row.brokerRole,
       row.ownerEmail,
-      ...(showLoanStatusColumn.value ? [row.loanStatus, row.loanStatusCategoryLabel] : []),
+      ...(showLoanStatusColumn.value
+        ? [row.loanStatus, row.loanStatusCategoryLabel]
+        : []),
       row.primaryTypeLabel,
       ...(row.contactType ?? []),
       ...(row.contactTypeLabels ?? []),
@@ -1834,7 +1856,12 @@ const filteredContacts = computed(() => {
       row.address?.unit,
       row.address?.city,
       row.address?.state,
-      row.address?.county
+      row.address?.zip,
+      row.address?.county,
+      row.loanPropertyAddress?.street,
+      row.loanPropertyAddress?.city,
+      row.loanPropertyAddress?.state,
+      row.loanPropertyAddress?.zip
     ]
       .filter(Boolean)
       .join(' ')
@@ -1989,7 +2016,10 @@ const ownerPhoneDisplay = computed(() => {
 
 const contactDetailAddressFormatted = computed(() => {
   const c = viewContactDetail.value
-  if (!c?.address) return ''
+  if (!c) return ''
+  const loanLine = formatLoanPropertyAddress(c.loanPropertyAddress)
+  if (loanLine) return loanLine
+  if (!c.address) return ''
   return formatContactAddress({
     street: c.address.street,
     unit: c.address.unit,

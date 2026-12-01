@@ -4,7 +4,12 @@ import { dedupeContactsByEmail } from '@server/utils/contact/dedupeContactsByEma
 import { contactFirstLastFromDoc, formatContactFullName } from '@server/utils/contactPersonName'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
 import { isLendingQbStatusEnabledForConnection } from '@server/utils/recipient/lendingQbStatusFeature'
-import { lendingQbCategoryOf, lendingQbCategoryOfKey } from '~~/shared/lendingQbStatusCategories'
+import { loanFileSummaries } from '@server/utils/contact/loanFiles'
+import {
+  lendingQbCategoryOf,
+  lendingQbCategoryOfKey,
+  lendingQbStatusDisplayLabel
+} from '~~/shared/lendingQbStatusCategories'
 import { marketingStatusCategoryLabel } from '~~/shared/marketingStatusCategories'
 
 type ContactDoc = {
@@ -23,6 +28,14 @@ type ContactDoc = {
   loanStatus?: string
   loanStatusKey?: string
   loanStatusUpdatedAt?: Date
+  loanNumber?: string
+  loanFiles?: unknown
+  loanPropertyAddress?: {
+    street?: string
+    city?: string
+    state?: string
+    zip?: string
+  }
   metadata?: Record<string, unknown>
   isUnsubscribe?: boolean
   address?: {
@@ -138,6 +151,14 @@ export default defineEventHandler(async (event) => {
       zip: c.address?.zip ?? '',
       county: c.address?.county ?? ''
     },
+    loanPropertyAddress: {
+      street: c.loanPropertyAddress?.street ?? '',
+      city: c.loanPropertyAddress?.city ?? '',
+      state: c.loanPropertyAddress?.state ?? '',
+      zip: c.loanPropertyAddress?.zip ?? ''
+    },
+    loanNumber: c.loanNumber ?? '',
+    loanFiles: loanFileSummaries(c, (raw) => lendingQbStatusDisplayLabel(raw) || raw),
     is_unsubscribe: c.isUnsubscribe === true,
     createdAt: c.createdAt?.toISOString?.() ?? null,
     updatedAt: c.updatedAt?.toISOString?.() ?? null

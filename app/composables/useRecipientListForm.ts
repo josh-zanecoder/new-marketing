@@ -7,6 +7,7 @@ import {
   recipientFilterValueDisplay
 } from '~/utils/recipientFilterDisplay'
 import { recipientFilterPropertyValueTokens } from '~~/shared/utils/recipientFilterPropertyValue'
+import { isBuiltinFilterId } from '~~/shared/campaignBuiltinFilters'
 
 export interface RegistryFilterRow {
   id: string
@@ -555,6 +556,7 @@ export function useRecipientListForm(options: UseRecipientListFormOptions): Reci
   }
 
   function filterOptionLabel(f: RegistryFilterRow): string {
+    if (isBuiltinFilterId(f.id) && f.name.trim()) return f.name
     if (f.property === 'none') return 'None'
     const prop = propertyFieldLabel(f.property)
     const typeOk = Boolean(f.propertyType && f.propertyType !== 'none')

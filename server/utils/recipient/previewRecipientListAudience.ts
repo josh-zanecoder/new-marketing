@@ -21,7 +21,11 @@ import {
 import { buildPreviewAudiencePipeline, previewSearchClause } from '@server/utils/recipient/previewAudiencePipeline'
 import { pickJoinsForQuery } from '@server/utils/recipient/recipientListMutation'
 import { loadWritePayload } from '@server/utils/recipient/recipientListService'
-import { withAudienceStatusScopeForTenant } from '@server/utils/recipient/audienceStatusScope'
+import { withAudienceStatusScope } from '@server/utils/recipient/audienceStatusScope'
+import { isLendingQbStatusEnabledForConnection } from '@server/utils/recipient/lendingQbStatusFeature'
+import { lendingQbStatusDisplayLabel } from '~~/shared/lendingQbStatusCategories'
+import { formatLoanPropertyAddress } from '~~/shared/utils/contactAddress'
+import { loanFileSummaries, type LoanFileSummary } from '@server/utils/contact/loanFiles'
 import { formatPersonDisplayName } from '~~/shared/formatPersonDisplayName'
 import { normalizeMarketingEmail } from '@server/helpers/marketingEmail'
 
@@ -32,6 +36,12 @@ export type RecipientListAudiencePreviewContact = {
   status: string
   city: string
   state: string
+  /** Street, city, state, and ZIP on one line. Empty when the contact has no address. */
+  address: string
+  /** Loan number of the loan file behind the status. Empty when unknown. */
+  loanNumber: string
+  /** Every loan file of the contact (the one behind the status first). */
+  loanFiles: LoanFileSummary[]
 }
 
 export type RecipientListAudiencePreview = {
@@ -39,6 +49,21 @@ export type RecipientListAudiencePreview = {
   page: number
   limit: number
   contacts: RecipientListAudiencePreviewContact[]
+}
+
+/** "No email" is the only filter that should list people the send cannot mail. */
+function previewRequiresValidEmail(filters: { property?: string; value?: string }[]): boolean {
+  const values = filters
+    .filter((row) => row.property === 'email_availability')
+    .map((row) => String(row.value ?? '').trim().toLowerCase())
+  return !(values.includes('missing') && !values.includes('has'))
+}
+
+/** LendingQB tenants show the loan status the filter uses. Everyone else keeps the borrower status. */
+function previewStatusLabel(doc: ContactLean, lendingQb: boolean): string {
+  const borrowerStatus = String(doc.status ?? '').trim()
+  if (!lendingQb) return borrowerStatus
+  return lendingQbStatusDisplayLabel(doc.loanStatus) || borrowerStatus
 }
 
 const DEFAULT_SAMPLE = 25
@@ -106,10 +131,11 @@ export async function previewRecipientListAudience(params: {
           )
         : mergeTenantOwnerEmailScopeFilter(contactQuery as Record<string, unknown>, auth)
 
-  const statusScoped = await withAudienceStatusScopeForTenant(
-    tenantConn,
+  const lendingQb = await isLendingQbStatusEnabledForConnection(tenantConn)
+  const statusScoped = withAudienceStatusScope(
     scoped as Record<string, unknown>,
-    w.audienceStatuses
+    w.audienceStatuses,
+    { lendingQb }
   )
   const marketableBase = withMarketableContactFilter(statusScoped)
   const searchClause = previewSearchClause(params.search)
@@ -127,6 +153,7 @@ export async function previewRecipientListAudience(params: {
       skip: (page - 1) * sampleLimit,
       limit: sampleLimit,
       contactCollection: ContactModel.collection.name,
+      requireValidEmail: previewRequiresValidEmail(w.filters),
       select: {
         email: 1,
         firstName: 1,
@@ -134,8 +161,14 @@ export async function previewRecipientListAudience(params: {
         displayName: 1,
         name: 1,
         status: 1,
-        'address.city': 1,
-        'address.state': 1
+        loanStatus: 1,
+        loanStatusUpdatedAt: 1,
+        loanNumber: 1,
+        loanFiles: 1,
+        'loanPropertyAddress.street': 1,
+        'loanPropertyAddress.city': 1,
+        'loanPropertyAddress.state': 1,
+        'loanPropertyAddress.zip': 1
       }
     })
   ).allowDiskUse(true)
@@ -152,14 +185,22 @@ export async function previewRecipientListAudience(params: {
           (doc as { displayName?: string }).displayName ||
           (doc as { name?: string }).name
       }) || email
-    const address = (doc as { address?: { city?: string; state?: string } }).address
+    const property = (doc as {
+      loanPropertyAddress?: { street?: string; city?: string; state?: string; zip?: string }
+    }).loanPropertyAddress
     return {
       id: String(doc._id),
       email,
       name,
-      status: String((doc as { status?: string }).status ?? '').trim(),
-      city: String(address?.city ?? '').trim(),
-      state: String(address?.state ?? '').trim()
+      status: previewStatusLabel(doc, lendingQb),
+      city: String(property?.city ?? '').trim(),
+      state: String(property?.state ?? '').trim(),
+      address: formatLoanPropertyAddress(property),
+      loanNumber: String((doc as { loanNumber?: string }).loanNumber ?? '').trim(),
+      loanFiles: loanFileSummaries(
+        doc as Parameters<typeof loanFileSummaries>[0],
+        (raw) => lendingQbStatusDisplayLabel(raw) || raw
+      )
     }
   })
 

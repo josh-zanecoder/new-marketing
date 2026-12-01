@@ -104,3 +104,51 @@ describe('audienceStatusClause with marketing categories', () => {
   })
 })
 
+
+describe('audienceStatusClause with a specific LendingQB status (loanstatus:)', () => {
+  it('matches the status by loanStatusKey, covering every spelling of it', () => {
+    const clause = audienceStatusClause(['loanstatus:new lead'], { lendingQb: true }) as {
+      $or: Array<{ loanStatusKey: { $in: string[] } }>
+    }
+    expect(clause.$or).toHaveLength(1)
+    expect(clause.$or[0]!.loanStatusKey.$in).toEqual(
+      expect.arrayContaining(['new lead', 'lead new'])
+    )
+    expect(clause.$or[0]!.loanStatusKey.$in).not.toContain('lead')
+    expect(JSON.stringify(clause)).not.toContain('"status"')
+  })
+
+  it('is evaluated the same way whether the toggle flag is passed or not', () => {
+    expect(audienceStatusClause(['loanstatus:funded'])).toEqual(
+      audienceStatusClause(['loanstatus:funded'], { lendingQb: true })
+    )
+  })
+
+  it('does not match the other statuses in the same group', () => {
+    const clause = audienceStatusClause(['loanstatus:new lead'], { lendingQb: true }) as {
+      $or: Array<{ loanStatusKey: { $in: string[] } }>
+    }
+    const keys = clause.$or[0]!.loanStatusKey.$in
+    expect(keys).not.toContain('pre qual')
+    expect(keys).not.toContain('open')
+  })
+
+  it('combines with a whole group and a plain status as an OR', () => {
+    const clause = audienceStatusClause(
+      ['loanstatus:funded', 'category:on_hold', 'pre_approved'],
+      { lendingQb: true }
+    ) as { $or: Array<Record<string, unknown>> }
+    expect(clause.$or).toHaveLength(3)
+    expect(clause.$or.some((b) => 'status' in b)).toBe(true)
+    expect(clause.$or.filter((b) => 'loanStatusKey' in b)).toHaveLength(2)
+  })
+
+  it('ANDs onto the query', () => {
+    const base = { contactType: 'borrower' }
+    const out = withAudienceStatusScope(base, ['loanstatus:new lead'], { lendingQb: true }) as {
+      $and: unknown[]
+    }
+    expect(out.$and[0]).toBe(base)
+    expect(out.$and[1]).toHaveProperty('$or')
+  })
+})

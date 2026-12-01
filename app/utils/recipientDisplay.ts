@@ -2,6 +2,7 @@ import {
   marketingStatusCategoryKeyFromToken,
   marketingStatusCategoryOf
 } from '~~/shared/marketingStatusCategories'
+import { lendingQbCanonicalFromToken, lendingQbCategoryOf, lendingQbCategoryOfKey } from '~~/shared/lendingQbStatusCategories'
 
 /** Up to two initials from a name or email, for a recipient avatar. */
 export function recipientInitials(name: string): string {
@@ -28,7 +29,10 @@ export function recipientAvatarTone(seed: string): string {
 
 /** Colour cue for a status or a marketing category (dot on the pill, tint on the badge). */
 export function recipientStatusTone(value: string): { dot: string, badge: string } {
-  const key = marketingStatusCategoryKeyFromToken(value) ?? marketingStatusCategoryOf(value)
+  const loanKey = lendingQbCanonicalFromToken(value)
+  const key = loanKey
+    ? lendingQbCategoryOfKey(loanKey)
+    : (marketingStatusCategoryKeyFromToken(value) ?? lendingQbCategoryOf(value) ?? marketingStatusCategoryOf(value))
   switch (key) {
     case 'new_active_leads':
       return { dot: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700' }

@@ -1,4 +1,5 @@
 import { normalizeMarketingEmail } from '@server/helpers/marketingEmail'
+import { mergeLoanFileEntries, readLoanFileEntries, storedLoanFileEntries } from './loanFiles'
 
 export type InboundContactExisting = {
   _id: unknown
@@ -15,6 +16,14 @@ export type InboundContactExisting = {
   loanStatus?: string | null
   loanStatusKey?: string | null
   loanStatusUpdatedAt?: Date | string | null
+  loanNumber?: string | null
+  loanFiles?: unknown
+  loanPropertyAddress?: {
+    street?: string | null
+    city?: string | null
+    state?: string | null
+    zip?: string | null
+  } | null
 }
 
 export type InboundContactWriteRow = {
@@ -90,7 +99,13 @@ export function pickStableKeeper(
   return idString(a._id) <= idString(b._id) ? a : b
 }
 
-export const LOAN_STATUS_FIELDS = ['loanStatus', 'loanStatusKey', 'loanStatusUpdatedAt'] as const
+export const LOAN_STATUS_FIELDS = [
+  'loanStatus',
+  'loanStatusKey',
+  'loanStatusUpdatedAt',
+  'loanPropertyAddress',
+  'loanNumber',
+] as const
 
 /** Contact fields a secondary borrower record may fill in, but only when the survivor has none. */
 export const FILL_IF_EMPTY_FIELDS = ['firstName', 'lastName', 'phone', 'company'] as const
@@ -142,6 +157,23 @@ function applyLoanStatusPolicy(
   if (best && best !== keeper) {
     for (const field of LOAN_STATUS_FIELDS) setDoc[field] = best[field]
   }
+}
+
+/**
+ * A borrower can have several loan files. Keep one entry per loan number: everything the incoming
+ * rows report plus what the matched contacts already store (newest row wins per loan).
+ */
+function applyLoanFilesPolicy(
+  setDoc: Record<string, unknown>,
+  rows: InboundContactWriteRow[],
+  matches: InboundContactExisting[]
+): void {
+  const merged = mergeLoanFileEntries([
+    ...rows.map((row) => readLoanFileEntries(row.setDoc.loanFiles)),
+    ...matches.map((doc) => storedLoanFileEntries(doc))
+  ])
+  if (merged.length) setDoc.loanFiles = merged
+  else delete setDoc.loanFiles
 }
 
 /**
@@ -295,6 +327,7 @@ export function planInboundContactCollapse(params: {
       setDoc.isUnsubscribe = true
     }
     applyLoanStatusPolicy(setDoc, keeper, matches)
+    applyLoanFilesPolicy(setDoc, group.rows, matches)
     markLoanStatusChange(setDoc, matches)
 
     plans.push({
@@ -358,7 +391,7 @@ export function isDuplicateKeyError(err: unknown): boolean {
 }
 
 const COLLAPSE_SELECT =
-  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt'
+  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt loanPropertyAddress loanNumber loanFiles'
 
 /** One find -> plan -> write pass. Throws on a write error (the caller decides about retrying). */
 async function collapseOnce(params: {

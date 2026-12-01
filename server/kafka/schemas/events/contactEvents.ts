@@ -46,6 +46,25 @@ export type ContactPayload = {
   loanStatus?: string
   /** ISO time the loan status changed in the CRM. Used to ignore out-of-order events. */
   loanStatusUpdatedAt?: string
+  /**
+   * Subject-property address of the loan file that produced `loanStatus`. Only applied together
+   * with a loan status, so an ordinary contact update cannot wipe it.
+   */
+  loanPropertyAddress?: {
+    street?: string
+    city?: string
+    state?: string
+    zip?: string
+  }
+  /** Loan number of the loan file that produced `loanStatus`. */
+  loanNumber?: string
+  /** Every loan file of the borrower the CRM knows (number, status, time, property address). */
+  loanFiles?: Array<{
+    loanNumber: string
+    loanStatus?: string
+    loanStatusUpdatedAt?: string
+    loanPropertyAddress?: { street?: string; city?: string; state?: string; zip?: string }
+  }>
   channel: string | null
 }
 

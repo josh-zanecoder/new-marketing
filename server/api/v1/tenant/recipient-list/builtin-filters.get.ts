@@ -6,6 +6,8 @@ import { parseAudienceKey } from '@server/utils/recipient/recipientListAudience'
 import { recipientFilterContactValueOptions } from '@server/utils/recipient/recipientFilterContactValues'
 import { BUILTIN_FILTERS, builtinFilterDoc } from '~~/shared/campaignBuiltinFilters'
 
+const EMAIL_AVAILABILITY_OPTIONS = ['has', 'missing']
+
 /**
  * Advanced Recipient Filtering: the standard contact fields (state, city, ZIP, company, source, …)
  * as filter choices for one contact type, with the values the caller's contacts already hold.
@@ -39,8 +41,11 @@ export default defineEventHandler(async (event) => {
         property: doc.property,
         propertyType: doc.propertyType,
         propertyValue: '',
-        valuesFromContacts: doc.valuesFromContacts,
-        valueOptions: optionsById.get(doc._id) ?? [],
+        valuesFromContacts: doc._id === 'builtin:email_availability' ? true : doc.valuesFromContacts,
+        valueOptions:
+          doc._id === 'builtin:email_availability'
+            ? EMAIL_AVAILABILITY_OPTIONS
+            : (optionsById.get(doc._id) ?? []),
         enabled: true
       }))
       .filter((f) => !f.valuesFromContacts || f.valueOptions.length > 0)

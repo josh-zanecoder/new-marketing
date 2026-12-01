@@ -30,6 +30,7 @@ import {
 } from '@server/utils/recipient/recipientListMutation'
 import { normalizeRecipientListDoc } from '@server/utils/recipient/recipientListNormalization'
 import { isAllowedSelectedCampaignSenderEmail } from '@server/utils/campaign/listCampaignSenderCandidates'
+import { isAllowedAudienceLoanOfficerEmail } from '@server/utils/campaign/listAudienceLoanOfficers'
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { normalizeAudienceStatuses } from '~~/shared/utils/borrowerStatusLabel'
 import { expandLoRecipientListExcludedContactIds } from '@server/utils/recipient/expandLoRecipientListExcludedContactIds'
@@ -314,24 +315,25 @@ export async function loadWritePayload(
   if (opts?.allowAdvancedAudience === true) {
     audienceStatuses = normalizeAudienceStatuses(body?.audienceStatuses)
 
-    // One or more loan officers: contacts owned by any of them. Same validation as the sender picker,
-    // so a scoped user can only choose people inside their own contact scope.
+    // One or more loan officers: contacts owned by any of them. Uses the synced LO directory
+    // (Retail team members with broker role) so multi-role LOs with no borrowers still validate.
     const loanOfficerEmails = normalizeLoanOfficerEmails(body?.loanOfficerEmails)
     if (loanOfficerEmails.length) {
       if (!isRegisteredTenantAuthContext(auth)) {
         throw createError({ statusCode: 403, message: 'Tenant access required' })
       }
-      const { Contact } = getTenantClientModels(tenantConn)
+      const { Contact, LoanOfficerDirectory } = getTenantClientModels(tenantConn)
       for (const email of loanOfficerEmails) {
-        const allowed = await isAllowedSelectedCampaignSenderEmail(
-          Contact as unknown as Parameters<typeof isAllowedSelectedCampaignSenderEmail>[0],
+        const allowed = await isAllowedAudienceLoanOfficerEmail(
+          LoanOfficerDirectory as unknown as Parameters<typeof isAllowedAudienceLoanOfficerEmail>[0],
+          Contact as unknown as Parameters<typeof isAllowedAudienceLoanOfficerEmail>[1],
           auth,
           email
         )
         if (!allowed) {
           throw createError({
             statusCode: 400,
-            message: `${email} is not a loan officer you can send on behalf of`
+            message: `${email} is not a loan officer you can assign`
           })
         }
       }

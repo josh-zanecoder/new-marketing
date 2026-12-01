@@ -4,6 +4,9 @@
  * list is evaluated (preview, full rebuild, per-contact sync), so changing a contact's status
  * moves them in or out of the audience before the next send.
  *
+ * A `loanstatus:<status>` token picks one specific LendingQB status and is always evaluated by an
+ * exact lookup of the contact's synced `loanStatusKey` (every spelling of that status).
+ *
  * Category tokens (`category:<key>`) are evaluated one of two ways:
  * - default (toggle OFF): keyword rules on the contact's borrower `status`
  *   (`marketingStatusCategoryRegexSource`);
@@ -16,7 +19,11 @@ import {
   marketingStatusCategoryRegexSource,
   type MarketingStatusCategoryKey
 } from '~~/shared/marketingStatusCategories'
-import { lendingQbStatusKeysForCategory } from '~~/shared/lendingQbStatusCategories'
+import {
+  lendingQbCanonicalFromToken,
+  lendingQbStatusKeysForCanonical,
+  lendingQbStatusKeysForCategory
+} from '~~/shared/lendingQbStatusCategories'
 import { isLendingQbStatusEnabledForConnection } from '@server/utils/recipient/lendingQbStatusFeature'
 
 export type AudienceStatusScopeOptions = {
@@ -46,7 +53,14 @@ export function audienceStatusClause(
 
   const plain: RegExp[] = []
   const categories: MarketingStatusCategoryKey[] = []
+  const loanStatusKeys = new Set<string>()
   for (const s of uniq) {
+    // `loanstatus:<status>` = one specific LendingQB status (matched on the synced loanStatusKey).
+    const canonical = lendingQbCanonicalFromToken(s)
+    if (canonical) {
+      for (const key of lendingQbStatusKeysForCanonical(canonical)) loanStatusKeys.add(key)
+      continue
+    }
     // `category:<key>` = one of the predefined marketing categories; anything else is an exact
     // status slug.
     const category = marketingStatusCategoryKeyFromToken(s)
@@ -58,11 +72,12 @@ export function audienceStatusClause(
     }
   }
 
-  if (!categories.length) return { status: { $in: plain } }
+  if (!categories.length && !loanStatusKeys.size) return { status: { $in: plain } }
 
   const branches: Record<string, unknown>[] = []
   if (plain.length) branches.push({ status: { $in: plain } })
   for (const category of categories) branches.push(lendingQbCategoryClause(category))
+  if (loanStatusKeys.size) branches.push({ loanStatusKey: { $in: [...loanStatusKeys] } })
   return { $or: branches }
 }
 

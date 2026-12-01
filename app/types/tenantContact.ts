@@ -52,10 +52,28 @@ export interface TenantContactListRow {
     zip: string
     county: string
   }
+  /** Subject-property address of the loan file that produced `loanStatus`. */
+  loanPropertyAddress?: {
+    street: string
+    city: string
+    state: string
+    zip: string
+  }
+  /** Loan number of the loan file behind `loanStatus` (Retail Origination). */
+  loanNumber?: string
+  /** Every loan file of the contact, the one behind `loanStatus` first. */
+  loanFiles?: TenantContactLoanFile[]
   /** Present when contact is a partner with retail type / subtype keys. */
   contactProfile?: ContactProfile | null
   createdAt: string | null
   updatedAt: string | null
+}
+
+/** One loan file of a borrower contact (tooltip rows and the "+N" count). */
+export interface TenantContactLoanFile {
+  loanNumber: string
+  status: string
+  address: { street: string; city: string; state: string; zip: string }
 }
 
 /** GET `/api/v1/tenant/contacts/:id` — full contact for detail view. */

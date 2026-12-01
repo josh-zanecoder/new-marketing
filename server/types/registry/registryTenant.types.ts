@@ -32,7 +32,7 @@ export interface RegistryTenantDoc {
   allowTenantEditSender?: unknown
   /**
    * When true, campaign create/schedule can filter recipients with CRM Contacts
-   * filters (assigned LO, borrower status, contact info, contact type, etc.).
+   * filters (assigned LO, borrower status, email availability, address, contact type, etc.).
    * Missing/false → classic recipient-list selection only.
    */
   allowTenantAdvancedRecipientFiltering?: unknown

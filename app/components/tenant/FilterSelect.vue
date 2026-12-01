@@ -11,7 +11,7 @@ const props = withDefaults(
     options: readonly FilterSelectOption[]
     disabled?: boolean
     /** `filter` = toolbar filters; `field` = form fields inside cards/modals; `tracking` = Brevo tracking toolbar */
-    variant?: 'filter' | 'field' | 'tracking'
+    variant?: 'filter' | 'field' | 'tracking' | 'plain'
   }>(),
   { disabled: false, variant: 'filter' }
 )
@@ -50,6 +50,9 @@ const filteredOptions = computed(() => {
 })
 
 const triggerClass = computed(() => {
+  if (props.variant === 'plain') {
+    return 'relative flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-100/80 px-3 text-left text-sm text-slate-800 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500'
+  }
   if (props.variant === 'field') {
     return 'relative flex w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white py-2.5 pl-3 pr-10 text-left text-sm text-slate-900 shadow-sm shadow-slate-900/[0.04] ring-1 ring-slate-900/[0.02] transition focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500'
   }
@@ -65,11 +68,11 @@ const rootClass = computed(() =>
     : 'relative min-w-0 w-full max-w-full'
 )
 
-const chevronClass = computed(() =>
-  props.variant === 'tracking'
-    ? 'h-4 w-4 shrink-0 text-zinc-400 transition-transform'
-    : 'pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-transform'
-)
+const chevronClass = computed(() => {
+  if (props.variant === 'tracking') return 'h-4 w-4 shrink-0 text-zinc-400 transition-transform'
+  if (props.variant === 'plain') return 'h-4 w-4 shrink-0 text-slate-400 transition-transform'
+  return 'pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-transform'
+})
 
 function updatePanelPosition() {
   const root = rootRef.value

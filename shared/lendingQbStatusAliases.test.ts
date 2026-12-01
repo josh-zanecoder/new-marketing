@@ -3,11 +3,21 @@ import {
   LENDINGQB_STANDARD_STATUSES,
   canonicalLendingQbStatusKey,
   lendingQbStatusKeysForCanonical,
-  lendingQbCategoryOfKey
+  lendingQbCategoryOfKey,
+  lendingQbCanonicalFromToken,
+  lendingQbStatusDisplayLabel,
+  lendingQbStatusToken,
+  lendingQbStatusTokensFromStatuses
 } from './lendingQbStatusCategories'
+import { categoryTokensFromStatuses } from './marketingStatusCategories'
 import { loanStatusKeyMatchesStatusRuleTokens } from './campaignStatusRules'
 
 describe('LendingQB status aliases', () => {
+  it('shows "Lead New" as "New Lead"', () => {
+    expect(lendingQbStatusDisplayLabel('Lead New')).toBe('New Lead')
+    expect(lendingQbStatusDisplayLabel('LQB Processing')).toBe('Processing')
+  })
+
   it('folds "Lead New" into "New Lead" so they are one status', () => {
     expect(canonicalLendingQbStatusKey('Lead New')).toBe('new lead')
     expect(canonicalLendingQbStatusKey('New Lead')).toBe('new lead')
@@ -59,5 +69,36 @@ describe('standard statuses per group', () => {
     expect(LENDINGQB_STANDARD_STATUSES.past_clients).toHaveLength(5)
     expect(LENDINGQB_STANDARD_STATUSES.inactive_leads).toHaveLength(4)
     expect(LENDINGQB_STANDARD_STATUSES.on_hold).toHaveLength(2)
+  })
+})
+
+describe('specific-status tokens (Advanced Recipient Filtering)', () => {
+  it('builds one token per status, whatever its spelling', () => {
+    expect(lendingQbStatusToken('New Lead')).toBe('loanstatus:new lead')
+    expect(lendingQbStatusToken('Lead New')).toBe('loanstatus:new lead')
+    expect(lendingQbStatusToken('Loan Funded')).toBe(lendingQbStatusToken('Funded'))
+  })
+
+  it('reads the status back out of a token, and ignores anything else', () => {
+    expect(lendingQbCanonicalFromToken('loanstatus:new lead')).toBe('new lead')
+    expect(lendingQbCanonicalFromToken('LOANSTATUS:Lead New')).toBe('new lead')
+    expect(lendingQbCanonicalFromToken('category:new_active_leads')).toBeNull()
+    expect(lendingQbCanonicalFromToken('new_lead')).toBeNull()
+    expect(lendingQbCanonicalFromToken('loanstatus:')).toBeNull()
+  })
+
+  it('every standard status round-trips to its own group', () => {
+    for (const [group, labels] of Object.entries(LENDINGQB_STANDARD_STATUSES)) {
+      for (const label of labels) {
+        const key = lendingQbCanonicalFromToken(lendingQbStatusToken(label))!
+        expect(lendingQbCategoryOfKey(key)).toBe(group)
+      }
+    }
+  })
+
+  it('keeps specific statuses apart from group tokens when restoring a saved list', () => {
+    const saved = ['category:past_clients', 'loanstatus:new lead', 'loanstatus:lead new']
+    expect(categoryTokensFromStatuses(saved)).toEqual(['category:past_clients'])
+    expect(lendingQbStatusTokensFromStatuses(saved)).toEqual(['loanstatus:new lead'])
   })
 })

@@ -9,6 +9,7 @@ import { emailDynamicVariableSchema } from './EmailDynamicVariable'
 import { emailTemplateSchema } from './EmailTemplate'
 import { emailTemplateCategorySchema } from './EmailTemplateCategory'
 import { flyerSchema } from './Flyer'
+import { loanOfficerDirectorySchema } from './LoanOfficerDirectory'
 import { manualRecipientSchema } from './ManualRecipients'
 import { recipientFilterSchema } from './RecipientFilter'
 import { recipientListSchema } from './RecipientList'
@@ -27,6 +28,7 @@ export type TenantClientModels = {
   ContactType: Model<unknown>
   RecipientFilter: Model<unknown>
   Contact: Model<unknown>
+  LoanOfficerDirectory: Model<unknown>
   RecipientList: Model<unknown>
   RecipientListMember: Model<unknown>
   UnsubscribeTokenResponse: Model<unknown>
@@ -60,6 +62,9 @@ export function getTenantClientModels(conn: Connection): TenantClientModels {
       conn.models.RecipientFilter ||
       conn.model('RecipientFilter', recipientFilterSchema),
     Contact: conn.models.Contact || conn.model('Contact', contactSchema),
+    LoanOfficerDirectory:
+      conn.models.LoanOfficerDirectory ||
+      conn.model('LoanOfficerDirectory', loanOfficerDirectorySchema),
     RecipientList:
       conn.models.RecipientList ||
       conn.model('RecipientList', recipientListSchema),

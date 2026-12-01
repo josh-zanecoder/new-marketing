@@ -42,6 +42,8 @@ import {
   updateContactFromUpdatedEvent,
   upsertContactsFromSyncSnapshot
 } from './handlers/inboundContacts'
+import { getTenantConnectionForInboundEvent } from './tenantConnection'
+import { replaceLoanOfficerDirectoryFromSync } from '@server/utils/campaign/replaceLoanOfficerDirectory'
 import {
   deleteMarketingEmailTemplateFromDeletedEvent,
   saveMarketingEmailTemplateFromCreatedEvent,
@@ -81,6 +83,14 @@ type InboundMessageContext = {
   heartbeat: () => Promise<void>
 }
 
+type MarketingSyncLoanOfficer = {
+  email: string
+  firstName?: string
+  lastName?: string
+  displayName?: string
+  externalId?: string
+}
+
 type MarketingSyncRequestedEnvelope = {
   eventType: typeof SYNC_REQUESTED_EVENT_TYPE
   occurredAt: string
@@ -95,6 +105,8 @@ type MarketingSyncRequestedEnvelope = {
     chunkCount?: number
     tenantWideContacts: boolean
     ownerEmails?: string[]
+    /** Active Retail LOs (broker role) for Assign LO; present on first chunk. */
+    loanOfficers?: MarketingSyncLoanOfficer[]
     contacts?: Array<{
       externalId: string
       firstName?: string
@@ -111,6 +123,27 @@ type MarketingSyncRequestedEnvelope = {
     requestedByUserId?: string
     requestedByEmail?: string
   }
+}
+
+function parseSyncLoanOfficers(raw: unknown): MarketingSyncLoanOfficer[] | undefined {
+  if (!Array.isArray(raw) || !raw.length) return undefined
+  const out: MarketingSyncLoanOfficer[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    const email = typeof row.email === 'string' ? row.email.trim().toLowerCase() : ''
+    if (!email || seen.has(email)) continue
+    seen.add(email)
+    out.push({
+      email,
+      ...(typeof row.firstName === 'string' ? { firstName: row.firstName.trim() } : {}),
+      ...(typeof row.lastName === 'string' ? { lastName: row.lastName.trim() } : {}),
+      ...(typeof row.displayName === 'string' ? { displayName: row.displayName.trim() } : {}),
+      ...(typeof row.externalId === 'string' ? { externalId: row.externalId.trim() } : {})
+    })
+  }
+  return out.length ? out : undefined
 }
 
 function parseMarketingSyncRequestedEnvelope(
@@ -134,6 +167,7 @@ function parseMarketingSyncRequestedEnvelope(
           .map((x) => (typeof x === 'string' ? x.trim().toLowerCase() : ''))
           .filter(Boolean)
       : []
+  const loanOfficers = parseSyncLoanOfficers(p.loanOfficers)
   return {
     eventType: SYNC_REQUESTED_EVENT_TYPE,
     occurredAt,
@@ -148,6 +182,7 @@ function parseMarketingSyncRequestedEnvelope(
       ...(typeof p.chunkCount === 'number' ? { chunkCount: p.chunkCount } : {}),
       tenantWideContacts: p.tenantWideContacts === true,
       ...(ownerEmails.length ? { ownerEmails } : {}),
+      ...(loanOfficers ? { loanOfficers } : {}),
       ...(Array.isArray(p.contacts) ? { contacts: p.contacts as MarketingSyncRequestedEnvelope['payload']['contacts'] } : {}),
       ...(typeof p.requestedByUserId === 'string' ? { requestedByUserId: p.requestedByUserId } : {}),
       ...(typeof p.requestedByEmail === 'string' ? { requestedByEmail: p.requestedByEmail } : {})
@@ -244,9 +279,22 @@ async function handleMarketingSyncRequested(
     }
     const maxAttempts = 3
     let syncedCount = 0
+    let loanOfficerCount = 0
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await ctx?.heartbeat()
+        if (chunkIndex === 1 && evt.payload.loanOfficers) {
+          const tenantConn = await getTenantConnectionForInboundEvent(evt.tenantId, {
+            eventType: SYNC_REQUESTED_EVENT_TYPE,
+            dBname: evt.dBname
+          })
+          if (tenantConn) {
+            loanOfficerCount = await replaceLoanOfficerDirectoryFromSync(
+              tenantConn,
+              evt.payload.loanOfficers
+            )
+          }
+        }
         syncedCount = await upsertContactsFromSyncSnapshot({
           ...snapshot,
           heartbeat: async () => {
@@ -282,6 +330,7 @@ async function handleMarketingSyncRequested(
       chunkCount,
       tenantWideContacts: evt.payload.tenantWideContacts,
       ownerEmailCount: evt.payload.ownerEmails?.length ?? 0,
+      loanOfficerCount,
       requestedByUserId: evt.payload.requestedByUserId ?? '',
       snapshotContactCount: Array.isArray(evt.payload.contacts) ? evt.payload.contacts.length : 0,
       syncedCount,
@@ -307,16 +356,20 @@ async function handleMarketingSyncRequested(
     if (isFinalChunk) {
       const rebuildStartedAt = Date.now()
       let rebuild = { listCount: 0, memberCount: 0, concurrency: 0 }
+      // LO-directory-only chunks (no borrower upserts) skip membership rebuild.
+      const shouldRebuildLists = syncedCount > 0 || snapshot.contacts.length > 0
       try {
-        await ctx?.heartbeat()
-        rebuild = await finalizeInboundSyncRecipientLists({
-          tenantId: evt.tenantId,
-          dBname: evt.dBname,
-          heartbeat: async () => {
-            await ctx?.heartbeat()
-          }
-        })
-        await ctx?.heartbeat()
+        if (shouldRebuildLists) {
+          await ctx?.heartbeat()
+          rebuild = await finalizeInboundSyncRecipientLists({
+            tenantId: evt.tenantId,
+            dBname: evt.dBname,
+            heartbeat: async () => {
+              await ctx?.heartbeat()
+            }
+          })
+          await ctx?.heartbeat()
+        }
       } catch (err) {
         logger.warn('Kafka inbound recipient list rebuild after sync failed', {
           tenantId: evt.tenantId,

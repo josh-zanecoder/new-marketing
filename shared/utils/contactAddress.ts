@@ -43,3 +43,14 @@ export function formatContactAddress(addr?: ContactAddressFields | null): string
   const cityStateZip = [addr.city, addr.state, addr.zip].filter(Boolean).join(', ')
   return [streetLine, cityStateZip, normalizeContactCounty(addr.county)].filter(Boolean).join(', ')
 }
+
+/**
+ * Subject-property line for the loan file behind a status pill.
+ * A state or ZIP alone is not shown.
+ */
+export function formatLoanPropertyAddress(addr?: ContactAddressFields | null): string {
+  const street = String(addr?.street ?? '').trim()
+  const city = String(addr?.city ?? '').trim()
+  if (!street && !city) return ''
+  return formatContactAddress(addr)
+}

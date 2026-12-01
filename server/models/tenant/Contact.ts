@@ -50,6 +50,26 @@ export const contactSchema = new mongoose.Schema(
     /** Normalized `loanStatus` used for marketing-category matching (see lendingQbStatusCategories). */
     loanStatusKey: { type: String, trim: true },
     loanStatusUpdatedAt: { type: Date },
+    /** Subject-property address of the loan file that produced `loanStatus`. */
+    loanPropertyAddress: { type: addressSchema, default: undefined },
+    /** Loan number (Retail Origination `LoanFile.meridianLoanNumber`) of the loan behind `loanStatus`. */
+    loanNumber: { type: String, trim: true },
+    /** Every loan file of this borrower, newest first. `loanNumber` above is the newest one. */
+    loanFiles: {
+      type: [
+        new mongoose.Schema(
+          {
+            loanNumber: { type: String, trim: true },
+            loanStatus: { type: String, trim: true },
+            loanStatusKey: { type: String, trim: true },
+            updatedAt: { type: Date },
+            loanPropertyAddress: { type: addressSchema, default: undefined }
+          },
+          { _id: false }
+        )
+      ],
+      default: undefined
+    },
     /**
      * When `loanStatusKey` last changed to a different status (set by the inbound write, never by
      * a repeat of the same status). Status-based campaign rules enroll on this, not on the event time.
