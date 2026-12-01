@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8">
+  <div class="mx-auto w-full min-w-0 max-w-[90rem] space-y-6 overflow-x-hidden antialiased sm:space-y-8">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Audience</p>
@@ -69,7 +69,7 @@
       {{ subscriptionActionError }}
     </div>
 
-    <div class="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-start">
+    <div class="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start">
       <div class="min-w-0 flex-1">
         <label class="sr-only" for="contacts-search">Search contacts</label>
         <div class="relative">
@@ -86,7 +86,7 @@
           >
         </div>
       </div>
-      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:max-w-none xl:grid-cols-2 2xl:grid-cols-4">
+      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:w-[46rem] 2xl:shrink-0">
         <TenantFilterSelect
           id="contacts-subscription-filter"
           v-model="subscriptionFilter"
@@ -318,31 +318,35 @@
       </ul>
 
       <div class="order-2 hidden min-w-0 overflow-x-auto lg:order-1 lg:block">
-        <table class="w-full min-w-[78rem] border-separate border-spacing-0 text-left text-sm leading-snug">
+        <!--
+          Default 100% layout: essential columns always show; Address joins at 2xl and
+          Company / Priority / Broker role at very wide screens so the header never clips.
+        -->
+        <table class="w-full min-w-[40rem] border-separate border-spacing-0 text-left text-sm leading-snug">
           <thead class="sticky top-0 z-[1]">
             <tr>
               <th
                 scope="col"
-                class="sticky left-0 z-[2] min-w-[11rem] border-b border-slate-100 bg-slate-50 px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="sticky left-0 z-[2] min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Name
               </th>
               <th
                 scope="col"
-                class="min-w-[16rem] border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Email
               </th>
               <th
                 scope="col"
-                class="min-w-[7.5rem] border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[6.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Types
               </th>
               <th
                 v-if="showLoanStatusColumn"
                 scope="col"
-                class="min-w-[12rem] border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
                 data-testid="contacts-loan-status-header"
               >
                 Loan status
@@ -350,44 +354,44 @@
               <th
                 v-if="showLoanStatusColumn"
                 scope="col"
-                class="min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[7.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
                 data-testid="contacts-loan-number-header"
               >
                 Loan number
               </th>
               <th
                 scope="col"
-                class="min-w-[16rem] border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="hidden min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 2xl:table-cell"
               >
                 Address
               </th>
               <th
                 scope="col"
-                class="min-w-[10rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[9.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Subscription
               </th>
               <th
                 scope="col"
-                class="min-w-[9rem] border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="hidden min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
               >
                 Company
               </th>
               <th
                 scope="col"
-                class="min-w-[6.5rem] border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="hidden min-w-[5.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
               >
                 Priority
               </th>
               <th
                 scope="col"
-                class="min-w-[8rem] border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="hidden min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
               >
                 Broker role
               </th>
               <th
                 scope="col"
-                class="sticky right-0 z-[2] min-w-[8.5rem] border-b border-slate-100 bg-slate-50 px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="sticky right-0 z-[2] min-w-[8.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Actions
               </th>
@@ -400,7 +404,7 @@
               class="group bg-white"
             >
               <td
-                class="sticky left-0 z-[1] max-w-[16rem] truncate border-b border-slate-100 bg-white px-4 py-3 font-semibold text-slate-900 group-hover:bg-slate-50"
+                class="sticky left-0 z-[1] max-w-[12rem] truncate border-b border-slate-100 bg-white px-4 py-3 font-semibold text-slate-900 group-hover:bg-slate-50"
                 :title="row.name || undefined"
               >
                 {{ row.name || '—' }}
@@ -457,7 +461,7 @@
               <td v-if="showLoanStatusColumn" class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600" data-testid="contacts-loan-number-cell">
                 <TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" empty-text="—" />
               </td>
-              <td class="max-w-[20rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600" :title="contactAddressLine(row) || undefined">
+              <td class="hidden max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600 2xl:table-cell" :title="contactAddressLine(row) || undefined">
                 {{ contactAddressLine(row) || '—' }}
               </td>
               <td class="whitespace-nowrap border-b border-slate-100 px-3 py-3">
@@ -487,19 +491,19 @@
                 </div>
               </td>
               <td
-                class="max-w-[12rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600"
+                class="hidden max-w-[12rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
                 :title="row.company || undefined"
               >
                 {{ row.company || '—' }}
               </td>
               <td
-                class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600"
+                class="hidden whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
                 :title="row.priority || undefined"
               >
                 {{ row.priority || '—' }}
               </td>
               <td
-                class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600"
+                class="hidden whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
                 :title="row.brokerRole || undefined"
               >
                 {{ row.brokerRole || '—' }}
