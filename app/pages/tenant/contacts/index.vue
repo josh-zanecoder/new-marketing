@@ -10,7 +10,10 @@
           All contacts in your tenant database, newest updates first.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+      <div
+        class="flex items-center gap-2 sm:shrink-0"
+        :class="allowTenantAdvancedRecipientFiltering ? 'flex-wrap sm:flex-nowrap' : ''"
+      >
         <div v-if="allowTenantAdvancedRecipientFiltering" class="relative w-full min-w-0 sm:w-72">
           <label class="sr-only" for="contacts-search">Search contacts</label>
           <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">

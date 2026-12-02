@@ -383,3 +383,13 @@ describe('Contacts filter redesign is only for Advanced Recipient Filtering tena
     expect(bar).toContain(':options="loanStatusFilterOptions"')
   })
 })
+
+describe('Contacts header actions keep their original classes for classic tenants', () => {
+  it('only the permitted layout adds wrapping for the header search pill', () => {
+    const page = read('app/pages/tenant/contacts/index.vue')
+    expect(page).toContain('class="flex items-center gap-2 sm:shrink-0"')
+    expect(page).toContain(
+      ":class=\"allowTenantAdvancedRecipientFiltering ? 'flex-wrap sm:flex-nowrap' : ''\""
+    )
+  })
+})
