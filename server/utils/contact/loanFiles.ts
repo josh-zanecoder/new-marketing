@@ -6,7 +6,7 @@ export type LoanFileEntry = {
   loanStatus: string
   loanStatusKey?: string
   updatedAt?: Date
-  loanPropertyAddress?: { street: string; city: string; state: string; zip: string }
+  loanPropertyAddress?: { street: string; city: string; state: string; zip: string; county?: string }
 }
 
 function text(value: unknown): string {
@@ -25,7 +25,13 @@ function toDate(value: unknown): Date | undefined {
 function readAddress(value: unknown): LoanFileEntry['loanPropertyAddress'] {
   if (!value || typeof value !== 'object') return undefined
   const row = value as Record<string, unknown>
-  return { street: text(row.street), city: text(row.city), state: text(row.state), zip: text(row.zip) }
+  return {
+    street: text(row.street),
+    city: text(row.city),
+    state: text(row.state),
+    zip: text(row.zip),
+    ...(typeof row.county === 'string' ? { county: text(row.county) } : {})
+  }
 }
 
 /** Read loan file rows from a Kafka payload or a stored contact. Rows without a loan number are dropped. */

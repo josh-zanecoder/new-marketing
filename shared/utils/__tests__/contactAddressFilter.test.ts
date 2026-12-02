@@ -14,7 +14,7 @@ const rows = [
 
 describe('contactAddressValues', () => {
   it('reads both the contact address and the loan property address', () => {
-    expect(contactAddressValues(rows[1]!, 'state')).toEqual(['ca', 'CA'])
+    expect(contactAddressValues(rows[1]!, 'state')).toEqual(['CA', 'CA'])
     expect(contactAddressValues(rows[3]!, 'zip')).toEqual([])
   })
 
@@ -24,8 +24,8 @@ describe('contactAddressValues', () => {
 })
 
 describe('contactAddressFilterOptions', () => {
-  it('lists each state once, ignoring case (first spelling seen), sorted', () => {
-    expect(contactAddressFilterOptions(rows, 'state')).toEqual(['ca', 'Texas', 'TX'])
+  it('lists each state once, ignoring case (as the two-letter code), sorted', () => {
+    expect(contactAddressFilterOptions(rows, 'state')).toEqual(['CA', 'TX'])
   })
 
   it('lists ZIP codes from both addresses, once each', () => {
@@ -52,5 +52,29 @@ describe('contactMatchesAddressFilter', () => {
   it('rejects contacts that have a different value or none', () => {
     expect(contactMatchesAddressFilter(rows[0]!, 'state', 'CA')).toBe(false)
     expect(contactMatchesAddressFilter(rows[3]!, 'zip', '75001')).toBe(false)
+  })
+})
+
+describe('state spelling', () => {
+  it('"Texas", "tx" and "TX" are one state in the dropdown and in matching', () => {
+    const rows = [
+      { address: { state: 'Texas' } },
+      { loanPropertyAddress: { state: 'tx' } },
+      { address: { state: 'TX' } }
+    ]
+    expect(contactAddressFilterOptions(rows, 'state')).toEqual(['TX'])
+    for (const row of rows) {
+      expect(contactMatchesAddressFilter(row, 'state', 'TX')).toBe(true)
+      expect(contactMatchesAddressFilter(row, 'state', 'Texas')).toBe(true)
+      expect(contactMatchesAddressFilter(row, 'state', 'NY')).toBe(false)
+    }
+  })
+
+  it('keeps a value that is not a US state as it is', () => {
+    expect(contactAddressFilterOptions([{ address: { state: 'Ontario' } }], 'state')).toEqual(['Ontario'])
+  })
+
+  it('does not rewrite ZIP codes', () => {
+    expect(contactAddressFilterOptions([{ address: { zip: '78249' } }], 'zip')).toEqual(['78249'])
   })
 })

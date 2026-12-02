@@ -14,6 +14,8 @@ import {
   recipientStatusTone
 } from '~/utils/recipientDisplay'
 import { isBuiltinFilterId } from '~~/shared/campaignBuiltinFilters'
+import { usStateCode, usStateFilterOptions } from '~~/shared/utils/usStates'
+import { sanitizeZipInput, zipFilterValue } from '~~/shared/utils/zipCode'
 import { categoryTokensFromStatuses } from '~~/shared/marketingStatusCategories'
 import { lendingQbStatusTokensFromStatuses } from '~~/shared/lendingQbStatusCategories'
 import type { Ref } from 'vue'
@@ -327,10 +329,10 @@ type AddressFilterField = {
 
 const ADDRESS_FILTER_FIELDS: AddressFilterField[] = [
   { id: 'builtin:state', label: 'State', placeholder: 'All states', icon: 'pin' },
-  { id: 'builtin:city', label: 'City', placeholder: 'All cities', icon: 'pin' },
-  { id: 'builtin:zip', label: 'ZIP code', placeholder: 'All ZIP codes', icon: 'pin' },
+  { id: 'builtin:city', label: 'City', placeholder: 'Type a city...', icon: 'pin', text: true },
+  { id: 'builtin:zip', label: 'ZIP code', placeholder: 'Type a 5-digit ZIP code...', icon: 'pin', text: true },
   { id: 'builtin:street', label: 'Street address', placeholder: 'Type a street or part of one...', icon: 'pin', text: true },
-  { id: 'builtin:county', label: 'County', placeholder: 'All counties', icon: 'pin' }
+  { id: 'builtin:county', label: 'County', placeholder: 'Type a county...', icon: 'pin', text: true }
 ]
 const EMAIL_FILTER_ID = 'builtin:email'
 const dedicatedAddressIds = new Set([...ADDRESS_FILTER_FIELDS.map((field) => field.id), EMAIL_FILTER_ID])
@@ -364,8 +366,19 @@ function addressFilterChoices(id: string): { value: string; label: string }[] {
 /** Always shown (disabled with a note when no contact has a value yet), so the fields never vanish. */
 const addressFilterFields = ADDRESS_FILTER_FIELDS
 
+const STATE_FILTER_ID = 'builtin:state'
+const ZIP_FILTER_ID = 'builtin:zip'
+
 function addressFilterHasValues(id: string): boolean {
+  // Every US state is always offered, so State never needs contacts to hold a value first.
+  if (id === STATE_FILTER_ID) return true
   return addressFilterChoices(id).length > 0 || Boolean(addressFilterCurrent(id))
+}
+
+/** The State dropdown shows a saved "Texas" as its "TX" choice. */
+function addressFilterSelected(id: string): string {
+  const current = addressFilterCurrent(id)
+  return id === STATE_FILTER_ID ? (usStateCode(current) ?? current) : current
 }
 
 /** A blank join fails the preview request, so dedicated filters join with And. */
@@ -556,8 +569,11 @@ for (const id of TEXT_FILTER_IDS) {
       clearTimeout(textTimers[id])
       textTimers[id] = setTimeout(() => {
         if (textDrafts[id] !== value) return
-        if ((value ?? '').trim() === addressFilterCurrent(id).trim()) return
-        setAddressFilter(id, value ?? '')
+        // A ZIP only applies once it is complete (or cleared), never half typed.
+        const next = id === ZIP_FILTER_ID ? zipFilterValue(value) : (value ?? '')
+        if (next === null) return
+        if (next.trim() === addressFilterCurrent(id).trim()) return
+        setAddressFilter(id, next)
       }, 300)
     }
   )
@@ -619,6 +635,12 @@ const emailModeOptions = [
 ]
 
 function addressSelectOptions(field: AddressFilterField) {
+  if (field.id === STATE_FILTER_ID) {
+    const options = usStateFilterOptions(addressFilterChoices(field.id).map((c) => c.value))
+    const current = addressFilterSelected(field.id)
+    if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current })
+    return [{ value: '', label: field.placeholder }, ...options]
+  }
   const choices = addressFilterChoices(field.id)
   const current = addressFilterCurrent(field.id)
   if (current && !choices.some((c) => c.value === current)) choices.unshift({ value: current, label: current })
@@ -1051,14 +1073,16 @@ onBeforeUnmount(() => {
                     :id="`address-filter-${field.id}`"
                     v-model="textDrafts[field.id]"
                     type="search"
-                    maxlength="200"
+                    :maxlength="field.id === ZIP_FILTER_ID ? 5 : 200"
+                    :inputmode="field.id === ZIP_FILTER_ID ? 'numeric' : undefined"
                     :placeholder="field.placeholder"
                     class="h-10 w-full rounded-lg bg-slate-100/80 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+                    @input="field.id === ZIP_FILTER_ID && (textDrafts[field.id] = sanitizeZipInput(textDrafts[field.id]))"
                   >
                   <template v-else>
                     <TenantFilterSelect
                       :id="`address-filter-${field.id}`"
-                      :model-value="addressFilterCurrent(field.id)"
+                      :model-value="addressFilterSelected(field.id)"
                       :label="field.label"
                       variant="plain"
                       :disabled="!addressFilterHasValues(field.id)"

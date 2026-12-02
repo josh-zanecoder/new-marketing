@@ -327,11 +327,14 @@
                 {{ row.email || '—' }}
               </p>
               <p
-                v-if="contactAddressLine(row)"
+                v-if="showAddressColumn && contactAddressLine(row)"
                 class="mt-0.5 truncate text-xs text-slate-400"
                 :title="contactAddressLine(row)"
               >
                 {{ contactAddressLine(row) }}
+              </p>
+              <p v-if="showLoanNumberColumn && (row.loanNumber || row.loanFiles?.length)" class="mt-0.5 text-xs text-slate-500">
+                <TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" />
               </p>
               <p v-if="row.company" class="mt-1 truncate text-xs text-slate-500" :title="row.company">
                 {{ row.company }}
@@ -430,7 +433,10 @@
           Every column is always in the table. When the screen is narrower than the columns, this
           wrapper scrolls sideways (Name stays pinned left, Actions pinned right).
         -->
-        <table class="w-full min-w-[86rem] border-separate border-spacing-0 text-left text-sm leading-snug">
+        <table
+          class="w-full border-separate border-spacing-0 text-left text-sm leading-snug"
+          :class="allowTenantAdvancedRecipientFiltering ? 'min-w-[94rem]' : 'min-w-[86rem]'"
+        >
           <thead class="sticky top-0 z-[1]">
             <tr>
               <th
@@ -460,8 +466,18 @@
                 Loan status
               </th>
               <th
+                v-if="showLoanNumberColumn"
+                scope="col"
+                class="min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                data-testid="contacts-loan-number-header"
+              >
+                Loan number
+              </th>
+              <th
+                v-if="showAddressColumn"
                 scope="col"
                 class="min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                data-testid="contacts-address-header"
               >
                 Address
               </th>
@@ -558,7 +574,10 @@
                 </div>
                 <span v-else class="text-slate-400">—</span>
               </td>
-              <td class="max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600" :title="contactAddressLine(row) || undefined">
+              <td v-if="showLoanNumberColumn" class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600" data-testid="contacts-loan-number-cell">
+                <TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" empty-text="—" />
+              </td>
+              <td v-if="showAddressColumn" class="max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600" data-testid="contacts-address-cell" :title="contactAddressLine(row) || undefined">
                 {{ contactAddressLine(row) || '—' }}
               </td>
               <td class="whitespace-nowrap border-b border-slate-100 px-3 py-3">
@@ -796,6 +815,12 @@
                         </span>
                       </dd>
                       <dd v-else class="mt-1 text-sm text-slate-400">—</dd>
+                    </div>
+                    <div v-if="showLoanNumberColumn && (viewContactDetail.loanNumber || viewContactDetail.loanFiles?.length)">
+                      <dt class="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-400">Loan number</dt>
+                      <dd class="mt-1 text-sm font-medium text-slate-900">
+                        <TenantContactLoanNumber :loan-number="viewContactDetail.loanNumber" :loan-files="viewContactDetail.loanFiles" />
+                      </dd>
                     </div>
                     <div v-if="showLoanStatusColumn && viewContactDetail.loanStatusUpdatedAt">
                       <dt class="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-400">Loan status updated</dt>
@@ -1751,6 +1776,11 @@ const stateFilter = ref('all')
 const zipFilter = ref('all')
 
 const showLoanStatusColumn = computed(() => data.value?.lendingQbEnabled === true)
+/** Loan number + address columns are part of Advanced Recipient Filtering (LendingQB tenants only for loan number). */
+const showLoanNumberColumn = computed(
+  () => showLoanStatusColumn.value && allowTenantAdvancedRecipientFiltering.value
+)
+const showAddressColumn = computed(() => allowTenantAdvancedRecipientFiltering.value)
 
 /** Dropdown filters narrowing the list now (State / ZIP only count where the tenant has them). */
 const activeFilterCount = computed(() =>
@@ -2007,8 +2037,9 @@ const filteredContacts = computed(() => {
       row.priority,
       row.brokerRole,
       row.ownerEmail,
-      ...(showLoanStatusColumn.value
-        ? [row.loanStatus, row.loanStatusCategoryLabel]
+      ...(showLoanStatusColumn.value ? [row.loanStatus, row.loanStatusCategoryLabel] : []),
+      ...(showLoanNumberColumn.value
+        ? [row.loanNumber, ...(row.loanFiles ?? []).map((file) => file.loanNumber)]
         : []),
       row.primaryTypeLabel,
       ...(row.contactType ?? []),

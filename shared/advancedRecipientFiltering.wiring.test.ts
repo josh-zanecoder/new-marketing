@@ -292,7 +292,7 @@ describe('Contacts loan status filter: groups open to their specific statuses', 
 
 describe('Contacts table: every column is reachable by scrolling sideways', () => {
   const page = read('app/pages/tenant/contacts/index.vue')
-  const table = page.slice(page.indexOf('<table class="w-full'), page.indexOf('</table>'))
+  const table = page.slice(page.indexOf('<table\n          class="w-full'), page.indexOf('</table>'))
 
   it('no column is dropped at a screen width (that left Address unreachable with nothing to scroll)', () => {
     expect(table).not.toContain('2xl:table-cell')
@@ -302,7 +302,8 @@ describe('Contacts table: every column is reachable by scrolling sideways', () =
 
   it('the table is wider than a normal screen inside a horizontally scrolling wrapper', () => {
     expect(page).toContain('overflow-x-auto')
-    expect(page).toMatch(/<table class="w-full min-w-\[(8\d|9\d)rem\]/)
+    expect(page).toMatch(/<table\s+class="w-full /)
+    expect(page).toMatch(/'min-w-\[9\drem\]' : 'min-w-\[8\drem\]'/)
   })
 
   it('Name stays pinned left and Actions pinned right while scrolling', () => {
@@ -410,5 +411,97 @@ describe('Contacts classic layout: search and filters sit in one straight row', 
 
   it('each filter keeps a fixed, compact width so they line up next to the search', () => {
     expect(classic.match(/class="w-full min-w-0 sm:w-44"/g)).toHaveLength(5)
+  })
+})
+
+describe('Campaign filters: State lists every US state', () => {
+  const component = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+
+  it('builds the State dropdown from the US state list, not only from contact values', () => {
+    expect(component).toContain("import { usStateCode, usStateFilterOptions } from '~~/shared/utils/usStates'")
+    expect(component).toContain('usStateFilterOptions(addressFilterChoices(field.id)')
+  })
+
+  it('the State dropdown is never disabled for lack of contact values', () => {
+    expect(component).toContain("if (id === STATE_FILTER_ID) return true")
+  })
+
+  it('shows the selected state as its code', () => {
+    expect(component).toContain(':model-value="addressFilterSelected(field.id)"')
+  })
+})
+
+describe('Campaign filters: ZIP code is typed, not picked', () => {
+  const component = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+
+  it('ZIP is a text field like Street address', () => {
+    expect(component).toContain("{ id: 'builtin:zip', label: 'ZIP code', placeholder: 'Type a 5-digit ZIP code...', icon: 'pin', text: true }")
+  })
+
+  it('only applies a complete ZIP and limits the input to 5 digits', () => {
+    expect(component).toContain(':maxlength="field.id === ZIP_FILTER_ID ? 5 : 200"')
+    expect(component).toContain('zipFilterValue(value)')
+    expect(component).toContain('sanitizeZipInput(textDrafts[field.id])')
+    expect(component).toContain(":inputmode=\"field.id === ZIP_FILTER_ID ? 'numeric' : undefined\"")
+  })
+})
+
+describe('Campaign filters: only State is a dropdown', () => {
+  const component = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+
+  it.each([
+    ["{ id: 'builtin:city', label: 'City', placeholder: 'Type a city...', icon: 'pin', text: true }"],
+    ["{ id: 'builtin:county', label: 'County', placeholder: 'Type a county...', icon: 'pin', text: true }"]
+  ])('%s is typed text', (line) => {
+    expect(component).toContain(line)
+  })
+
+  it('State is still a dropdown of the US states', () => {
+    expect(component).toContain("{ id: 'builtin:state', label: 'State', placeholder: 'All states', icon: 'pin' }")
+  })
+})
+
+describe('Contacts page: loan number column with the "+N" hover list', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const component = read('app/components/tenant/ContactLoanNumber.vue')
+
+  it('shows a Loan number column right after Loan status, only when loan status is shown', () => {
+    const header = page.indexOf('data-testid="contacts-loan-number-header"')
+    const cell = page.indexOf('data-testid="contacts-loan-number-cell"')
+    expect(header).toBeGreaterThan(page.indexOf('data-testid="contacts-loan-status-header"'))
+    expect(cell).toBeGreaterThan(page.indexOf('data-testid="contacts-loan-status-cell"'))
+    expect(cell).toBeLessThan(page.indexOf('contactAddressLine(row) || undefined'))
+    expect(page.slice(page.lastIndexOf('<th', header), header)).toContain('v-if="showLoanNumberColumn"')
+    expect(page.slice(page.lastIndexOf('<td', cell), cell)).toContain('v-if="showLoanNumberColumn"')
+    expect(page).toContain('<TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" empty-text="—" />')
+  })
+
+  it('loan number and address columns are wired to Advanced Recipient Filtering', () => {
+    expect(page).toContain('const showLoanNumberColumn = computed(')
+    expect(page).toMatch(/showLoanStatusColumn\.value && allowTenantAdvancedRecipientFiltering\.value/)
+    expect(page).toContain('const showAddressColumn = computed(() => allowTenantAdvancedRecipientFiltering.value)')
+    const th = page.indexOf('data-testid="contacts-address-header"')
+    const td = page.indexOf('data-testid="contacts-address-cell"')
+    expect(page.slice(page.lastIndexOf('<th', th), th)).toContain('v-if="showAddressColumn"')
+    expect(page.slice(page.lastIndexOf('<td', td), td)).toContain('v-if="showAddressColumn"')
+    expect(page).toContain('v-if="showLoanNumberColumn && (row.loanNumber || row.loanFiles?.length)"')
+    expect(page).toContain('v-if="showAddressColumn && contactAddressLine(row)"')
+    expect(page).toContain("allowTenantAdvancedRecipientFiltering ? 'min-w-[94rem]' : 'min-w-[86rem]'")
+  })
+
+  it('also shows it on the small-screen card and in the contact details', () => {
+    expect(page).toContain('<TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" />')
+    expect(page).toContain(':loan-number="viewContactDetail.loanNumber" :loan-files="viewContactDetail.loanFiles"')
+  })
+
+  it('the search matches the loan number and every other loan file number', () => {
+    expect(page).toContain('row.loanNumber, ...(row.loanFiles ?? []).map((file) => file.loanNumber)')
+  })
+
+  it('the component lists the other loan files in a hover / focus tooltip', () => {
+    expect(component).toContain('@mouseenter="show"')
+    expect(component).toContain('@focus="show"')
+    expect(component).toContain('role="tooltip"')
+    expect(component).toContain('data-testid="contact-loan-more"')
   })
 })

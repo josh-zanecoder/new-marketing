@@ -51,3 +51,31 @@ describe('readInboundLoanStatusFields', () => {
     expect(out.loanStatusUpdatedAt?.toISOString()).toBe('2026-10-01T00:00:00.000Z')
   })
 })
+
+describe('loan property county', () => {
+  it('is read when the CRM sends one and left out when it does not', () => {
+    const withCounty = readInboundLoanStatusFields(
+      {
+        loanStatus: 'Loan Open',
+        loanPropertyAddress: { street: '1 Main', city: 'Plano', state: 'TX', zip: '75024', county: ' Collin ' }
+      } as never,
+      new Date('2026-12-01T00:00:00.000Z')
+    )
+    expect(withCounty.loanPropertyAddress).toEqual({
+      street: '1 Main',
+      city: 'Plano',
+      state: 'TX',
+      zip: '75024',
+      county: 'Collin'
+    })
+
+    const without = readInboundLoanStatusFields(
+      {
+        loanStatus: 'Loan Open',
+        loanPropertyAddress: { street: '1 Main', city: 'Plano', state: 'TX', zip: '75024' }
+      } as never,
+      new Date('2026-12-01T00:00:00.000Z')
+    )
+    expect(without.loanPropertyAddress).not.toHaveProperty('county')
+  })
+})

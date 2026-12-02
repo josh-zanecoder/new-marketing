@@ -13,6 +13,9 @@ import type {
   RecipientListMembershipScope
 } from '@server/types/tenant/recipientList.model'
 import { audienceBaseQuery } from '@server/utils/contact/contactTypeWrite'
+import { usStateMatchValues } from '~~/shared/utils/usStates'
+import { zipMatchPattern } from '~~/shared/utils/zipCode'
+import { countyBaseName, countyMatchPattern } from '~~/shared/utils/countyName'
 import {
   mergeContactOwnerScopeFilter,
   mergeTenantOwnerEmailScopeFilter
@@ -81,8 +84,21 @@ function addressOrLoanMatch(
   sub: 'state' | 'city' | 'zip' | 'county',
   value: string
 ): Record<string, unknown> {
+  // A state is stored as "TX" on some contacts and "Texas" on others: either one is a match.
+  if (sub === 'zip') {
+    const re = new RegExp(zipMatchPattern(value), 'i')
+    return { $or: [{ 'address.zip': { $regex: re } }, { 'loanPropertyAddress.zip': { $regex: re } }] }
+  }
+  if (sub === 'county' && countyBaseName(value)) {
+    const re = new RegExp(countyMatchPattern(value), 'i')
+    return { $or: [{ 'address.county': { $regex: re } }, { 'loanPropertyAddress.county': { $regex: re } }] }
+  }
+  const spellings = sub === 'state' ? usStateMatchValues(value) : [value]
   return {
-    $or: [exactField(`address.${sub}`, value), exactField(`loanPropertyAddress.${sub}`, value)]
+    $or: spellings.flatMap((spelling) => [
+      exactField(`address.${sub}`, spelling),
+      exactField(`loanPropertyAddress.${sub}`, spelling)
+    ])
   }
 }
 

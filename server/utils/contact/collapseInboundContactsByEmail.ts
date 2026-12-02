@@ -1,5 +1,10 @@
 import { normalizeMarketingEmail } from '@server/helpers/marketingEmail'
-import { mergeLoanFileEntries, readLoanFileEntries, storedLoanFileEntries } from './loanFiles'
+import {
+  mergeLoanFileEntries,
+  readLoanFileEntries,
+  storedLoanFileEntries,
+  type LoanFileEntry
+} from './loanFiles'
 
 export type InboundContactExisting = {
   _id: unknown
@@ -23,6 +28,7 @@ export type InboundContactExisting = {
     city?: string | null
     state?: string | null
     zip?: string | null
+    county?: string | null
   } | null
 }
 
@@ -192,6 +198,70 @@ function markLoanStatusChange(
   setDoc.loanStatusChangedAt = setDoc.loanStatusUpdatedAt ?? new Date()
 }
 
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** An event that only re-sends a loan because its address changed (it must also name the loan). */
+function isDetailsOnlyRow(row: InboundContactWriteRow): boolean {
+  return row.setDoc.loanDetailsOnly === true && text(row.setDoc.loanNumber) !== ''
+}
+
+/**
+ * Address-only re-send of a loan (the status did not change in the CRM):
+ * - the contact keeps its newest stored status, status time and loan, whatever time the event carries,
+ *   so a late or old event can never move the contact to another loan or status;
+ * - the loan's address is updated: on the contact when that loan is the one behind the stored status
+ *   (a contact with no loan number yet adopts it when the status matches), and in `loanFiles`;
+ * - a loan the contact does not know yet is added with the status the event carries.
+ */
+function applyLoanDetailsOnlyPolicy(
+  setDoc: Record<string, unknown>,
+  rows: InboundContactWriteRow[],
+  matches: InboundContactExisting[],
+  best: InboundContactExisting
+): void {
+  for (const field of LOAN_STATUS_FIELDS) {
+    const stored = best[field]
+    if (stored === undefined || stored === null) Reflect.deleteProperty(setDoc, field)
+    else setDoc[field] = stored
+  }
+
+  let entries = mergeLoanFileEntries(matches.map((doc) => storedLoanFileEntries(doc)))
+  let statusLoan = text(best.loanNumber)
+
+  for (const row of rows) {
+    const number = text(row.setDoc.loanNumber)
+    const address = row.setDoc.loanPropertyAddress as LoanFileEntry['loanPropertyAddress']
+    const rowKey = text(row.setDoc.loanStatusKey)
+    const behindStatus = statusLoan
+      ? statusLoan === number
+      : rowKey !== '' && rowKey === text(best.loanStatusKey)
+
+    if (behindStatus) {
+      setDoc.loanNumber = number
+      statusLoan = number
+      if (address) setDoc.loanPropertyAddress = address
+    }
+
+    if (entries.some((entry) => entry.loanNumber === number)) {
+      if (address) {
+        entries = entries.map((entry) =>
+          entry.loanNumber === number ? { ...entry, loanPropertyAddress: address } : entry
+        )
+      }
+    } else {
+      entries = mergeLoanFileEntries([
+        entries,
+        readLoanFileEntries(row.setDoc.loanFiles).filter((entry) => entry.loanNumber === number)
+      ])
+    }
+  }
+
+  if (entries.length) setDoc.loanFiles = entries
+  else delete setDoc.loanFiles
+}
+
 type IncomingLoanStatus = { key: string; at: number }
 
 function incomingLoanStatus(setDoc: Record<string, unknown>): IncomingLoanStatus | null {
@@ -326,9 +396,16 @@ export function planInboundContactCollapse(params: {
     if (matches.some((doc) => doc.isUnsubscribe === true)) {
       setDoc.isUnsubscribe = true
     }
-    applyLoanStatusPolicy(setDoc, keeper, matches)
-    applyLoanFilesPolicy(setDoc, group.rows, matches)
-    markLoanStatusChange(setDoc, matches)
+    const storedBest = newestLoanStatusDoc(matches)
+    if (storedBest && group.rows.length > 0 && group.rows.every(isDetailsOnlyRow)) {
+      applyLoanDetailsOnlyPolicy(setDoc, group.rows, matches, storedBest)
+    } else {
+      applyLoanStatusPolicy(setDoc, keeper, matches)
+      applyLoanFilesPolicy(setDoc, group.rows, matches)
+      markLoanStatusChange(setDoc, matches)
+    }
+    // Internal marker of the event, never stored on the contact.
+    delete setDoc.loanDetailsOnly
 
     plans.push({
       email: group.email,

@@ -6,6 +6,8 @@ export type InboundLoanPropertyAddress = {
   city: string
   state: string
   zip: string
+  /** Only present when the CRM sent one (older events carry none). */
+  county?: string
 }
 
 export type InboundLoanStatusFields = {
@@ -17,6 +19,11 @@ export type InboundLoanStatusFields = {
   loanNumber?: string
   /** Every loan file the event reports (merged with the stored ones when written). */
   loanFiles?: LoanFileEntry[]
+  /**
+   * The loan is re-sent only because its address changed. Marketing updates that loan's address and
+   * never touches the contact's status (see `applyLoanDetailsOnlyPolicy`).
+   */
+  loanDetailsOnly?: boolean
 }
 
 function readLoanPropertyAddress(value: unknown): InboundLoanPropertyAddress | undefined {
@@ -28,6 +35,7 @@ function readLoanPropertyAddress(value: unknown): InboundLoanPropertyAddress | u
     city: text('city'),
     state: text('state'),
     zip: text('zip'),
+    ...(typeof row.county === 'string' ? { county: text('county') } : {}),
   }
 }
 
@@ -66,5 +74,6 @@ export function readInboundLoanStatusFields(
     ...(loanPropertyAddress ? { loanPropertyAddress } : {}),
     ...(loanNumber ? { loanNumber } : {}),
     ...(loanFiles.length ? { loanFiles } : {}),
+    ...(payload.loanDetailsOnly === true ? { loanDetailsOnly: true } : {}),
   }
 }

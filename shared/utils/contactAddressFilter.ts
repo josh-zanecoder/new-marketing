@@ -3,6 +3,8 @@
  * address (its loan file); both count, because the Contacts list shows both.
  */
 
+import { usStateCode } from './usStates'
+
 export type ContactAddressFilterKey = 'state' | 'zip'
 
 export type ContactAddressFilterRow = {
@@ -14,7 +16,9 @@ export type ContactAddressFilterRow = {
 export function contactAddressValues(row: ContactAddressFilterRow, key: ContactAddressFilterKey): string[] {
   const out: string[] = []
   for (const source of [row.address, row.loanPropertyAddress]) {
-    const value = String(source?.[key] ?? '').trim()
+    const raw = String(source?.[key] ?? '').trim()
+    // "Texas" and "tx" are the state "TX", so one contact never splits the dropdown or misses a match.
+    const value = key === 'state' ? (usStateCode(raw) ?? raw) : raw
     if (value) out.push(value)
   }
   return out
@@ -45,6 +49,7 @@ export function contactMatchesAddressFilter(
   selected: string
 ): boolean {
   if (!selected || selected === 'all') return true
-  const wanted = selected.trim().toLowerCase()
+  const picked = selected.trim()
+  const wanted = (key === 'state' ? (usStateCode(picked) ?? picked) : picked).toLowerCase()
   return contactAddressValues(row, key).some((value) => value.toLowerCase() === wanted)
 }

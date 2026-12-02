@@ -55,15 +55,21 @@ export type ContactPayload = {
     city?: string
     state?: string
     zip?: string
+    county?: string
   }
   /** Loan number of the loan file that produced `loanStatus`. */
   loanNumber?: string
+  /**
+   * True when the loan is re-sent only because its property address changed (status unchanged):
+   * the address of that loan is updated and the contact's loan status is left alone.
+   */
+  loanDetailsOnly?: boolean
   /** Every loan file of the borrower the CRM knows (number, status, time, property address). */
   loanFiles?: Array<{
     loanNumber: string
     loanStatus?: string
     loanStatusUpdatedAt?: string
-    loanPropertyAddress?: { street?: string; city?: string; state?: string; zip?: string }
+    loanPropertyAddress?: { street?: string; city?: string; state?: string; zip?: string; county?: string }
   }>
   channel: string | null
 }
