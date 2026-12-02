@@ -180,8 +180,8 @@
     </div>
 
     <!-- Classic search + filters for every other tenant. -->
-    <div v-else class="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start" data-testid="contacts-filter-classic">
-      <div class="min-w-0 flex-1">
+    <div v-else class="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center" data-testid="contacts-filter-classic">
+      <div class="min-w-0 flex-1 xl:min-w-[16rem]">
         <label class="sr-only" for="contacts-search">Search contacts</label>
         <div class="relative">
           <svg class="pointer-events-none absolute left-3.5 top-1/2 h-[1.125rem] w-[1.125rem] -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -197,20 +197,20 @@
           >
         </div>
       </div>
-      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:w-[46rem] 2xl:shrink-0">
+      <div class="flex min-w-0 flex-wrap items-center gap-3 xl:justify-end">
         <TenantFilterSelect
           id="contacts-subscription-filter"
           v-model="subscriptionFilter"
           label="Subscription"
           :options="subscriptionFilterSelectOptions"
-          class="w-full min-w-0"
+          class="w-full min-w-0 sm:w-44"
         />
         <TenantFilterSelect
           id="contacts-kind-filter"
           v-model="contactTypeFilter"
           label="Contact type"
           :options="contactTypeSelectOptions"
-          class="w-full min-w-0"
+          class="w-full min-w-0 sm:w-44"
         />
         <TenantFilterSelect
           v-if="showLoanStatusColumn"
@@ -218,7 +218,7 @@
           v-model="loanStatusFilter"
           label="Loan status"
           :options="loanStatusFilterClassicOptions"
-          class="w-full min-w-0"
+          class="w-full min-w-0 sm:w-44"
         />
         <TenantFilterSelect
           v-if="brokerRoleFilterOptions.length > 1"
@@ -226,7 +226,7 @@
           v-model="brokerRoleFilter"
           label="Broker role"
           :options="brokerRoleFilterOptions"
-          class="w-full min-w-0"
+          class="w-full min-w-0 sm:w-44"
         />
         <TenantFilterSelect
           v-if="ownerFilterOptions.length > 2"
@@ -234,7 +234,7 @@
           v-model="ownerFilter"
           label="Account owner"
           :options="ownerFilterOptions"
-          class="w-full min-w-0"
+          class="w-full min-w-0 sm:w-44"
         />
       </div>
     </div>

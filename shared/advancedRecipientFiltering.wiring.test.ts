@@ -349,7 +349,7 @@ describe('Contacts filter redesign is only for Advanced Recipient Filtering tena
 
   it('every other tenant keeps the classic full-width search and plain filter grid', () => {
     const classic = page.slice(page.indexOf('data-testid="contacts-filter-classic"'))
-    expect(page).toContain('<div v-else class="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start"')
+    expect(page).toContain('<div v-else class="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center"')
     expect(classic).toContain('id="contacts-search"')
     for (const id of [
       'contacts-subscription-filter',
@@ -391,5 +391,24 @@ describe('Contacts header actions keep their original classes for classic tenant
     expect(page).toContain(
       ":class=\"allowTenantAdvancedRecipientFiltering ? 'flex-wrap sm:flex-nowrap' : ''\""
     )
+  })
+})
+
+describe('Contacts classic layout: search and filters sit in one straight row', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const classic = page.slice(
+    page.indexOf('data-testid="contacts-filter-classic"'),
+    page.indexOf('v-if="pending"')
+  )
+
+  it('the search grows and the filters sit beside it from the xl breakpoint (not only 2xl)', () => {
+    expect(classic).toContain('<div class="min-w-0 flex-1 xl:min-w-[16rem]">')
+    expect(classic).toContain('<div class="flex min-w-0 flex-wrap items-center gap-3 xl:justify-end">')
+    expect(page).not.toContain('2xl:flex-row')
+    expect(page).not.toContain('2xl:w-[46rem]')
+  })
+
+  it('each filter keeps a fixed, compact width so they line up next to the search', () => {
+    expect(classic.match(/class="w-full min-w-0 sm:w-44"/g)).toHaveLength(5)
   })
 })
