@@ -287,3 +287,49 @@ describe('Contacts loan status filter: groups open to their specific statuses', 
     expect(select).toContain('role="option"')
   })
 })
+
+describe('Contacts table: every column is reachable by scrolling sideways', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const table = page.slice(page.indexOf('<table class="w-full'), page.indexOf('</table>'))
+
+  it('no column is dropped at a screen width (that left Address unreachable with nothing to scroll)', () => {
+    expect(table).not.toContain('2xl:table-cell')
+    expect(table).not.toContain('min-[1900px]:table-cell')
+    expect(table).not.toMatch(/<t[dh][^>]*class="hidden /)
+  })
+
+  it('the table is wider than a normal screen inside a horizontally scrolling wrapper', () => {
+    expect(page).toContain('overflow-x-auto')
+    expect(page).toMatch(/<table class="w-full min-w-\[(8\d|9\d)rem\]/)
+  })
+
+  it('Name stays pinned left and Actions pinned right while scrolling', () => {
+    expect(table).toContain('sticky left-0')
+    expect(table).toContain('sticky right-0')
+  })
+
+  it('Address, Company, Priority and Broker role columns are all in the table', () => {
+    for (const heading of ['Address', 'Company', 'Priority', 'Broker role']) {
+      expect(table).toContain(heading)
+    }
+  })
+})
+
+describe('Contacts table: loan status badge stays on one line', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const cell = page.slice(
+    page.indexOf('data-testid="contacts-loan-status-cell"'),
+    page.indexOf('contactAddressLine(row) || undefined')
+  )
+
+  it('the cell and the badge never wrap, and long names are cut with an ellipsis instead', () => {
+    expect(cell).toContain('whitespace-nowrap')
+    expect(cell).not.toContain('break-words')
+    expect(cell).toContain('min-w-0 truncate')
+  })
+
+  it('the badge is a pill and its column is wide enough for the longest group name', () => {
+    expect(cell).toContain('rounded-full')
+    expect(page).toContain('class="min-w-[11rem] whitespace-nowrap')
+  })
+})
