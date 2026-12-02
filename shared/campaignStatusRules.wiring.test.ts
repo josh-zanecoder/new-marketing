@@ -11,8 +11,7 @@ describe('status-based campaign rules wiring', () => {
       'index.get.ts',
       'index.post.ts',
       '[id].patch.ts',
-      '[id].delete.ts',
-      'sync.post.ts'
+      '[id].delete.ts'
     ]) {
       expect(read(`server/api/v1/tenant/status-rules/${file}`)).toContain('requireTenantStatusCampaignRules')
     }
@@ -52,11 +51,13 @@ describe('status-based campaign rules wiring', () => {
     expect(page).toContain("'Pause rule' : 'Start rule'")
     expect(page).toContain('Delete rule')
     expect(read('server/api/v1/tenant/status-rules/[id].delete.ts')).not.toMatch(/ManualRecipient|CampaignRecipient/)
-    expect(read('server/api/v1/tenant/status-rules/[id].patch.ts')).toContain('reconcileStatusRulesForConnection')
+    expect(read('server/api/v1/tenant/status-rules/[id].patch.ts')).toContain('runRuleAfterSave')
+    expect(read('server/api/v1/tenant/status-rules/index.post.ts')).toContain('runRuleAfterSave')
+    expect(read('server/utils/campaignStatusRules/statusRuleApi.ts')).toContain('reconcileStatusRulesForConnection')
   })
 
   it('every status-rules API endpoint and the page require the Status Automation permission', () => {
-    for (const f of ['index.get', 'index.post', '[id].patch', '[id].delete', 'sync.post']) {
+    for (const f of ['index.get', 'index.post', '[id].patch', '[id].delete']) {
       expect(read(`server/api/v1/tenant/status-rules/${f}.ts`)).toContain('requireTenantStatusCampaignRules')
     }
     expect(read('app/pages/tenant/status-rules/index.vue')).toContain('allowTenantStatusCampaignRules.value === true')
@@ -78,8 +79,27 @@ describe('status-based campaign rules wiring', () => {
     expect(svc.match(/isStatusCampaignRulesActiveForConnection\(conn\)/g)?.length).toBeGreaterThanOrEqual(4)
   })
 
-  it('a campaign fed by a rule cannot be deleted', () => {
-    expect(read('server/api/v1/tenant/campaigns/[id].delete.ts')).toContain('CampaignStatusRule')
+  it('a campaign fed by a rule cannot be deleted, even while the rule is paused', () => {
+    const del = read('server/api/v1/tenant/campaigns/[id].delete.ts')
+    expect(del).toContain('CampaignStatusRule')
+    expect(del).toMatch(/kind: 'enroll', campaignId: String\(id\)/)
+    expect(del).not.toMatch(/enabled: true,\s*campaignId/)
+    // Auto Remove rules lose the deleted campaign, and the opt-outs go with it.
+    expect(del).toContain('$pull: { campaignIds: String(id) }')
+    expect(del).toContain('CampaignStatusRuleOptOut')
+  })
+
+  it('saving a campaign applies recipient differences and sends back when the list was loaded', () => {
+    const put = read('server/api/v1/tenant/campaigns/[id].put.ts')
+    expect(put).toContain('syncCampaignManualRecipients')
+    expect(put).toContain('recipientsLoadedAt')
+    expect(read('server/api/v1/tenant/campaigns/[id].get.ts')).toContain('recipientsLoadedAt')
+    expect(read('app/pages/tenant/campaigns/edit/[id].vue')).toContain('recipientsLoadedAt')
+  })
+
+  it('create and edit tell the owner when the first run failed', () => {
+    expect(read('app/pages/tenant/status-rules/index.vue')).toContain('res.warning')
+    expect(read('server/plugins/status-campaign-rules-reconcile.ts')).toContain('acquireRunLock')
   })
 
   it('a periodic reconcile plugin exists', () => {
@@ -102,5 +122,31 @@ describe('status-based campaign rules wiring', () => {
     expect(page).toContain(':checked="isStatusChecked(opt)"')
     expect(page).toContain('@change="toggleStatusOption(opt)"')
     expect(page).not.toContain(':disabled="isCoveredByGroup(opt)"')
+  })
+})
+
+describe('status automation page: skeleton loaders (no loading words)', () => {
+  const page = read('app/pages/tenant/status-rules/index.vue')
+
+  it('shows a skeleton of the page, not "Loading…", while the rules load', () => {
+    expect(page).not.toContain('Loading…')
+    expect(page).toContain('<TenantStatusRulesSkeleton v-if="pending && !data" />')
+  })
+
+  it('shows the page outline while the permission is still being checked', () => {
+    expect(page).toContain('v-else-if="!flagLoaded"')
+  })
+
+  it('the Save button shows a skeleton bar while saving, not "Saving…"', () => {
+    expect(page).not.toContain('Saving…')
+    expect(page).toContain('animate-pulse')
+  })
+
+  it('the skeleton has the same blocks as the page and is hidden from screen readers', () => {
+    const skeleton = read('app/components/tenant/StatusRulesSkeleton.vue')
+    expect(skeleton).toContain('aria-hidden="true"')
+    expect(skeleton).toContain('animate-pulse')
+    expect(skeleton).toContain("key: 'enroll'")
+    expect(skeleton).toContain("key: 'exclude'")
   })
 })

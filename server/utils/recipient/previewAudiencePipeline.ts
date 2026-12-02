@@ -4,6 +4,23 @@ import type { PipelineStage } from 'mongoose'
 export const PREVIEW_VALID_EMAIL_REGEX = '^[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+$'
 
 /**
+ * Whether the preview must drop contacts without a usable email. The filter query itself already
+ * decides who matches an "Email availability" row (`has` = a usable address, `missing` = not), so
+ * the extra valid-email requirement is only wrong when a `missing` row is part of the filter:
+ * "Has OR Missing" (everyone) and "Missing OR State = CA" must keep people with no email, because
+ * the filter asked for them.
+ */
+export function previewRequiresValidEmail(
+  filters: ReadonlyArray<{ property?: string; value?: string }>
+): boolean {
+  return !filters.some(
+    (row) =>
+      row.property === 'email_availability' &&
+      String(row.value ?? '').trim().toLowerCase() === 'missing'
+  )
+}
+
+/**
  * Preview pipeline that mirrors what a send would actually mail:
  * contacts without a usable email are dropped, and contacts sharing an email count once
  * (the send de-duplicates by lower-cased email), so the number shown before scheduling matches the send.

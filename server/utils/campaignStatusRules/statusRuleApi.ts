@@ -3,7 +3,11 @@ import mongoose from 'mongoose'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import { tenantCreatedByFromAuth } from '@server/tenant/registry-auth'
 import type { CampaignLean, CampaignModel } from '@server/types/tenant/campaign.model'
-import type { CampaignStatusRuleLean } from '@server/types/tenant/campaignStatusRule.model'
+import { reconcileStatusRulesForConnection } from '@server/services/campaignStatusRules.service'
+import type {
+  CampaignStatusRuleLean,
+  CampaignStatusRuleModel
+} from '@server/types/tenant/campaignStatusRule.model'
 import { marketingAudienceOwnerEmailsFromAuth } from '@server/utils/auth/marketingAudienceFromAuth'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
 import { statusRuleCampaignBlockReason } from '~~/shared/campaignStatusRules'
@@ -48,9 +52,45 @@ export function statusRuleToResponse(doc: CampaignStatusRuleLean) {
     enabledAt: doc.enabledAt ? new Date(doc.enabledAt).toISOString() : null,
     lastRunAt: doc.lastRunAt ? new Date(doc.lastRunAt).toISOString() : null,
     lastError: doc.lastError ?? '',
+    totalEnrolled: doc.totalEnrolled ?? 0,
+    totalRemoved: doc.totalRemoved ?? 0,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null
   }
+}
+
+export const STATUS_RULE_FIRST_RUN_WARNING =
+  'The rule was saved, but its first run hit a problem. It will be retried automatically in a few minutes.'
+
+/**
+ * Runs just this rule right after it was saved, then re-reads it so the response carries the
+ * fresh counters and any error. A failure never loses the save: it comes back as `warning` so the
+ * page can tell the owner instead of claiming everything worked.
+ */
+export async function runRuleAfterSave(
+  conn: Connection,
+  ruleId: string,
+  saved: CampaignStatusRuleLean
+): Promise<{ rule: CampaignStatusRuleLean; warning?: string }> {
+  let warning: string | undefined
+  try {
+    const res = await reconcileStatusRulesForConnection(conn, { ruleIds: [ruleId] })
+    if (res.failed > 0) warning = STATUS_RULE_FIRST_RUN_WARNING
+  } catch (err) {
+    console.error('[StatusRules] first run after save failed', err)
+    warning = STATUS_RULE_FIRST_RUN_WARNING
+  }
+  let rule = saved
+  try {
+    const { CampaignStatusRule } = getTenantClientModels(conn)
+    const fresh = await (CampaignStatusRule as CampaignStatusRuleModel)
+      .findById(ruleId)
+      .lean<CampaignStatusRuleLean | null>()
+    if (fresh) rule = fresh
+  } catch {
+    // Keep the saved copy; the list reloads the real values anyway.
+  }
+  return { rule, warning }
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { Connection } from 'mongoose'
 import mongoose from 'mongoose'
 import { getRegistryConnection } from '@server/lib/mongoose'
+import { countSendableContacts } from '@server/utils/recipient/sendableContactCount'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import {
   isRegisteredTenantAuthContext,
@@ -118,7 +119,9 @@ async function buildRecipientListFormMetadata(params: {
   const contactCounts: Record<string, number> = {}
   await Promise.all(
     countKeys.map(async (key) => {
-      contactCounts[key] = await Contact.countDocuments({
+      // Same rules as the preview and the send (usable email, unsubscribed guard, one per email),
+      // so "borrower (N)" matches the "N Recipients" shown once that type is picked.
+      contactCounts[key] = await countSendableContacts(Contact, {
         ...contactFilter,
         contactType: key
       })

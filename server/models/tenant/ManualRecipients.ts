@@ -1,5 +1,7 @@
 import mongoose from 'mongoose'
 
+export const MANUAL_RECIPIENT_SOURCE_STATUS_RULE = 'statusRule'
+
 export const manualRecipientSchema = new mongoose.Schema(
   {
     campaign: { type: mongoose.Schema.Types.ObjectId, ref: 'Campaign', required: true },
@@ -8,7 +10,9 @@ export const manualRecipientSchema = new mongoose.Schema(
       ref: 'Contact',
       required: true
     },
-    clientId: { type: String, default: '' }
+    clientId: { type: String, default: '' },
+    /** `statusRule` when Status Automation added this person; empty when the owner picked them. */
+    source: { type: String, default: '' }
   },
   { timestamps: true }
 )

@@ -3,6 +3,7 @@ import { brevoTrackingEventSchema } from './BrevoTrackingEvent'
 import { campaignSchema } from './Campaign'
 import { campaignRecipientSchema } from './CampaignRecipient'
 import { campaignStatusRuleSchema } from './CampaignStatusRule'
+import { campaignStatusRuleOptOutSchema } from './CampaignStatusRuleOptOut'
 import { contactTypeSchema } from './ContactType'
 import { contactSchema } from './Contact'
 import { emailDynamicVariableSchema } from './EmailDynamicVariable'
@@ -20,6 +21,7 @@ export type TenantClientModels = {
   Campaign: Model<unknown>
   CampaignRecipient: Model<unknown>
   CampaignStatusRule: Model<unknown>
+  CampaignStatusRuleOptOut: Model<unknown>
   ManualRecipient: Model<unknown>
   EmailTemplate: Model<unknown>
   EmailTemplateCategory: Model<unknown>
@@ -44,6 +46,9 @@ export function getTenantClientModels(conn: Connection): TenantClientModels {
     CampaignStatusRule:
       conn.models.CampaignStatusRule ||
       conn.model('CampaignStatusRule', campaignStatusRuleSchema),
+    CampaignStatusRuleOptOut:
+      conn.models.CampaignStatusRuleOptOut ||
+      conn.model('CampaignStatusRuleOptOut', campaignStatusRuleOptOutSchema),
     ManualRecipient:
       conn.models.ManualRecipient ||
       conn.model('ManualRecipient', manualRecipientSchema),

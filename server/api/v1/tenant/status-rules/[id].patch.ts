@@ -9,16 +9,19 @@ import type {
 import { requireTenantStatusCampaignRules } from '@server/utils/requireTenantStatusCampaignRules'
 import {
   prepareEnrollCampaign,
+  runRuleAfterSave,
   statusRuleToResponse,
   statusRuleVisibilityFilter,
   visibleCampaignIds
 } from '@server/utils/campaignStatusRules/statusRuleApi'
-import { reconcileStatusRulesForConnection } from '@server/services/campaignStatusRules.service'
+import { describeStatusRuleEdit } from '@server/utils/campaignStatusRules/ruleEdit'
 import { parseStatusRuleInput } from '~~/shared/campaignStatusRules'
 
 /**
- * Update a rule. A body with only `enabled` starts (true) or pauses (false) it. Turning a rule ON (or editing an ON
- * rule) restarts its clock: only statuses entered after that moment enroll.
+ * Update a rule. A body with only `enabled` starts (true) or pauses (false) it. Turning a rule ON
+ * restarts its clock (only statuses entered after that moment enroll). Editing a rule that is
+ * already ON only restarts the clock when what it matches changed (statuses, campaign, or the
+ * include-existing choice); a rename or an owner-scope tweak leaves its history alone.
  */
 export default defineEventHandler(async (event) => {
   const { auth } = await requireTenantStatusCampaignRules(event)
@@ -50,8 +53,13 @@ export default defineEventHandler(async (event) => {
     if (!parsed.ok) throw createError({ statusCode: 400, message: parsed.message })
     const input = parsed.value
     let campaignIds = input.campaignIds
+    const edit = describeStatusRuleEdit(existing, input)
     if (input.kind === 'enroll') {
-      await prepareEnrollCampaign(conn, input.campaignId, auth)
+      // A rename must not be refused because its campaign was sent meanwhile: only check the
+      // campaign when it changed or the rule is being switched on.
+      if (edit.campaignChanged || edit.switchedOn) {
+        await prepareEnrollCampaign(conn, input.campaignId, auth)
+      }
     } else if (input.campaignScope === 'selected') {
       campaignIds = await visibleCampaignIds(conn, input.campaignIds, auth)
       if (!campaignIds.length) {
@@ -69,19 +77,14 @@ export default defineEventHandler(async (event) => {
       enabled,
       lastError: ''
     })
-    // Changed statuses/target/audience: only statuses entered from now on count.
-    if (enabled) set.enabledAt = new Date()
+    // Changed statuses/target/audience (or switched on): only statuses entered from now on count.
+    if (edit.restartClock) set.enabledAt = new Date()
   }
 
   const updated = await Rule.findOneAndUpdate({ _id: id }, { $set: set }, { new: true }).lean<CampaignStatusRuleLean | null>()
   if (!updated) throw createError({ statusCode: 404, message: 'Rule not found' })
 
-  if (enabled) {
-    try {
-      await reconcileStatusRulesForConnection(conn)
-    } catch (err) {
-      console.error('[StatusRules] reconcile after update failed', err)
-    }
-  }
-  return { ok: true, rule: statusRuleToResponse(updated) }
+  if (!enabled) return { ok: true, rule: statusRuleToResponse(updated) }
+  const { rule, warning } = await runRuleAfterSave(conn, id, updated)
+  return { ok: true, rule: statusRuleToResponse(rule), ...(warning ? { warning } : {}) }
 })

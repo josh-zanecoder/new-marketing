@@ -14,11 +14,14 @@ import type { NestedFilterGroup } from '@server/utils/recipient/recipientListMem
 import type { PersistedFilterGroup } from '@server/utils/recipient/recipientListMutation'
 import {
   isRegisteredTenantAuthContext,
-  recipientListMembershipOwnerEmailsFromAuth,
-  recipientListMembershipScopeFromAuth,
   recipientListOwnershipFromAuth,
   tenantCreatedByFromAuth
 } from '@server/tenant/registry-auth'
+import {
+  assertRecipientListHasContactAccess,
+  recipientListMembershipOwnerEmailsFromAuth,
+  recipientListMembershipScopeFromAuth
+} from '@server/utils/recipient/recipientListScope'
 import { getRegistryConnection } from '@server/lib/mongoose'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
 import { assertRecipientListAudience } from '@server/utils/recipient/recipientListAudience'
@@ -396,6 +399,7 @@ export async function createRecipientList(params: {
   const w = await loadWritePayload(tenantConn, auth, body, {
     allowAdvancedAudience: params.allowAdvancedAudience === true
   })
+  assertRecipientListHasContactAccess(w)
   const { RecipientList } = getTenantClientModels(tenantConn)
 
   const created = await RecipientList.create({
@@ -463,6 +467,7 @@ export async function updateRecipientList(params: {
   const w = await loadWritePayload(tenantConn, auth, body, {
     allowAdvancedAudience: params.allowAdvancedAudience === true
   })
+  assertRecipientListHasContactAccess(w)
   const { RecipientList } = getTenantClientModels(tenantConn)
 
   const existing = await RecipientList.findOne(

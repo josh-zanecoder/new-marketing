@@ -22,7 +22,7 @@ How dynamic recipient lists decide **which contacts** are members, how that is *
 
 Implemented in `server/tenant/registry-auth.ts`:
 
-- **`recipientListMembershipScopeFromAuth`** — `tenant` for Firebase tenant sessions, API key with **`tenantWideContacts`**, or API key **without** `contactOwnerScope`. `owner_emails` when the API key session has **`contactOwnerScope`**.
+- **`recipientListMembershipScopeFromAuth`** (`server/utils/recipient/recipientListScope.ts`) — `tenant` for Firebase tenant sessions, API key with **`tenantWideContacts`**, or API key **without** `contactOwnerScope`. `owner_emails` when the API key session has **`contactOwnerScope`**. With the LO recipient lists permission ON it follows `marketingAudienceOwnerEmailsFromAuth`, so a Loan Officer is self-only even if the session is flagged tenant-wide.
 - **`recipientListMembershipOwnerEmailsFromAuth`** — For `owner_emails`, copies **`contactOwnerScope`** (deduped, lowercased), or a single **`tenantUserEmail`**, or `[]`.
 
 ## End-to-end flow

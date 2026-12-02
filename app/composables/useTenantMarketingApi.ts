@@ -32,6 +32,8 @@ export interface TenantCampaignDetail {
   status: string
   /** ISO 8601 when status is `Scheduled` (or after reschedule). */
   scheduledAt?: string
+  /** Server time the `recipients` list was read; sent back on save (see the campaign PUT). */
+  recipientsLoadedAt?: string
   recipients: Array<{
     email: string
     contactId?: string

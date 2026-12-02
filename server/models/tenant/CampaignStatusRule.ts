@@ -26,7 +26,10 @@ export const campaignStatusRuleSchema = new mongoose.Schema(
     createdBy: { type: String, default: '', trim: true },
     updatedBy: { type: String, default: '', trim: true },
     lastRunAt: { type: Date, default: null },
-    lastError: { type: String, default: '' }
+    lastError: { type: String, default: '' },
+    /** Running totals of what this rule has done (for the Status Automation page). */
+    totalEnrolled: { type: Number, default: 0 },
+    totalRemoved: { type: Number, default: 0 }
   },
   { timestamps: true, collection: 'campaign_status_rules' }
 )

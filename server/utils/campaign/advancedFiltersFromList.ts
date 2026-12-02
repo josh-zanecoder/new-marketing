@@ -5,7 +5,7 @@
 import {
   recipientListMembershipOwnerEmailsFromAuth,
   recipientListMembershipScopeFromAuth
-} from '@server/tenant/registry-auth'
+} from '@server/utils/recipient/recipientListScope'
 import { recipientListStoredMembershipEmails } from '@server/utils/recipient/recipientListMutation'
 import { normalizeAudienceStatuses } from '~~/shared/utils/borrowerStatusLabel'
 import type { AdvancedRecipientFiltersInitial } from '~~/shared/campaignAdvancedRecipientFilters'

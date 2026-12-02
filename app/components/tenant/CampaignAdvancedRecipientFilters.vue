@@ -16,8 +16,16 @@ import {
 import { isBuiltinFilterId } from '~~/shared/campaignBuiltinFilters'
 import { categoryTokensFromStatuses } from '~~/shared/marketingStatusCategories'
 import { lendingQbStatusTokensFromStatuses } from '~~/shared/lendingQbStatusCategories'
+import type { Ref } from 'vue'
 import type { TenantContactLoanFile } from '~/types/tenantContact'
 import type { AdvancedRecipientFiltersInitial } from '~~/shared/campaignAdvancedRecipientFilters'
+import {
+  addDedicatedFilterRow,
+  floatingMenuStyle,
+  statusTriggerLabel,
+  toggleEmailSelection,
+  withBuiltinFiltersForAudience
+} from '~~/shared/utils/advancedRecipientFilterUi'
 
 export interface CampaignAdvancedRecipientFiltersPayload {
   /** Body for POST /campaigns `advancedRecipientFilters`. Null until the filter is valid. */
@@ -26,6 +34,8 @@ export interface CampaignAdvancedRecipientFiltersPayload {
   ready: boolean
   /** Marketable contacts matching the filter (server count). */
   total: number
+  /** True while the count for the CURRENT filters is still being fetched (`total` is stale). */
+  counting: boolean
 }
 
 interface PreviewContact {
@@ -97,6 +107,11 @@ const sample = ref<PreviewContact[]>([])
 const page = ref(1)
 const previewOpen = ref(false)
 const previewPending = ref(false)
+/**
+ * True from the moment the filters change until the count for them arrives. The number shown (and
+ * sent to the page) before that belongs to the OLD filters, so the page must not trust it.
+ */
+const countStale = ref(false)
 const previewError = ref('')
 let previewSeq = 0
 
@@ -168,39 +183,57 @@ async function loadAudienceOptions() {
  * One request per contact type; reopening a saved audience waits on it so saved rows resolve.
  */
 const builtinLoads = new Map<string, Promise<void>>()
+/** Builtin fields already fetched per contact type, so switching back never shows another type's. */
+const builtinResults = new Map<
+  string,
+  Awaited<ReturnType<typeof marketingApi.fetchAdvancedBuiltinFilters>>['filters']
+>()
+/** The contact type the form most recently asked for; a slower earlier answer must not replace it. */
+let latestBuiltinAudience = ''
+
+function applyBuiltinFilters(aud: string) {
+  const builtins = builtinResults.get(aud)
+  if (!builtins || !data.value || latestBuiltinAudience !== aud) return
+  data.value = {
+    ...data.value,
+    recipientFilters: withBuiltinFiltersForAudience(
+      data.value.recipientFilters,
+      builtins,
+      aud,
+      isBuiltinFilterId
+    )
+  }
+}
+
 function loadBuiltinFilters(audience: string): Promise<void> {
   const aud = audience.trim().toLowerCase()
   if (!aud || !data.value) return Promise.resolve()
+  latestBuiltinAudience = aud
+  if (builtinResults.has(aud)) {
+    applyBuiltinFilters(aud)
+    return Promise.resolve()
+  }
   const existing = builtinLoads.get(aud)
   if (existing) return existing
   const load = (async () => {
     try {
       const res = await marketingApi.fetchAdvancedBuiltinFilters(aud)
-      if (!data.value) return
-      const registry = data.value.recipientFilters.filter((f) => !isBuiltinFilterId(f.id))
-      // A field the tenant already registered for this contact type is not offered twice.
-      const taken = new Set(
-        registry
-          .filter((f) => (f.contactType ?? '').trim().toLowerCase() === aud)
-          .map((f) => `${f.property}:${f.propertyType}`)
-      )
-      data.value = {
-        ...data.value,
-        recipientFilters: [
-          ...registry,
-          ...res.filters.filter((f) => !taken.has(`${f.property}:${f.propertyType}`))
-        ]
-      }
+      builtinResults.set(aud, res.filters)
+      applyBuiltinFilters(aud)
     } catch {
-      builtinLoads.delete(aud) // registry filters still work; retry on the next change
+      // registry filters still work; retry on the next change
+    } finally {
+      builtinLoads.delete(aud)
     }
   })()
   builtinLoads.set(aud, load)
   return load
 }
 
+// Depends on "data has loaded" (a boolean), not on `data` itself: applying the builtin fields
+// replaces `data`, which must not trigger another load.
 watch(
-  [data, () => form.audience],
+  [() => Boolean(data.value), () => form.audience],
   ([loaded, audience]) => {
     if (loaded && audience) void loadBuiltinFilters(audience)
   },
@@ -258,6 +291,16 @@ function toggleStatus(value: string) {
 function isCoveredByGroup(groupValue: string) {
   return selectedStatuses.value.includes(groupValue)
 }
+
+/** "All Status" in the dropdown: nothing is limited, so the picks are cleared. */
+function clearStatuses() {
+  selectedStatuses.value = []
+  statusMenuOpen.value = false
+}
+
+const statusTriggerText = computed(() =>
+  statusTriggerLabel(selectedStatuses.value.map((value) => statusChoiceLabel(value)))
+)
 
 function statusChoiceLabel(value: string): string {
   for (const group of statusChoices.value) {
@@ -360,18 +403,55 @@ function setAddressFilter(id: string, value: string) {
   }
   const trimmed = value.trim()
   if (trimmed) {
-    if (!form.filterGroups.length) form.filterGroups.push({ rows: [], joins: [] })
-    form.filterGroups[0]?.rows.push({ recipientFilterId: id, listPropertyValue: trimmed })
+    addDedicatedFilterRow(
+      form.filterGroups,
+      form.groupJoins,
+      { recipientFilterId: id, listPropertyValue: trimmed },
+      { isDedicated: isDedicatedAddressFilter, emailId: EMAIL_FILTER_ID }
+    )
   }
   fillDedicatedJoins()
   dropEmptyFilterGroups()
 }
+
+/**
+ * Dropdown menus are drawn on top of the page (teleported), because the form card clips anything
+ * that sticks out of it. This keeps the menu glued under (or above) its field while it is open.
+ */
+function useFloatingMenu(isOpen: Ref<boolean>, anchor: Ref<HTMLElement | null>) {
+  const style = ref<Record<string, string>>({})
+  const update = () => {
+    if (!anchor.value || !import.meta.client) return
+    style.value = floatingMenuStyle(anchor.value.getBoundingClientRect(), {
+      width: window.innerWidth,
+      height: window.innerHeight
+    })
+  }
+  const stop = () => {
+    window.removeEventListener('scroll', update, true)
+    window.removeEventListener('resize', update)
+  }
+  watch(isOpen, (open) => {
+    stop()
+    if (!open || !import.meta.client) return
+    update()
+    window.addEventListener('scroll', update, true)
+    window.addEventListener('resize', update)
+  })
+  onBeforeUnmount(stop)
+  return style
+}
+
+const loanOfficerAnchorRef = ref<HTMLElement | null>(null)
+const emailAnchorRef = ref<HTMLElement | null>(null)
+const loanOfficerMenuStyle = useFloatingMenu(loanOfficerOpen, loanOfficerAnchorRef)
 
 /** Email: "All emails", or one or more specific emails (a contact matches any of them). */
 const emailMode = ref<'all' | 'specific'>('all')
 const emailSearch = ref('')
 const emailChoices = ref<{ email: string; name: string }[]>([])
 const emailOpen = ref(false)
+const emailMenuStyle = useFloatingMenu(emailOpen, emailAnchorRef)
 let emailTimer: ReturnType<typeof setTimeout> | undefined
 
 function selectedEmailValues(): string[] {
@@ -388,9 +468,10 @@ function selectedEmailValues(): string[] {
 
 const selectedEmails = computed(() => selectedEmailValues())
 
+/** The emails offered in the dropdown; the ones already chosen are marked, and picking one again removes it. */
 const visibleEmailChoices = computed(() => {
   const picked = new Set(selectedEmails.value.map((email) => email.toLowerCase()))
-  return emailChoices.value.filter((choice) => !picked.has(choice.email.toLowerCase()))
+  return emailChoices.value.map((choice) => ({ ...choice, picked: picked.has(choice.email.toLowerCase()) }))
 })
 
 async function loadEmailChoices(q: string) {
@@ -455,12 +536,7 @@ function setSelectedEmails(emails: string[]) {
 }
 
 function pickEmail(email: string) {
-  setSelectedEmails([...selectedEmailValues(), email])
-  emailSearch.value = ''
-}
-
-function removeEmail(email: string) {
-  setSelectedEmails(selectedEmailValues().filter((value) => value.toLowerCase() !== email.toLowerCase()))
+  setSelectedEmails(toggleEmailSelection(selectedEmailValues(), email))
 }
 
 /** Typed address/email filters: the box shows what you type, the filter applies after a short pause. */
@@ -496,6 +572,9 @@ function resetAudienceFilters() {
     textDrafts[id] = ''
   }
   for (const id of dedicatedAddressIds) setAddressFilter(id, '')
+  // "More filters" conditions are part of the audience too: Reset clears them as well.
+  form.filterGroups.splice(0, form.filterGroups.length)
+  form.groupJoins.splice(0, form.groupJoins.length)
   emailMode.value = 'all'
   emailSearch.value = ''
 }
@@ -576,6 +655,8 @@ const shownSample = computed(() => (searchTerm.value ? searchSample.value : samp
 const shownTotal = computed(() => (searchTerm.value ? searchTotal.value : total.value))
 const shownPage = computed(() => (searchTerm.value ? searchPage.value : page.value))
 const shownPending = computed(() => (searchTerm.value ? searchPending.value : previewPending.value))
+/** The count for the current filters has not arrived yet (the old number must not be shown). */
+const countLoading = computed(() => ready.value && countStale.value)
 
 const pageCount = computed(() => Math.max(1, Math.ceil(shownTotal.value / PREVIEW_PAGE_SIZE)))
 const rangeFrom = computed(() =>
@@ -623,7 +704,10 @@ async function runPreview(body: Record<string, unknown>) {
     total.value = 0
     sample.value = []
   } finally {
-    if (seq === previewSeq) previewPending.value = false
+    if (seq === previewSeq) {
+      previewPending.value = false
+      countStale.value = false
+    }
   }
 }
 
@@ -692,8 +776,10 @@ watch(
       sample.value = []
       previewOpen.value = false
       previewPending.value = false
+      countStale.value = false
       return
     }
+    countStale.value = true
     previewTimer = setTimeout(() => {
       void runPreview(JSON.parse(bodyKey.value) as Record<string, unknown>)
     }, 350)
@@ -702,12 +788,13 @@ watch(
 )
 
 watch(
-  [ready, bodyKey, total],
+  [ready, bodyKey, total, countStale],
   () => {
     emit('update', {
       body: ready.value ? (JSON.parse(bodyKey.value) as Record<string, unknown>) : null,
       ready: ready.value,
-      total: total.value
+      total: total.value,
+      counting: ready.value && countStale.value
     })
   },
   { immediate: true }
@@ -731,11 +818,7 @@ onBeforeUnmount(() => {
       {{ loadError }}
     </div>
 
-    <div
-      v-if="loadPending"
-      class="h-24 animate-pulse rounded-xl bg-slate-100"
-      aria-hidden="true"
-    />
+    <TenantCampaignAdvancedRecipientFiltersSkeleton v-if="loadPending" />
 
     <template v-else-if="data">
       <div class="grid items-start gap-8 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
@@ -835,7 +918,7 @@ onBeforeUnmount(() => {
                       <button type="button" class="flex h-5 w-5 items-center justify-center rounded-full text-sky-700 hover:bg-sky-100" :aria-label="`Remove ${lo.name}`" @click="removeLoanOfficer(lo.email)">×</button>
                     </span>
                   </div>
-                  <div class="relative">
+                  <div ref="loanOfficerAnchorRef" class="relative">
                     <TenantCampaignFilterIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
                       id="campaign-filter-loan-officer"
@@ -848,9 +931,13 @@ onBeforeUnmount(() => {
                       @blur="loanOfficerOpen = false"
                       @keydown.esc="loanOfficerOpen = false"
                     >
-                    <ul
+                    <Teleport
                       v-if="loanOfficerOpen && availableLoanOfficers.length"
-                      class="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                      to="body"
+                    >
+                    <ul
+                      class="fixed z-[200] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                      :style="loanOfficerMenuStyle"
                     >
                       <li v-for="lo in availableLoanOfficers" :key="lo.email">
                         <button type="button" class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50" @mousedown.prevent @click="addLoanOfficer(lo)">
@@ -862,6 +949,7 @@ onBeforeUnmount(() => {
                         </button>
                       </li>
                     </ul>
+                    </Teleport>
                   </div>
                   <p v-if="loanOfficerSearch && !availableLoanOfficers.length" class="mt-2 text-sm text-slate-500">
                     No loan officers match “{{ loanOfficerSearch }}”.
@@ -883,7 +971,7 @@ onBeforeUnmount(() => {
                     aria-haspopup="listbox"
                     @click="statusMenuOpen = !statusMenuOpen"
                   >
-                    <span class="min-w-0 truncate">All Status</span>
+                    <span class="min-w-0 truncate">{{ statusTriggerText }}</span>
                     <svg class="h-4 w-4 shrink-0 text-slate-400 transition-transform" :class="statusMenuOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                     </svg>
@@ -896,11 +984,12 @@ onBeforeUnmount(() => {
                   >
                     <button
                       type="button"
-                      class="flex w-full items-center justify-between gap-2 bg-primary-50/80 px-4 py-2.5 text-left text-sm font-semibold text-primary-900"
-                      @click="statusMenuOpen = false"
+                      class="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-semibold text-primary-900"
+                      :class="selectedStatuses.length === 0 ? 'bg-primary-50/80' : 'hover:bg-slate-50'"
+                      @click="clearStatuses"
                     >
                       <span class="min-w-0 truncate">All Status</span>
-                      <svg class="h-4 w-4 shrink-0 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <svg v-if="selectedStatuses.length === 0" class="h-4 w-4 shrink-0 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                       </svg>
                     </button>
@@ -1001,7 +1090,7 @@ onBeforeUnmount(() => {
                   Select emails
                 </label>
                 <div class="min-w-0 space-y-2">
-                  <div class="relative">
+                  <div ref="emailAnchorRef" class="relative">
                     <TenantCampaignFilterIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
                       id="specific-email-filter"
@@ -1014,42 +1103,38 @@ onBeforeUnmount(() => {
                       @blur="emailOpen = false"
                       @keydown.esc="emailOpen = false"
                     >
-                    <ul
+                    <Teleport
                       v-if="emailOpen && visibleEmailChoices.length"
-                      class="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                      to="body"
+                    >
+                    <ul
+                      class="fixed z-[200] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                      :style="emailMenuStyle"
                     >
                       <li v-for="choice in visibleEmailChoices" :key="choice.email">
-                        <button type="button" class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50" @mousedown.prevent @click="pickEmail(choice.email)">
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50"
+                          :class="choice.picked ? 'bg-primary-50/60' : ''"
+                          :aria-pressed="choice.picked"
+                          @mousedown.prevent
+                          @click="pickEmail(choice.email)"
+                        >
                           <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold" :class="avatarTone(choice.email)">{{ initials(choice.name) }}</span>
                           <span class="min-w-0 flex-1">
                             <span class="block truncate font-medium text-slate-900">{{ choice.name }}</span>
                             <span class="block truncate text-xs text-slate-500">{{ choice.email }}</span>
                           </span>
+                          <svg v-if="choice.picked" class="h-4 w-4 shrink-0 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                          </svg>
                         </button>
                       </li>
                     </ul>
+                    </Teleport>
                     <p v-else-if="emailOpen && emailSearch && !visibleEmailChoices.length" class="mt-2 text-sm text-slate-500">
                       No emails match “{{ emailSearch }}”.
                     </p>
-                  </div>
-                  <div v-if="selectedEmails.length" class="rounded-lg bg-slate-100/70 p-2">
-                    <div class="mb-1.5 flex items-center justify-between gap-2">
-                      <span class="text-xs font-medium text-slate-500">{{ selectedEmails.length }} selected</span>
-                      <button type="button" class="text-xs font-medium text-slate-500 hover:text-slate-800" @click="setSelectedEmails([])">
-                        Clear
-                      </button>
-                    </div>
-                    <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
-                      <span
-                        v-for="email in selectedEmails"
-                        :key="email"
-                        class="inline-flex max-w-[16rem] items-center gap-1.5 rounded-full bg-white py-1 pl-3 pr-1.5 text-sm font-semibold text-sky-900"
-                        :title="email"
-                      >
-                        <span class="truncate">{{ email }}</span>
-                        <button type="button" class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-sky-700 hover:bg-sky-100" :aria-label="`Remove ${email}`" @click="removeEmail(email)">×</button>
-                      </span>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1220,6 +1305,7 @@ onBeforeUnmount(() => {
       <div
         class="min-w-0 overflow-hidden rounded-2xl bg-slate-50/80 lg:sticky lg:top-4"
         aria-live="polite"
+        :aria-busy="countLoading || shownPending"
       >
         <div class="flex items-center gap-3 px-4 py-4 sm:px-5">
           <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-600">
@@ -1235,12 +1321,15 @@ onBeforeUnmount(() => {
             <span v-if="reasons.length">{{ reasons[0] }}</span>
             <span v-else>Complete the filter to see who matches.</span>
           </p>
-          <p
-            v-else-if="previewPending"
-            class="text-sm text-slate-500"
+          <div
+            v-else-if="countLoading"
+            class="min-w-0 animate-pulse space-y-1.5"
+            aria-hidden="true"
+            data-testid="recipient-count-skeleton"
           >
-            Counting contacts…
-          </p>
+            <div class="h-5 w-32 rounded bg-slate-200/80" />
+            <div class="h-3 w-44 rounded bg-slate-200/60" />
+          </div>
           <p
             v-else-if="previewError"
             class="text-sm text-red-700"
@@ -1256,7 +1345,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="!ready || previewPending || !!previewError || total === 0"
+            :disabled="!ready || countLoading || previewPending || !!previewError || total === 0"
             @click="previewOpen = true"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -1266,7 +1355,17 @@ onBeforeUnmount(() => {
             Preview
           </button>
         </div>
-        <template v-if="ready && !previewPending && !previewError">
+        <div
+          v-if="ready && countLoading && !previewError"
+          class="animate-pulse"
+          aria-hidden="true"
+        >
+          <div class="px-4 py-3 sm:px-5">
+            <div class="h-10 w-full rounded-lg bg-white" />
+          </div>
+          <TenantRecipientRowsSkeleton :rows="5" />
+        </div>
+        <template v-else-if="ready && !previewError">
           <div
             v-if="total > 0"
             class="relative px-4 py-3 sm:px-5"
@@ -1303,12 +1402,10 @@ onBeforeUnmount(() => {
               </svg>
             </button>
           </div>
-          <p
-            v-if="searchTerm && searchPending"
-            class="px-4 py-4 text-sm text-slate-500"
-          >
-            Searching…
-          </p>
+          <TenantRecipientRowsSkeleton
+            v-if="shownPending"
+            :rows="5"
+          />
           <p
             v-else-if="searchTerm && !shownSample.length"
             class="px-4 py-4 text-sm text-slate-500"

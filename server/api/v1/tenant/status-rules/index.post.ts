@@ -8,11 +8,11 @@ import type {
 import { requireTenantStatusCampaignRules } from '@server/utils/requireTenantStatusCampaignRules'
 import {
   prepareEnrollCampaign,
+  runRuleAfterSave,
   statusRuleContactOwnerScope,
   statusRuleToResponse,
   visibleCampaignIds
 } from '@server/utils/campaignStatusRules/statusRuleApi'
-import { reconcileStatusRulesForConnection } from '@server/services/campaignStatusRules.service'
 import { parseStatusRuleInput } from '~~/shared/campaignStatusRules'
 
 /** Create a status rule. A rule created ON starts from "now": only later status entries enroll. */
@@ -51,12 +51,9 @@ export default defineEventHandler(async (event) => {
     updatedBy: me
   })
 
-  if (input.enabled) {
-    try {
-      await reconcileStatusRulesForConnection(conn)
-    } catch (err) {
-      console.error('[StatusRules] reconcile after create failed', err)
-    }
-  }
-  return { ok: true, rule: statusRuleToResponse(doc.toObject() as CampaignStatusRuleLean) }
+  const saved = doc.toObject() as CampaignStatusRuleLean
+  if (!input.enabled) return { ok: true, rule: statusRuleToResponse(saved) }
+
+  const { rule, warning } = await runRuleAfterSave(conn, String(doc._id), saved)
+  return { ok: true, rule: statusRuleToResponse(rule), ...(warning ? { warning } : {}) }
 })

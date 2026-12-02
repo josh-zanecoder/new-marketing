@@ -3,6 +3,7 @@ import { isValidMarketingEmail } from '@server/helpers/marketingEmail'
 import {
   buildPreviewAudiencePipeline,
   PREVIEW_VALID_EMAIL_REGEX,
+  previewRequiresValidEmail,
   previewSearchClause
 } from '../previewAudiencePipeline'
 
@@ -107,5 +108,31 @@ describe('buildPreviewAudiencePipeline — unsubscribed duplicates', () => {
     expect(lookup.foreignField).toBe('email')
     expect(lookup.pipeline[0].$match.isUnsubscribe).toBe(true)
     expect(stages[4]).toEqual({ $match: { __unsubscribedSibling: { $size: 0 } } })
+  })
+})
+
+describe('previewRequiresValidEmail', () => {
+  const row = (value: string) => ({ property: 'email_availability', value })
+
+  it('requires a usable email when no availability filter is used', () => {
+    expect(previewRequiresValidEmail([])).toBe(true)
+    expect(previewRequiresValidEmail([{ property: 'state', value: 'CA' }])).toBe(true)
+  })
+
+  it('requires a usable email for "Has email"', () => {
+    expect(previewRequiresValidEmail([row('has')])).toBe(true)
+  })
+
+  it('keeps people with no email for "No email"', () => {
+    expect(previewRequiresValidEmail([row('missing')])).toBe(false)
+    expect(previewRequiresValidEmail([row(' Missing ')])).toBe(false)
+  })
+
+  it('keeps people with no email when "Has" and "Missing" are combined (everyone)', () => {
+    expect(previewRequiresValidEmail([row('has'), row('missing')])).toBe(false)
+  })
+
+  it('keeps people with no email when "Missing" is combined with another filter', () => {
+    expect(previewRequiresValidEmail([row('missing'), { property: 'state', value: 'CA' }])).toBe(false)
   })
 })

@@ -2,10 +2,12 @@ import type { Connection, Types } from 'mongoose'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import {
   isRegisteredTenantAuthContext,
-  recipientListMembershipOwnerEmailsFromAuth,
-  recipientListMembershipScopeFromAuth,
   recipientListOwnershipFromAuth
 } from '@server/tenant/registry-auth'
+import {
+  recipientListMembershipOwnerEmailsFromAuth,
+  recipientListMembershipScopeFromAuth
+} from '@server/utils/recipient/recipientListScope'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
 
 const MAX_EMAILS = 2000

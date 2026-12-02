@@ -184,7 +184,12 @@
             </div>
             <span class="inline-flex w-full shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-900/[0.04] ring-1 ring-slate-900/[0.02] transition-colors hover:border-primary-200 hover:bg-primary-50/80 hover:text-primary-800 sm:w-auto sm:px-4 sm:text-[15px]">{{ recipientsOpen ? 'Close' : 'Add recipients' }}</span>
           </button>
-          <div v-if="recipientsOpen" class="border-t border-slate-100 bg-slate-50/50 px-4 py-4 sm:px-6 sm:py-6">
+          <!-- Stays mounted (hidden) in Filters mode, so closing the panel keeps the filters and their count. -->
+          <div
+            v-if="recipientsOpen || form.recipientsMode === 'filters'"
+            v-show="recipientsOpen"
+            class="border-t border-slate-100 bg-slate-50/50 px-4 py-4 sm:px-6 sm:py-6"
+          >
             <div class="space-y-5">
               <!-- Tenants with Advanced Recipient Filtering: step-by-step flow. -->
               <TenantCampaignRecipientMethodPicker
@@ -880,6 +885,7 @@ import type { CampaignContactPickerRow, TenantContactTypeOption } from '~/types/
 import { storeToRefs } from 'pinia'
 import { useCampaignStore } from '~/store/campaignStore'
 import { campaignTemplateHtmlSourceFromMode } from '~~/shared/campaignTemplateSource'
+import { isFilterAudienceSendable } from '~~/shared/utils/advancedRecipientFilterUi'
 import { buildCampaignTemplatePersistFields } from '~~/shared/buildCampaignTemplatePersistFields'
 import { CAMPAIGN_EMAIL_EDITOR_ENABLED } from '~/constants/campaignFeatureFlags'
 import { resolveEditableCampaignSenderMode } from '~~/shared/resolveEditableCampaignSenderMode'
@@ -972,7 +978,8 @@ const advancedRecipientFilters = ref<{
   body: Record<string, unknown> | null
   ready: boolean
   total: number
-}>({ body: null, ready: false, total: 0 })
+  counting: boolean
+}>({ body: null, ready: false, total: 0, counting: false })
 /** Saved filter values to reopen; set from the loaded campaign. */
 const advancedInitial = ref<AdvancedRecipientFiltersInitial | null>(null)
 
@@ -980,6 +987,7 @@ function onAdvancedRecipientFiltersUpdate(payload: {
   body: Record<string, unknown> | null
   ready: boolean
   total: number
+  counting: boolean
 }) {
   advancedRecipientFilters.value = payload
 }
@@ -1749,6 +1757,8 @@ const cancelOrBackLabel = computed(() => (editId.value ? 'Back to campaign' : 'B
 const editCampaignStatus = ref('Draft')
 const editCampaignScheduledAt = ref('')
 const editCampaignMeta = ref({ createdAt: '', updatedAt: '' })
+/** Server time the recipient list on this page was read. Sent back on save so people a status rule added since are kept. */
+const recipientsLoadedAt = ref('')
 const loadedEditCampaignId = ref('')
 const showWizardSkeleton = computed(() => editLoadPending.value)
 
@@ -1808,6 +1818,7 @@ function applyCampaignToEditForm(c: TenantCampaignDetail) {
   editCampaignStatus.value = String(c.status || 'Draft')
   editCampaignScheduledAt.value = String(c.scheduledAt ?? '').trim()
   editCampaignMeta.value = { createdAt: c.createdAt || '', updatedAt: c.updatedAt || '' }
+  recipientsLoadedAt.value = c.recipientsLoadedAt || ''
   const ids: string[] = []
   const labels: Record<string, { email: string; name: string }> = {}
   for (const r of c.recipients ?? []) {
@@ -1951,6 +1962,7 @@ async function loadFromEditorReturn() {
         createdAt: c.createdAt || '',
         updatedAt: c.updatedAt || ''
       }
+      recipientsLoadedAt.value = c.recipientsLoadedAt || ''
       const ids: string[] = []
       const labels: Record<string, { email: string; name: string }> = {}
       for (const r of c.recipients ?? []) {
@@ -2123,6 +2135,7 @@ function openEditorWithCurrentDesign() {
 const recipientsDescription = computed(() => {
   if (form.value.recipientsMode === 'filters') {
     if (!advancedRecipientFilters.value.ready) return 'Set up contact filters'
+    if (advancedRecipientFilters.value.counting) return 'Filtered audience · counting recipients…'
     const n = advancedRecipientFilters.value.total
     return `Filtered audience · ${n.toLocaleString()} recipient${n === 1 ? '' : 's'}`
   }
@@ -2141,7 +2154,7 @@ const recipientsDescription = computed(() => {
 
 const recipientsComplete = computed(() => {
   if (form.value.recipientsMode === 'filters') {
-    return advancedRecipientFilters.value.ready && advancedRecipientFilters.value.total > 0
+    return isFilterAudienceSendable(advancedRecipientFilters.value)
   }
   if (form.value.recipientsMode === 'list') {
     return (
@@ -2461,6 +2474,7 @@ async function persistSavedCampaign(): Promise<string> {
     recipientsType: form.value.recipientsMode,
     recipientsListId: form.value.recipientsListId || undefined,
     recipientsManual: isFilterAudience ? [] : recipientsManual,
+    recipientsLoadedAt: recipientsLoadedAt.value || undefined,
     ...(isFilterAudience ? { advancedRecipientFilters: advancedRecipientFilters.value.body ?? undefined } : {}),
     ...templateFields
   }
@@ -2481,7 +2495,7 @@ function setSaveErrorFromCatch(e: unknown) {
 
 function recipientsReadyForSchedule(): boolean {
   if (form.value.recipientsMode === 'filters') {
-    return advancedRecipientFilters.value.ready && advancedRecipientFilters.value.total > 0
+    return isFilterAudienceSendable(advancedRecipientFilters.value)
   }
   if (form.value.recipientsMode === 'manual') {
     return form.value.recipientsManual.some((id) => isManualContactIdString(String(id ?? '').trim()))
