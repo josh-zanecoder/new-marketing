@@ -21,6 +21,7 @@ import type { TenantContactLoanFile } from '~/types/tenantContact'
 import type { AdvancedRecipientFiltersInitial } from '~~/shared/campaignAdvancedRecipientFilters'
 import {
   addDedicatedFilterRow,
+  addressDropdownPlaceholder,
   floatingMenuStyle,
   statusTriggerLabel,
   toggleEmailSelection,
@@ -360,12 +361,12 @@ function addressFilterChoices(id: string): { value: string; label: string }[] {
     .map((value) => ({ value, label: value }))
 }
 
-const addressFilterFields = computed(() =>
-  ADDRESS_FILTER_FIELDS.filter((field) => {
-    if (field.text) return true
-    return addressFilterChoices(field.id).length > 0 || Boolean(addressFilterCurrent(field.id))
-  })
-)
+/** Always shown (disabled with a note when no contact has a value yet), so the fields never vanish. */
+const addressFilterFields = ADDRESS_FILTER_FIELDS
+
+function addressFilterHasValues(id: string): boolean {
+  return addressFilterChoices(id).length > 0 || Boolean(addressFilterCurrent(id))
+}
 
 /** A blank join fails the preview request, so dedicated filters join with And. */
 function fillBlankJoins(group: { rows: { recipientFilterId: string }[]; joins: string[] }) {
@@ -621,7 +622,8 @@ function addressSelectOptions(field: AddressFilterField) {
   const choices = addressFilterChoices(field.id)
   const current = addressFilterCurrent(field.id)
   if (current && !choices.some((c) => c.value === current)) choices.unshift({ value: current, label: current })
-  return [{ value: '', label: field.placeholder }, ...choices]
+  const hasValues = choices.length > 0
+  return [{ value: '', label: addressDropdownPlaceholder(field.placeholder, field.label, hasValues) }, ...choices]
 }
 
 watch(loanOfficerSearch, (q) => {
@@ -1059,6 +1061,7 @@ onBeforeUnmount(() => {
                       :model-value="addressFilterCurrent(field.id)"
                       :label="field.label"
                       variant="plain"
+                      :disabled="!addressFilterHasValues(field.id)"
                       :options="addressSelectOptions(field)"
                       @update:model-value="setAddressFilter(field.id, $event)"
                     />

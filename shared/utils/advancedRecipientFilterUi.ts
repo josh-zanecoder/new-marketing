@@ -111,3 +111,11 @@ export function floatingMenuStyle(
     ? { ...base, bottom: `${viewport.height - anchor.top + gap}px` }
     : { ...base, top: `${anchor.bottom + gap}px` }
 }
+
+/**
+ * Placeholder of an address dropdown. With no values yet it says why the list is empty, instead of
+ * the field disappearing from the form.
+ */
+export function addressDropdownPlaceholder(placeholder: string, label: string, hasValues: boolean): string {
+  return hasValues ? placeholder : `No ${label.toLowerCase()} on your contacts yet`
+}

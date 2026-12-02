@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDedicatedFilterRow,
+  addressDropdownPlaceholder,
   floatingMenuStyle,
   isFilterAudienceSendable,
   statusTriggerLabel,
@@ -146,5 +147,15 @@ describe('floatingMenuStyle', () => {
     const style = floatingMenuStyle({ top: 20, bottom: 790, left: 900, width: 300 }, viewport)
     expect(style.left).toBe('692px')
     expect(parseInt(style.maxHeight!)).toBeGreaterThanOrEqual(120)
+  })
+})
+
+describe('addressDropdownPlaceholder', () => {
+  it('shows the normal placeholder when there are values', () => {
+    expect(addressDropdownPlaceholder('All states', 'State', true)).toBe('All states')
+  })
+
+  it('says why the list is empty instead of hiding the field', () => {
+    expect(addressDropdownPlaceholder('All ZIP codes', 'ZIP code', false)).toBe('No zip code on your contacts yet')
   })
 })
