@@ -3,11 +3,8 @@ import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import type { CampaignModel } from '@server/types/tenant/campaign.model'
 import type { ContactModel } from '@server/types/tenant/contact.model'
 import type { EmailTemplateModel } from '@server/types/tenant/emailTemplate.model'
-import type {
-  ManualRecipientInsert,
-  ManualRecipientInsertManyCast,
-  ManualRecipientModel
-} from '@server/types/tenant/manualRecipient.model'
+import type { ManualRecipientModel } from '@server/types/tenant/manualRecipient.model'
+import { syncCampaignManualRecipients } from '@server/utils/campaignStatusRules/syncCampaignManualRecipients'
 import { getTenantConnectionFromEvent } from '@server/tenant/connection'
 import { withMarketableContactFilter } from '@server/utils/contact/marketableContact'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
@@ -51,6 +48,8 @@ export default defineEventHandler(async (event) => {
     recipientsType?: 'manual' | 'list' | 'filters'
     recipientsListId?: string
     recipientsManual?: string[]
+    /** Server time the edit page read the recipient list; people a rule added after it are kept. */
+    recipientsLoadedAt?: string
     /** Advanced Recipient Filtering form values (when `recipientsType` is `filters`). */
     advancedRecipientFilters?: Record<string, unknown>
     emailTemplateId?: string
@@ -220,9 +219,6 @@ export default defineEventHandler(async (event) => {
     // No snapshot for a live audience; drop any left over from before it became filter-built.
     await (ManualRecipient as ManualRecipientModel).deleteMany({ campaign: campaign._id })
   } else if (recipientsType === 'manual') {
-    const deleteRecipientsPromise = (ManualRecipient as ManualRecipientModel).deleteMany({
-      campaign: campaign._id
-    })
     const idStrings = [
       ...new Set(
         (body.recipientsManual || [])
@@ -230,63 +226,38 @@ export default defineEventHandler(async (event) => {
           .filter((id) => mongoose.isValidObjectId(id))
       )
     ]
-    const validatedContactsPromise: Promise<mongoose.Types.ObjectId[]> = idStrings.length
-      ? (async () => {
-          const objectIds = idStrings.map((cid) => new mongoose.Types.ObjectId(cid))
-          const existing = await (Contact as ContactModel)
-            .find(
-              mergeTenantOwnerEmailScopeFilter(
-                withMarketableContactFilter({ _id: { $in: objectIds } }),
-                auth
-              )
-            )
-            .select('_id')
-            .lean<Array<{ _id: mongoose.Types.ObjectId }>>()
-          const allowed = new Set(existing.map((d) => String(d._id)))
-          return idStrings
-            .filter((cid) => allowed.has(cid))
-            .map((cid) => new mongoose.Types.ObjectId(cid))
-        })()
-      : Promise.resolve([])
-    const [, contactIds] = await Promise.all([deleteRecipientsPromise, validatedContactsPromise])
-    if (contactIds.length) {
-      const docs: ManualRecipientInsert[] = contactIds.map((contact) => ({
-        campaign: campaign._id,
-        contact,
-        clientId: ''
-      }))
-      await (ManualRecipient as ManualRecipientModel).insertMany(
-        docs as unknown as ManualRecipientInsertManyCast[],
-        { ordered: false }
-      )
+    let contactIds: mongoose.Types.ObjectId[] = []
+    if (idStrings.length) {
+      const objectIds = idStrings.map((cid) => new mongoose.Types.ObjectId(cid))
+      const existing = await (Contact as ContactModel)
+        .find(
+          mergeTenantOwnerEmailScopeFilter(
+            withMarketableContactFilter({ _id: { $in: objectIds } }),
+            auth
+          )
+        )
+        .select('_id')
+        .lean<Array<{ _id: mongoose.Types.ObjectId }>>()
+      const allowed = new Set(existing.map((d) => String(d._id)))
+      contactIds = idStrings.filter((cid) => allowed.has(cid)).map((cid) => new mongoose.Types.ObjectId(cid))
     }
-  } else if (recipientsType === 'list') {
-    const deleteRecipientsPromise = (ManualRecipient as ManualRecipientModel).deleteMany({
-      campaign: campaign._id
+    // Apply only the differences: people a status rule added after this page loaded are kept.
+    await syncCampaignManualRecipients(conn, campaign._id, contactIds, {
+      loadedAt: body.recipientsLoadedAt
     })
+  } else if (recipientsType === 'list') {
     if (recipientsListId) {
-      const [_, contactIds] = await Promise.all([
-        deleteRecipientsPromise,
-        resolveRecipientListContactIdsWithInclusion(
-          conn,
-          recipientsListId,
-          // When provided, only these list members are stored for the campaign (list itself unchanged).
-          body.recipientsManual
-        )
-      ])
-      if (contactIds.length) {
-        const docs: ManualRecipientInsert[] = contactIds.map((contact) => ({
-          campaign: campaign._id,
-          contact,
-          clientId: ''
-        }))
-        await (ManualRecipient as ManualRecipientModel).insertMany(
-          docs as unknown as ManualRecipientInsertManyCast[],
-          { ordered: false }
-        )
-      }
+      const contactIds = await resolveRecipientListContactIdsWithInclusion(
+        conn,
+        recipientsListId,
+        // When provided, only these list members are stored for the campaign (list itself unchanged).
+        body.recipientsManual
+      )
+      await syncCampaignManualRecipients(conn, campaign._id, contactIds, {
+        loadedAt: body.recipientsLoadedAt
+      })
     } else {
-      await deleteRecipientsPromise
+      await (ManualRecipient as ManualRecipientModel).deleteMany({ campaign: campaign._id })
     }
   }
 

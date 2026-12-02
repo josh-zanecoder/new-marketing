@@ -184,7 +184,12 @@
             </div>
             <span class="inline-flex w-full shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-900/[0.04] ring-1 ring-slate-900/[0.02] transition-colors hover:border-primary-200 hover:bg-primary-50/80 hover:text-primary-800 sm:w-auto sm:px-4 sm:text-[15px]">{{ recipientsOpen ? 'Close' : 'Add recipients' }}</span>
           </button>
-          <div v-if="recipientsOpen" class="border-t border-slate-100 bg-slate-50/50 px-4 py-4 sm:px-6 sm:py-6">
+          <!-- Stays mounted (hidden) in Filters mode, so closing the panel keeps the filters and their count. -->
+          <div
+            v-if="recipientsOpen || form.recipientsMode === 'filters'"
+            v-show="recipientsOpen"
+            class="border-t border-slate-100 bg-slate-50/50 px-4 py-4 sm:px-6 sm:py-6"
+          >
             <div class="space-y-5">
               <!-- Tenants with Advanced Recipient Filtering: step-by-step flow. -->
               <TenantCampaignRecipientMethodPicker
@@ -907,6 +912,7 @@ import type { CampaignContactPickerRow, TenantContactTypeOption } from '~/types/
 import { storeToRefs } from 'pinia'
 import { useCampaignStore } from '~/store/campaignStore'
 import { campaignTemplateHtmlSourceFromMode } from '~~/shared/campaignTemplateSource'
+import { isFilterAudienceSendable } from '~~/shared/utils/advancedRecipientFilterUi'
 import { buildCampaignTemplatePersistFields } from '~~/shared/buildCampaignTemplatePersistFields'
 import { CAMPAIGN_EMAIL_EDITOR_ENABLED } from '~/constants/campaignFeatureFlags'
 import { resolveEditableCampaignSenderMode } from '~~/shared/resolveEditableCampaignSenderMode'
@@ -2066,12 +2072,14 @@ const advancedRecipientFilters = ref<{
   body: Record<string, unknown> | null
   ready: boolean
   total: number
-}>({ body: null, ready: false, total: 0 })
+  counting: boolean
+}>({ body: null, ready: false, total: 0, counting: false })
 
 function onAdvancedRecipientFiltersUpdate(payload: {
   body: Record<string, unknown> | null
   ready: boolean
   total: number
+  counting: boolean
 }) {
   advancedRecipientFilters.value = payload
 }
@@ -2082,6 +2090,7 @@ const recipientsDescription = computed(() => {
   }
   if (form.value.recipientsMode === 'filters') {
     if (!advancedRecipientFilters.value.ready) return 'Set up contact filters'
+    if (advancedRecipientFilters.value.counting) return 'Filtered audience · counting recipients…'
     const n = advancedRecipientFilters.value.total
     return `Filtered audience · ${n.toLocaleString()} recipient${n === 1 ? '' : 's'}`
   }
@@ -2105,7 +2114,7 @@ const recipientsTypeForApi = computed<'manual' | 'list'>(() =>
 
 const recipientsComplete = computed(() => {
   if (form.value.recipientsMode === 'filters') {
-    return advancedRecipientFilters.value.ready && advancedRecipientFilters.value.total > 0
+    return isFilterAudienceSendable(advancedRecipientFilters.value)
   }
   if (form.value.recipientsMode === 'list') {
     return (
@@ -2441,7 +2450,7 @@ function setSaveErrorFromCatch(e: unknown) {
 
 function recipientsReadyForSchedule(): boolean {
   if (form.value.recipientsMode === 'filters') {
-    return advancedRecipientFilters.value.ready && advancedRecipientFilters.value.total > 0
+    return isFilterAudienceSendable(advancedRecipientFilters.value)
   }
   if (form.value.recipientsMode === 'manual') {
     return form.value.recipientsManual.some((id) => isManualContactIdString(String(id ?? '').trim()))

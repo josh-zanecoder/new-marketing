@@ -10,7 +10,21 @@
           All contacts in your tenant database, newest updates first.
         </p>
       </div>
-      <div class="flex items-center gap-2 sm:shrink-0">
+      <div class="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+        <div class="relative w-full min-w-0 sm:w-72">
+          <label class="sr-only" for="contacts-search">Search contacts</label>
+          <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input
+            id="contacts-search"
+            v-model="searchQuery"
+            type="search"
+            autocomplete="off"
+            placeholder="Search name, email, company"
+            class="h-9 w-full rounded-full bg-slate-100/80 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-500 transition hover:bg-slate-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
+          >
+        </div>
         <button
           type="button"
           class="btn-cta group"
@@ -69,63 +83,95 @@
       {{ subscriptionActionError }}
     </div>
 
-    <div class="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start">
-      <div class="min-w-0 flex-1">
-        <label class="sr-only" for="contacts-search">Search contacts</label>
-        <div class="relative">
-          <svg class="pointer-events-none absolute left-3.5 top-1/2 h-[1.125rem] w-[1.125rem] -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            id="contacts-search"
-            v-model="searchQuery"
-            type="search"
-            autocomplete="off"
-            placeholder="Search name, email, company…"
-            class="w-full rounded-xl border border-slate-200/90 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.04] ring-1 ring-slate-900/[0.02] placeholder:text-slate-400 transition-colors focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20 sm:py-3.5 sm:text-[0.9375rem]"
-          >
-        </div>
-      </div>
-      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:w-[46rem] 2xl:shrink-0">
+    <div
+      class="flex min-w-0 flex-wrap items-center gap-2"
+      data-testid="contacts-filter-bar"
+      role="group"
+      aria-label="Filter contacts"
+    >
+      <TenantFilterSelect
+        id="contacts-subscription-filter"
+        v-model="subscriptionFilter"
+        label="Subscription"
+        variant="minimal"
+        :options="subscriptionFilterSelectOptions"
+      >
+        <template #icon><TenantCampaignFilterIcon name="mail" class="h-4 w-4" /></template>
+      </TenantFilterSelect>
+      <TenantFilterSelect
+        id="contacts-kind-filter"
+        v-model="contactTypeFilter"
+        label="Contact type"
+        variant="minimal"
+        :options="contactTypeSelectOptions"
+      >
+        <template #icon><TenantCampaignFilterIcon name="users" class="h-4 w-4" /></template>
+      </TenantFilterSelect>
+      <TenantFilterSelect
+        v-if="showLoanStatusColumn"
+        id="contacts-loan-status-filter"
+        v-model="loanStatusFilter"
+        label="Loan status"
+        variant="minimal"
+        :options="loanStatusFilterOptions"
+      >
+        <template #icon><TenantCampaignFilterIcon name="status" class="h-4 w-4" /></template>
+      </TenantFilterSelect>
+      <TenantFilterSelect
+        v-if="brokerRoleFilterOptions.length > 1"
+        id="contacts-broker-role-filter"
+        v-model="brokerRoleFilter"
+        label="Broker role"
+        variant="minimal"
+        :options="brokerRoleFilterOptions"
+      >
+        <template #icon><TenantCampaignFilterIcon name="shield" class="h-4 w-4" /></template>
+      </TenantFilterSelect>
+      <TenantFilterSelect
+        v-if="ownerFilterOptions.length > 2"
+        id="contacts-owner-filter"
+        v-model="ownerFilter"
+        label="Account owner"
+        variant="minimal"
+        :options="ownerFilterOptions"
+      >
+        <template #icon><TenantCampaignFilterIcon name="officer" class="h-4 w-4" /></template>
+      </TenantFilterSelect>
+      <!-- Location filters belong to Advanced Recipient Filtering (per-tenant permission). -->
+      <template v-if="allowTenantAdvancedRecipientFiltering">
         <TenantFilterSelect
-          id="contacts-subscription-filter"
-          v-model="subscriptionFilter"
-          label="Subscription"
-          :options="subscriptionFilterSelectOptions"
-          class="w-full min-w-0"
-        />
+          id="contacts-state-filter"
+          v-model="stateFilter"
+          label="State"
+          variant="minimal"
+          :options="stateFilterOptions"
+          :disabled="stateFilterOptions.length <= 1"
+        >
+          <template #icon><TenantCampaignFilterIcon name="pin" class="h-4 w-4" /></template>
+        </TenantFilterSelect>
         <TenantFilterSelect
-          id="contacts-kind-filter"
-          v-model="contactTypeFilter"
-          label="Contact type"
-          :options="contactTypeSelectOptions"
-          class="w-full min-w-0"
-        />
-        <TenantFilterSelect
-          v-if="showLoanStatusColumn"
-          id="contacts-loan-status-filter"
-          v-model="loanStatusFilter"
-          label="Loan status"
-          :options="loanStatusFilterOptions"
-          class="w-full min-w-0"
-        />
-        <TenantFilterSelect
-          v-if="brokerRoleFilterOptions.length > 1"
-          id="contacts-broker-role-filter"
-          v-model="brokerRoleFilter"
-          label="Broker role"
-          :options="brokerRoleFilterOptions"
-          class="w-full min-w-0"
-        />
-        <TenantFilterSelect
-          v-if="ownerFilterOptions.length > 2"
-          id="contacts-owner-filter"
-          v-model="ownerFilter"
-          label="Account owner"
-          :options="ownerFilterOptions"
-          class="w-full min-w-0"
-        />
-      </div>
+          id="contacts-zip-filter"
+          v-model="zipFilter"
+          label="ZIP code"
+          variant="minimal"
+          :options="zipFilterOptions"
+          :disabled="zipFilterOptions.length <= 1"
+        >
+          <template #icon><TenantCampaignFilterIcon name="hash" class="h-4 w-4" /></template>
+        </TenantFilterSelect>
+      </template>
+      <button
+        v-if="activeFilterCount"
+        type="button"
+        class="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+        data-testid="contacts-clear-filters"
+        @click="clearFilters"
+      >
+        <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+        </svg>
+        Clear
+      </button>
     </div>
 
     <div
@@ -316,10 +362,10 @@
 
       <div class="order-2 hidden min-w-0 overflow-x-auto lg:order-1 lg:block">
         <!--
-          Default 100% layout: essential columns always show; Address joins at 2xl and
-          Company / Priority / Broker role at very wide screens so the header never clips.
+          Every column is always in the table. When the screen is narrower than the columns, this
+          wrapper scrolls sideways (Name stays pinned left, Actions pinned right).
         -->
-        <table class="w-full min-w-[40rem] border-separate border-spacing-0 text-left text-sm leading-snug">
+        <table class="w-full min-w-[86rem] border-separate border-spacing-0 text-left text-sm leading-snug">
           <thead class="sticky top-0 z-[1]">
             <tr>
               <th
@@ -343,14 +389,14 @@
               <th
                 v-if="showLoanStatusColumn"
                 scope="col"
-                class="min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                class="min-w-[11rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
                 data-testid="contacts-loan-status-header"
               >
                 Loan status
               </th>
               <th
                 scope="col"
-                class="hidden min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 2xl:table-cell"
+                class="min-w-[12rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Address
               </th>
@@ -362,19 +408,19 @@
               </th>
               <th
                 scope="col"
-                class="hidden min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
+                class="min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Company
               </th>
               <th
                 scope="col"
-                class="hidden min-w-[5.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
+                class="min-w-[5.5rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Priority
               </th>
               <th
                 scope="col"
-                class="hidden min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 min-[1900px]:table-cell"
+                class="min-w-[7rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
               >
                 Broker role
               </th>
@@ -425,10 +471,10 @@
                   {{ row.primaryTypeLabel }}
                 </span>
               </td>
-              <td v-if="showLoanStatusColumn" class="border-b border-slate-100 px-3 py-3" data-testid="contacts-loan-status-cell">
+              <td v-if="showLoanStatusColumn" class="whitespace-nowrap border-b border-slate-100 px-3 py-3" data-testid="contacts-loan-status-cell">
                 <div v-if="row.loanStatus" class="flex min-w-0 flex-col items-start gap-0.5">
                   <span
-                    class="inline-flex max-w-full items-center gap-1.5 rounded-2xl px-2.5 py-0.5 text-[11px] font-semibold leading-tight tracking-wide ring-1 ring-inset"
+                    class="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold leading-tight tracking-wide ring-1 ring-inset"
                     :class="loanStatusBadgeClass(row.loanStatusCategory)"
                     :title="loanStatusTitle(row)"
                   >
@@ -436,18 +482,18 @@
                       class="h-1.5 w-1.5 shrink-0 rounded-full"
                       :class="loanStatusDotClass(row.loanStatusCategory)"
                     />
-                    <span class="min-w-0 break-words">{{ row.loanStatusCategoryLabel || row.loanStatus }}</span>
+                    <span class="min-w-0 truncate">{{ row.loanStatusCategoryLabel || row.loanStatus }}</span>
                   </span>
                   <span
                     v-if="row.loanStatusCategoryLabel"
-                    class="max-w-full break-words pl-1 text-[10px] font-medium leading-tight text-slate-400"
+                    class="max-w-full truncate pl-1 text-[10px] font-medium leading-tight text-slate-400"
                   >
                     {{ row.loanStatus }}
                   </span>
                 </div>
                 <span v-else class="text-slate-400">—</span>
               </td>
-              <td class="hidden max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600 2xl:table-cell" :title="contactAddressLine(row) || undefined">
+              <td class="max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600" :title="contactAddressLine(row) || undefined">
                 {{ contactAddressLine(row) || '—' }}
               </td>
               <td class="whitespace-nowrap border-b border-slate-100 px-3 py-3">
@@ -477,19 +523,19 @@
                 </div>
               </td>
               <td
-                class="hidden max-w-[12rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
+                class="max-w-[12rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600"
                 :title="row.company || undefined"
               >
                 {{ row.company || '—' }}
               </td>
               <td
-                class="hidden whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
+                class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600"
                 :title="row.priority || undefined"
               >
                 {{ row.priority || '—' }}
               </td>
               <td
-                class="hidden whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600 min-[1900px]:table-cell"
+                class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600"
                 :title="row.brokerRole || undefined"
               >
                 {{ row.brokerRole || '—' }}
@@ -1204,7 +1250,15 @@
 
 <script setup lang="ts">
 import { brokerRoleLabels } from '~~/shared/utils/recipientFilterContactField'
-import { MARKETING_STATUS_CATEGORIES } from '~~/shared/marketingStatusCategories'
+import { activeContactFilterCount } from '~~/shared/utils/contactFilterState'
+import {
+  contactAddressFilterOptions,
+  contactMatchesAddressFilter
+} from '~~/shared/utils/contactAddressFilter'
+import {
+  buildLoanStatusFilterOptions,
+  contactMatchesLoanStatusFilter
+} from '~~/shared/utils/contactLoanStatusFilter'
 import { contactTypeKeyBadgeClass } from '~~/shared/utils/contactTypeBadgeClass'
 import { normalizeContactCounty, formatContactAddress, formatLoanPropertyAddress } from '~~/shared/utils/contactAddress'
 import { formatUsPhoneInput, formatUsPhoneNumber, isUsPhoneInputKeyAllowed } from '~~/shared/utils/usNumberFormatter'
@@ -1224,6 +1278,8 @@ function typeKeyBadgeClass(kind: string): string {
 
 const PAGE_SIZE = 25
 
+const { allowTenantAdvancedRecipientFiltering, loadDefaultCampaignSender } = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
 const route = useRoute()
 const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()
@@ -1624,19 +1680,37 @@ const brokerRoleFilter = ref('all')
 const ownerFilter = ref('all')
 /** `'all'`, a LendingQB category key, or `'__none__'`. */
 const loanStatusFilter = ref('all')
+/** `'all'` or one state / ZIP value from the contacts (address or loan property address). */
+const stateFilter = ref('all')
+const zipFilter = ref('all')
 
 const showLoanStatusColumn = computed(() => data.value?.lendingQbEnabled === true)
 
-const LOAN_STATUS_FILTER_NONE = '__none__'
+/** Dropdown filters narrowing the list now (State / ZIP only count where the tenant has them). */
+const activeFilterCount = computed(() =>
+  activeContactFilterCount([
+    subscriptionFilter.value,
+    contactTypeFilter.value,
+    loanStatusFilter.value,
+    brokerRoleFilter.value,
+    ownerFilter.value,
+    ...(allowTenantAdvancedRecipientFiltering.value ? [stateFilter.value, zipFilter.value] : [])
+  ])
+)
 
-const loanStatusFilterOptions = computed(() => {
-  const options: { value: string; label: string }[] = [{ value: 'all', label: 'All loan statuses' }]
-  for (const cat of MARKETING_STATUS_CATEGORIES) {
-    options.push({ value: cat.key, label: cat.label })
-  }
-  options.push({ value: LOAN_STATUS_FILTER_NONE, label: 'No loan status' })
-  return options
-})
+function clearFilters() {
+  subscriptionFilter.value = 'all'
+  contactTypeFilter.value = 'all'
+  loanStatusFilter.value = 'all'
+  brokerRoleFilter.value = 'all'
+  ownerFilter.value = 'all'
+  stateFilter.value = 'all'
+  zipFilter.value = 'all'
+}
+
+const loanStatusFilterOptions = computed(() =>
+  buildLoanStatusFilterOptions(data.value?.contacts ?? [])
+)
 
 function loanStatusBadgeClass(category: string | null | undefined): string {
   switch (category) {
@@ -1691,6 +1765,23 @@ const brokerRoleFilterOptions = computed(() => {
   return [
     { value: 'all', label: 'All roles' },
     ...roles.map((role) => ({ value: role, label: role }))
+  ]
+})
+
+/** State and ZIP dropdowns: the values the loaded contacts hold; always shown, with a note when there are none. */
+const stateFilterOptions = computed(() => {
+  const values = contactAddressFilterOptions(data.value?.contacts ?? [], 'state')
+  return [
+    { value: 'all', label: 'All states' },
+    ...values.map((v) => ({ value: v, label: v }))
+  ]
+})
+
+const zipFilterOptions = computed(() => {
+  const values = contactAddressFilterOptions(data.value?.contacts ?? [], 'zip')
+  return [
+    { value: 'all', label: 'All ZIP codes' },
+    ...values.map((v) => ({ value: v, label: v }))
   ]
 })
 
@@ -1810,6 +1901,12 @@ const filteredContacts = computed(() => {
       })
     }
   }
+  if (allowTenantAdvancedRecipientFiltering.value && stateFilter.value !== 'all') {
+    list = list.filter((row) => contactMatchesAddressFilter(row, 'state', stateFilter.value))
+  }
+  if (allowTenantAdvancedRecipientFiltering.value && zipFilter.value !== 'all') {
+    list = list.filter((row) => contactMatchesAddressFilter(row, 'zip', zipFilter.value))
+  }
   if (subscriptionFilter.value === 'subscribed') {
     list = list.filter((row) => !row.is_unsubscribe)
   } else if (subscriptionFilter.value === 'unsubscribed') {
@@ -1827,11 +1924,7 @@ const filteredContacts = computed(() => {
   }
   if (showLoanStatusColumn.value && loanStatusFilter.value !== 'all') {
     const target = loanStatusFilter.value
-    if (target === LOAN_STATUS_FILTER_NONE) {
-      list = list.filter((row) => !row.loanStatus)
-    } else {
-      list = list.filter((row) => row.loanStatusCategory === target)
-    }
+    list = list.filter((row) => contactMatchesLoanStatusFilter(row, target))
   }
   const q = searchQuery.value.trim().toLowerCase()
   if (!q) return list
@@ -1903,7 +1996,7 @@ const paginationMeta = computed(() => {
   return { from, to, total }
 })
 
-watch([searchQuery, contactTypeFilter, subscriptionFilter, brokerRoleFilter, ownerFilter, loanStatusFilter], () => {
+watch([searchQuery, contactTypeFilter, subscriptionFilter, brokerRoleFilter, ownerFilter, loanStatusFilter, stateFilter, zipFilter], () => {
   currentPage.value = 1
 })
 

@@ -197,9 +197,12 @@ function place(row: RecipientPreviewRow): string {
               <template v-if="audienceTotal !== null">
                 {{ audienceTotal.toLocaleString() }} recipient{{ audienceTotal === 1 ? '' : 's' }}
               </template>
-              <template v-else>
-                Loading…
-              </template>
+              <span
+                v-else
+                class="inline-block h-3.5 w-24 animate-pulse rounded bg-slate-200/80 align-middle"
+                aria-hidden="true"
+                data-testid="preview-count-skeleton"
+              />
               <span
                 v-if="loadedAtLabel"
                 class="text-slate-400"
@@ -214,10 +217,7 @@ function place(row: RecipientPreviewRow): string {
             title="Refresh"
             @click="fetchPage()"
           >
-            <RefreshCw
-              class="h-4 w-4"
-              :class="pending ? 'animate-spin' : ''"
-            />
+            <RefreshCw class="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -244,6 +244,7 @@ function place(row: RecipientPreviewRow): string {
         <div
           class="min-h-[16rem] flex-1 overflow-y-auto overscroll-contain"
           aria-live="polite"
+          :aria-busy="pending"
         >
           <p
             v-if="error"
@@ -251,12 +252,11 @@ function place(row: RecipientPreviewRow): string {
           >
             {{ error }}
           </p>
-          <p
-            v-else-if="pending && !rows.length"
-            class="px-5 py-10 text-center text-sm text-slate-500"
-          >
-            Loading recipients…
-          </p>
+          <TenantRecipientRowsSkeleton
+            v-else-if="pending"
+            inset="modal"
+            :rows="6"
+          />
           <p
             v-else-if="!rows.length"
             class="px-5 py-10 text-center text-sm text-slate-500"
@@ -265,8 +265,7 @@ function place(row: RecipientPreviewRow): string {
           </p>
           <ul
             v-else
-            class="divide-y divide-slate-100 transition-opacity"
-            :class="pending ? 'opacity-60' : ''"
+            class="divide-y divide-slate-100"
           >
             <li
               v-for="c in rows"

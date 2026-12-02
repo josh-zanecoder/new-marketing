@@ -64,7 +64,27 @@ export default defineEventHandler(async (event) => {
     ])
   ])
 
-  const campaignName = new Map(campaignDocs.map((c) => [String(c._id), c]))
+  // A rule can point at a campaign older than the newest MAX_CAMPAIGNS; look those up too so its
+  // name and status still show (and it can still be edited).
+  const listed = new Set(campaignDocs.map((c) => String(c._id)))
+  const referenced = [
+    ...new Set(
+      ruleDocs.flatMap((r) => [r.campaignId ? String(r.campaignId) : '', ...(r.campaignIds ?? [])])
+    )
+  ].filter((cid) => cid && !listed.has(cid) && mongoose.isValidObjectId(cid))
+  const extraCampaigns = referenced.length
+    ? await (Campaign as CampaignModel)
+        .find(
+          mergeTenantOwnerEmailScopeFilter(
+            { _id: { $in: referenced.map((cid) => new mongoose.Types.ObjectId(cid)) } },
+            auth
+          )
+        )
+        .select('name status')
+        .lean<Array<Pick<CampaignLean, '_id' | 'name' | 'status'>>>()
+    : []
+  const allCampaigns = [...campaignDocs, ...extraCampaigns]
+  const campaignName = new Map(allCampaigns.map((c) => [String(c._id), c]))
   const feedIds = [
     ...new Set(ruleDocs.filter((r) => r.kind === 'enroll' && r.campaignId).map((r) => String(r.campaignId)))
   ]
@@ -137,7 +157,7 @@ export default defineEventHandler(async (event) => {
         enrolledCount: doc.campaignId ? enrolledCounts.get(String(doc.campaignId)) ?? 0 : 0
       }
     }),
-    campaigns: campaignDocs.map((c) => ({ id: String(c._id), name: c.name, status: c.status })),
+    campaigns: allCampaigns.map((c) => ({ id: String(c._id), name: c.name, status: c.status })),
     statuses: [
       ...MARKETING_STATUS_CATEGORIES.map((category) => ({
         value: statusRuleCategoryToken(category.key),

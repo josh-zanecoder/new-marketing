@@ -4,7 +4,7 @@ import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilt
 import { withMarketableContactFilter } from '@server/utils/contact/marketableContact'
 import { parseAudienceKey } from '@server/utils/recipient/recipientListAudience'
 import { recipientFilterContactValueOptions } from '@server/utils/recipient/recipientFilterContactValues'
-import { BUILTIN_FILTERS, builtinFilterDoc } from '~~/shared/campaignBuiltinFilters'
+import { BUILTIN_FILTERS, BUILTIN_FILTER_PREFIX, builtinFilterDoc, keepBuiltinFilter } from '~~/shared/campaignBuiltinFilters'
 
 const EMAIL_AVAILABILITY_OPTIONS = ['has', 'missing']
 
@@ -31,23 +31,28 @@ export default defineEventHandler(async (event) => {
     filterDocs: docs
   })
 
+  const filters = docs.map((doc) => {
+    const valueOptions =
+      doc._id === 'builtin:email_availability'
+        ? EMAIL_AVAILABILITY_OPTIONS
+        : (optionsById.get(doc._id) ?? [])
+    return {
+      id: doc._id,
+      tenantId: '',
+      name: doc.name,
+      contactType: doc.contactType,
+      property: doc.property,
+      propertyType: doc.propertyType,
+      propertyValue: '',
+      valuesFromContacts: doc._id === 'builtin:email_availability' ? true : doc.valuesFromContacts,
+      valueOptions,
+      enabled: true
+    }
+  })
   return {
-    filters: docs
-      .map((doc) => ({
-        id: doc._id,
-        tenantId: '',
-        name: doc.name,
-        contactType: doc.contactType,
-        property: doc.property,
-        propertyType: doc.propertyType,
-        propertyValue: '',
-        valuesFromContacts: doc._id === 'builtin:email_availability' ? true : doc.valuesFromContacts,
-        valueOptions:
-          doc._id === 'builtin:email_availability'
-            ? EMAIL_AVAILABILITY_OPTIONS
-            : (optionsById.get(doc._id) ?? []),
-        enabled: true
-      }))
-      .filter((f) => !f.valuesFromContacts || f.valueOptions.length > 0)
+    // Address dropdowns stay even with no values yet, so the form never loses State/City/ZIP.
+    filters: filters.filter((f) =>
+      keepBuiltinFilter(f.id.slice(BUILTIN_FILTER_PREFIX.length), f.valuesFromContacts, f.valueOptions.length)
+    )
   }
 })

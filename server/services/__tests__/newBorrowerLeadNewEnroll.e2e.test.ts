@@ -67,7 +67,8 @@ const models = {
   },
   CampaignStatusRule: {
     updateOne: async () => ({ modifiedCount: 1 })
-  }
+  },
+  CampaignStatusRuleOptOut: { find: () => chain([]) }
 }
 
 vi.mock('@server/models/tenant/tenantClientModels', () => ({ getTenantClientModels: () => models }))

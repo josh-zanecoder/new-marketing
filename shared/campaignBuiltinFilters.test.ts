@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { registryDocToCriteria } from '../server/utils/recipient/recipientListNormalization'
-import { BUILTIN_FILTERS, builtinFilterDoc, isBuiltinFilterId } from './campaignBuiltinFilters'
+import { BUILTIN_FILTERS, builtinFilterDoc, isBuiltinFilterId, keepBuiltinFilter } from './campaignBuiltinFilters'
 
 describe('built-in contact field filters', () => {
   it('recognises only builtin: ids', () => {
@@ -51,4 +51,22 @@ describe('built-in contact field filters', () => {
       expect(criteria).toEqual([{ property: expected[def.key]![0], value: expected[def.key]![1] }])
     })
   }
+})
+
+describe('keepBuiltinFilter (no values yet)', () => {
+  it('keeps the address dropdowns even when no contact has a value yet', () => {
+    for (const key of ['state', 'city', 'zip', 'county']) {
+      expect(keepBuiltinFilter(key, true, 0), key).toBe(true)
+    }
+  })
+
+  it('drops other dropdowns that have no values', () => {
+    expect(keepBuiltinFilter('company', true, 0)).toBe(false)
+    expect(keepBuiltinFilter('source', true, 0)).toBe(false)
+  })
+
+  it('keeps any dropdown that has values, and any free-text field', () => {
+    expect(keepBuiltinFilter('company', true, 3)).toBe(true)
+    expect(keepBuiltinFilter('street', false, 0)).toBe(true)
+  })
 })

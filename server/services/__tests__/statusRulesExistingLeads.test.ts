@@ -47,18 +47,26 @@ const chain = <T>(value: T) => {
   return c
 }
 
+const ruleUpdate = vi.fn(async (..._args: unknown[]) => ({ modifiedCount: 1 }))
+let contactFinds = 0
+const BAD_CAMPAIGN = 'f'.repeat(24)
+
 const models = {
   Contact: {
-    find: (filter: Doc) =>
-      chain(
+    find: (filter: Doc) => {
+      contactFinds++
+      return chain(
         state.contacts
           .filter((c) => matches(c, filter))
           .sort((a, b) => String(a._id).localeCompare(String(b._id)))
       )
+    }
   },
   Campaign: {
-    findById: (id: string) =>
-      chain(state.campaigns.find((c) => String(c._id) === String(id)) ?? null)
+    findById: (id: string) => {
+      if (id === BAD_CAMPAIGN) throw new Error('campaign lookup exploded')
+      return chain(state.campaigns.find((c) => String(c._id) === String(id)) ?? null)
+    }
   },
   ManualRecipient: {
     find: (filter: Doc) => chain(state.listed.filter((r) => matches(r, filter))),
@@ -73,7 +81,8 @@ const models = {
       return rows
     }
   },
-  CampaignStatusRule: { updateOne: async () => ({ modifiedCount: 1 }) }
+  CampaignStatusRule: { updateOne: ruleUpdate },
+  CampaignStatusRuleOptOut: { find: () => chain([]) }
 }
 
 vi.mock('@server/models/tenant/tenantClientModels', () => ({ getTenantClientModels: () => models }))
@@ -135,6 +144,8 @@ beforeEach(() => {
   state.contacts = sixExistingLeads()
   state.listed = []
   state.ledger = []
+  contactFinds = 0
+  ruleUpdate.mockClear()
 })
 
 describe('6 contacts already in Lead New, then a status rule is created for that campaign', () => {
@@ -208,5 +219,47 @@ describe('running the sync again', () => {
     const afterSend = await reconcileStatusRulesForConnection(conn)
     expect(afterSend.enrolled).toBe(0)
     expect(state.listed).toHaveLength(0)
+  })
+})
+
+describe('one broken rule never stops the others', () => {
+  it('records the error on the failing rule, counts it, and still runs the next rule', async () => {
+    state.rules = [
+      newLeadRule({ id: 'rule-bad', campaignId: BAD_CAMPAIGN, includeExisting: true }),
+      newLeadRule({ id: 'rule-good', includeExisting: true })
+    ]
+
+    const result = await reconcileStatusRulesForConnection(conn)
+
+    expect(result.failed).toBe(1)
+    expect(result.enrolled).toBe(6)
+    expect(ruleUpdate).toHaveBeenCalledWith(
+      { _id: 'rule-bad' },
+      { $set: expect.objectContaining({ lastError: 'campaign lookup exploded' }) }
+    )
+  })
+
+  it('does not page through contacts for a campaign that can no longer take people', async () => {
+    state.campaigns[0]!.status = 'Sent'
+    state.rules = [newLeadRule({ includeExisting: true })]
+
+    await reconcileStatusRulesForConnection(conn)
+
+    expect(contactFinds).toBe(0)
+    expect(ruleUpdate).toHaveBeenCalledWith(
+      { _id: 'rule-new-lead' },
+      { $set: expect.objectContaining({ lastError: expect.stringContaining('Sent') }) }
+    )
+  })
+
+  it('can run only the rules it is asked to (a freshly saved rule)', async () => {
+    state.rules = [
+      newLeadRule({ id: 'rule-bad', campaignId: BAD_CAMPAIGN, includeExisting: true }),
+      newLeadRule({ id: 'rule-good', includeExisting: true })
+    ]
+
+    const result = await reconcileStatusRulesForConnection(conn, { ruleIds: ['rule-good'] })
+
+    expect(result).toMatchObject({ enrolled: 6, failed: 0 })
   })
 })

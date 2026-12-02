@@ -1,0 +1,16 @@
+---
+description: Every code change ships with a test file
+alwaysApply: true
+---
+
+# Always add a test file
+
+- Every bug fix, feature or behavior change must come with a vitest test in the same change.
+  Add a new test file when none covers the code, or extend the existing one.
+- Put tests next to the code in a `__tests__/` folder (or `*.test.ts`), for example
+  `server/utils/foo/__tests__/bar.test.ts`.
+- Handlers that are hard to test directly: move the decision logic into a small pure helper
+  under `server/utils/` and test the helper. Use a wiring test in `shared/*.wiring.test.ts` only
+  to assert that the pieces are connected.
+- Cover the failure paths too (errors, duplicates, empty input), not only the happy path.
+- Run `npx vitest run <path>` and `npx eslint <changed files>` before saying the work is done.

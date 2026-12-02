@@ -1,6 +1,7 @@
-import type { Connection } from 'mongoose'
+import type { Connection, Model } from 'mongoose'
 import mongoose from 'mongoose'
 import { isValidMarketingEmail, normalizeMarketingEmail } from '@server/helpers/marketingEmail'
+import { MANUAL_RECIPIENT_SOURCE_STATUS_RULE } from '@server/models/tenant/ManualRecipients'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import type { CampaignLean, CampaignModel } from '@server/types/tenant/campaign.model'
 import type { CampaignRecipientModel } from '@server/types/tenant/campaignRecipient.model'
@@ -30,6 +31,7 @@ import {
   STATUS_RULE_ACTIVE_SEND_STATUSES,
   findExcludingRule,
   isContactEligibleForEnrollRule,
+  loanStatusKeyMatchesStatusRuleTokens,
   loanStatusKeysForStatusRuleTokens,
   matchingEnrollRules,
   statusRuleCampaignBlockReason
@@ -44,6 +46,10 @@ import { finalizeCampaignSendIfComplete } from './send-campaign.service'
 
 const CHUNK = 1000
 const CONTACT_PAGE = 500
+/** How many contacts are processed at once when a batch of inbound events arrives. */
+const APPLY_CONCURRENCY = 4
+
+type OptOutModel = Model<{ campaign: unknown; contact: unknown }>
 
 function log(event: string, details: Record<string, unknown>) {
   console.log(`[StatusRules] ${event}`, details)
@@ -67,6 +73,46 @@ async function recordRuleRun(conn: Connection, ruleId: string, error: string): P
   }
 }
 
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+/** Adds to a rule's running totals. Never throws: a counter must not fail a rule run. */
+async function addRuleCounts(
+  conn: Connection,
+  ruleId: string,
+  counts: { enrolled?: number; removed?: number }
+): Promise<void> {
+  const inc: Record<string, number> = {}
+  if (counts.enrolled) inc.totalEnrolled = counts.enrolled
+  if (counts.removed) inc.totalRemoved = counts.removed
+  if (!Object.keys(inc).length) return
+  const { CampaignStatusRule } = getTenantClientModels(conn)
+  try {
+    await (CampaignStatusRule as CampaignStatusRuleModel).updateOne({ _id: ruleId }, { $inc: inc })
+  } catch (err) {
+    log('addRuleCounts.failed', { ruleId, err: errorText(err) })
+  }
+}
+
+/** Why the campaign a rule feeds cannot receive people, or `null` when it can. */
+async function campaignBlockReasonForRule(
+  conn: Connection,
+  campaignId: string
+): Promise<string | null> {
+  if (!mongoose.isValidObjectId(campaignId)) return 'Campaign not found'
+  const { Campaign } = getTenantClientModels(conn)
+  const campaign = await (Campaign as CampaignModel)
+    .findById(campaignId)
+    .select('status recipientsType recipientsListId liveListAudience')
+    .lean<Pick<
+      CampaignLean,
+      'status' | 'recipientsType' | 'recipientsListId' | 'liveListAudience'
+    > | null>()
+  if (!campaign) return 'Campaign not found'
+  return statusRuleCampaignBlockReason(campaign)
+}
+
 /** A contact to add to a campaign. */
 export type EnrollTarget = { id: string; email: string }
 export type EnrollResult = { added: number; skipped?: string }
@@ -75,15 +121,17 @@ export type EnrollResult = { added: number; skipped?: string }
  * Adds people to a Draft campaign's recipient list. Already-listed people are left alone (the
  * list is unique per campaign and contact), so this is safe to repeat. A campaign that is not a
  * Draft, is scheduled, or uses a live filtered list is skipped with a plain-language reason.
+ * People the owner took out of this campaign by hand (opt-outs) are never added back.
  */
 export async function enrollContactsIntoCampaign(
   conn: Connection,
   campaignId: string,
-  targets: readonly EnrollTarget[]
+  targets: readonly EnrollTarget[],
+  ruleId?: string
 ): Promise<EnrollResult> {
   // Never change a campaign unless the tenant's Status Automation permission is on.
   if (!(await isStatusCampaignRulesActiveForConnection(conn))) return { added: 0 }
-  const { Campaign, ManualRecipient } = getTenantClientModels(conn)
+  const { Campaign, ManualRecipient, CampaignStatusRuleOptOut } = getTenantClientModels(conn)
 
   if (!mongoose.isValidObjectId(campaignId)) return { added: 0, skipped: 'Campaign not found' }
   const campaign = await (Campaign as CampaignModel)
@@ -113,12 +161,24 @@ export async function enrollContactsIntoCampaign(
       .select('contact')
       .lean<Array<Pick<ManualRecipientLean, 'contact'>>>()
     const listed = new Set(existing.map((r) => String(r.contact)))
-    const missing = ids.filter((id) => !listed.has(String(id)))
+    const optedOut = new Set(
+      (
+        await (CampaignStatusRuleOptOut as unknown as OptOutModel)
+          .find({ campaign: campaignId, contact: { $in: ids } })
+          .select('contact')
+          .lean<Array<{ contact: unknown }>>()
+      ).map((r) => String(r.contact))
+    )
+    const missing = ids.filter((id) => !listed.has(String(id)) && !optedOut.has(String(id)))
     if (!missing.length) continue
     try {
       const res = await (ManualRecipient as ManualRecipientModel).insertMany(
-        missing.map((contact) => ({ campaign: campaignId, contact, clientId: '' })) as unknown as
-          ManualRecipientInsertManyCast[],
+        missing.map((contact) => ({
+          campaign: campaignId,
+          contact,
+          clientId: '',
+          source: MANUAL_RECIPIENT_SOURCE_STATUS_RULE
+        })) as unknown as ManualRecipientInsertManyCast[],
         { ordered: false }
       )
       added += res.length
@@ -129,7 +189,10 @@ export async function enrollContactsIntoCampaign(
       if (code !== 11000 && !String((err as Error)?.message).includes('E11000')) throw err
     }
   }
-  if (added > 0) log('enrolled', { campaignId, added })
+  if (added > 0) {
+    log('enrolled', { campaignId, added, ruleId })
+    if (ruleId) await addRuleCounts(conn, ruleId, { enrolled: added })
+  }
   return { added }
 }
 
@@ -157,6 +220,7 @@ export async function removeExcludedContactsFromCampaigns(
   type Group = {
     campaignId: string
     isDraft: boolean
+    ruleId: string
     ruleName: string
     emails: string[]
     contactIds: string[]
@@ -172,6 +236,7 @@ export async function removeExcludedContactsFromCampaigns(
       const group = groups.get(key) ?? {
         campaignId,
         isDraft: campaign.status === 'Draft',
+        ruleId: rule.id,
         ruleName: rule.name,
         emails: [],
         contactIds: []
@@ -183,8 +248,10 @@ export async function removeExcludedContactsFromCampaigns(
   }
 
   let removed = 0
+  const removedByRule = new Map<string, number>()
   const touchedSending = new Set<string>()
   for (const group of groups.values()) {
+    const before = removed
     if (group.isDraft) {
       for (const part of chunk(group.contactIds, CHUNK)) {
         const res = await (ManualRecipient as ManualRecipientModel).deleteMany({
@@ -193,6 +260,7 @@ export async function removeExcludedContactsFromCampaigns(
         })
         removed += res.deletedCount ?? 0
       }
+      removedByRule.set(group.ruleId, (removedByRule.get(group.ruleId) ?? 0) + (removed - before))
       continue
     }
     for (const part of chunk(group.emails, CHUNK)) {
@@ -209,6 +277,10 @@ export async function removeExcludedContactsFromCampaigns(
       if (n > 0) touchedSending.add(group.campaignId)
       removed += n
     }
+    removedByRule.set(group.ruleId, (removedByRule.get(group.ruleId) ?? 0) + (removed - before))
+  }
+  for (const [ruleId, count] of removedByRule) {
+    if (count > 0) await addRuleCounts(conn, ruleId, { removed: count })
   }
 
   // A send whose queue just emptied must be closed out even if no worker job is left to do it.
@@ -227,11 +299,13 @@ export async function removeExcludedContactsFromCampaigns(
  */
 export async function applyStatusRulesForContact(
   conn: Connection,
-  contactId: string
+  contactId: string,
+  /** Rules already loaded by the caller (a batch loads them once). */
+  preloadedRules?: readonly EngineStatusRule[]
 ): Promise<void> {
   if (!mongoose.isValidObjectId(contactId)) return
   if (!(await isStatusCampaignRulesActiveForConnection(conn))) return
-  const rules = await loadEnabledStatusRules(conn)
+  const rules = preloadedRules ?? (await loadEnabledStatusRules(conn))
   if (!rules.length) return
 
   const { Contact } = getTenantClientModels(conn)
@@ -242,32 +316,67 @@ export async function applyStatusRulesForContact(
   if (!contact || contact.deletedAt || !contact.loanStatusKey) return
 
   const slim = slimStatusContact(contact)
-  await removeExcludedContactsFromCampaigns(conn, rules, [slim])
+  try {
+    await removeExcludedContactsFromCampaigns(conn, rules, [slim])
+  } catch (err) {
+    // Show the problem on the rules that were trying to remove this person, and still go on to
+    // enrollment (which already skips anyone an exclude rule covers).
+    const message = errorText(err)
+    log('remove.failed', { contactId, message })
+    for (const rule of rules) {
+      if (rule.kind === 'exclude' && loanStatusKeyMatchesStatusRuleTokens(slim.loanStatusKey, rule.statuses)) {
+        await recordRuleRun(conn, rule.id, message)
+      }
+    }
+  }
 
   if (contact.isUnsubscribe === true) return
   for (const rule of matchingEnrollRules(rules, slim.loanStatusKey, slim.ownerEmail)) {
     if (!isContactEligibleForEnrollRule(rule, contact)) continue
     if (findExcludingRule(rules, rule.campaignId!, slim.loanStatusKey, slim.ownerEmail)) continue
     try {
-      const res = await enrollContactsIntoCampaign(conn, rule.campaignId!, [
-        { id: slim.id, email: slim.email }
-      ])
+      const res = await enrollContactsIntoCampaign(
+        conn,
+        rule.campaignId!,
+        [{ id: slim.id, email: slim.email }],
+        rule.id
+      )
       await recordRuleRun(conn, rule.id, res.skipped ?? '')
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
+      const message = errorText(err)
       log('enroll.failed', { ruleId: rule.id, message })
       await recordRuleRun(conn, rule.id, message)
     }
   }
 }
 
-/** Fire-and-forget: never lets a rule problem break inbound contact processing. */
+/**
+ * Fire-and-forget: never lets a rule problem break inbound contact processing. The rules are
+ * loaded once for the whole batch and only a few contacts are worked on at a time, so a large
+ * sync cannot flood the database with parallel rule runs.
+ */
 export function scheduleStatusRulesForContacts(conn: Connection, contactIds: readonly string[]): void {
-  for (const id of contactIds) {
-    void applyStatusRulesForContact(conn, id).catch((err) => {
-      log('apply.failed', { contactId: id, err: err instanceof Error ? err.message : String(err) })
-    })
-  }
+  const ids = [...new Set(contactIds)]
+  if (!ids.length) return
+  void (async () => {
+    if (!(await isStatusCampaignRulesActiveForConnection(conn))) return
+    const rules = await loadEnabledStatusRules(conn)
+    if (!rules.length) return
+    let next = 0
+    const worker = async () => {
+      while (next < ids.length) {
+        const id = ids[next++]!
+        try {
+          await applyStatusRulesForContact(conn, id, rules)
+        } catch (err) {
+          log('apply.failed', { contactId: id, err: errorText(err) })
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(APPLY_CONCURRENCY, ids.length) }, worker))
+  })().catch((err) => {
+    log('schedule.failed', { err: errorText(err) })
+  })
 }
 
 async function forEachContactPage(
@@ -291,69 +400,108 @@ async function forEachContactPage(
   }
 }
 
-export type ReconcileStatusRulesResult = { enrolled: number; removed: number }
+export type ReconcileStatusRulesResult = {
+  enrolled: number
+  removed: number
+  /** Number of steps or rules that errored (each one is also saved on its rule as `lastError`). */
+  failed: number
+}
+
+export type ReconcileStatusRulesOptions = {
+  /**
+   * Only run these rules (used right after a rule is created or edited, so the owner is not
+   * waiting on every other rule). Exclusion is still judged against ALL enabled rules.
+   */
+  ruleIds?: readonly string[]
+}
 
 /**
- * Brings every rule in line with the latest synced statuses: catches status changes whose event
- * was missed or arrived in a bulk sync. Safe to run any time and as often as wanted (a person is
+ * Brings rules in line with the latest synced statuses: catches status changes whose event was
+ * missed or arrived in a bulk sync. Safe to run any time and as often as wanted (a person is
  * listed once per campaign; an already-removed person is not removed twice).
+ *
+ * One failing rule never stops the others: its error is saved on the rule and counted in
+ * `failed`, and the remaining rules still run.
  */
 export async function reconcileStatusRulesForConnection(
-  conn: Connection
+  conn: Connection,
+  opts: ReconcileStatusRulesOptions = {}
 ): Promise<ReconcileStatusRulesResult> {
-  const result: ReconcileStatusRulesResult = { enrolled: 0, removed: 0 }
+  const result: ReconcileStatusRulesResult = { enrolled: 0, removed: 0, failed: 0 }
   if (!(await isStatusCampaignRulesActiveForConnection(conn))) return result
   const rules = await loadEnabledStatusRules(conn)
   if (!rules.length) return result
 
+  const scope = opts.ruleIds ? new Set(opts.ruleIds) : null
+  const inScope = (rule: EngineStatusRule) => !scope || scope.has(rule.id)
+
   // 1) Removal first, so nobody excluded is enrolled in the same pass.
-  const excludeRules = rules.filter((r) => r.kind === 'exclude')
+  const excludeRules = rules.filter((r) => r.kind === 'exclude' && inScope(r))
   const excludeKeys = loanStatusKeysForStatusRuleTokens(
     excludeRules.flatMap((r) => [...r.statuses])
   )
   if (excludeKeys.length) {
-    await forEachContactPage(
-      conn,
-      { deletedAt: null, loanStatusKey: { $in: excludeKeys } },
-      async (contacts) => {
-        result.removed += await removeExcludedContactsFromCampaigns(
-          conn,
-          rules,
-          contacts.map(slimStatusContact)
-        )
-      }
-    )
-    for (const rule of excludeRules) {
-      await recordRuleRun(conn, rule.id, '')
+    try {
+      await forEachContactPage(
+        conn,
+        { deletedAt: null, loanStatusKey: { $in: excludeKeys } },
+        async (contacts) => {
+          result.removed += await removeExcludedContactsFromCampaigns(
+            conn,
+            rules,
+            contacts.map(slimStatusContact)
+          )
+        }
+      )
+      for (const rule of excludeRules) await recordRuleRun(conn, rule.id, '')
+    } catch (err) {
+      const message = errorText(err)
+      result.failed += 1
+      log('reconcile.remove.failed', { message })
+      for (const rule of excludeRules) await recordRuleRun(conn, rule.id, message)
     }
   }
 
-  // 2) Enrollment.
-  for (const rule of rules.filter((r) => r.kind === 'enroll' && r.campaignId)) {
+  // 2) Enrollment, one rule at a time so a failing rule does not block the others.
+  for (const rule of rules.filter((r) => r.kind === 'enroll' && r.campaignId && inScope(r))) {
     if (!rule.includeExisting && !rule.enabledAt) continue
     const keys = loanStatusKeysForStatusRuleTokens(rule.statuses)
     if (!keys.length) continue
-    const base: Record<string, unknown> = {
-      ...MARKETABLE_CONTACT_BASE,
-      loanStatusKey: { $in: keys },
-      ...(rule.includeExisting ? {} : { loanStatusChangedAt: { $gte: rule.enabledAt } })
+    try {
+      // Cheap check first: do not page through every contact for a campaign that cannot take them.
+      const blocked = await campaignBlockReasonForRule(conn, rule.campaignId!)
+      if (blocked) {
+        await recordRuleRun(conn, rule.id, blocked)
+        continue
+      }
+      const base: Record<string, unknown> = {
+        ...MARKETABLE_CONTACT_BASE,
+        loanStatusKey: { $in: keys },
+        ...(rule.includeExisting ? {} : { loanStatusChangedAt: { $gte: rule.enabledAt } })
+      }
+      const query = mergeContactOwnerScopeFilter(base, [...(rule.contactOwnerEmails ?? [])])
+      let lastError = ''
+      await forEachContactPage(conn, query, async (contacts) => {
+        const targets = contacts
+          .filter(
+            (c) =>
+              !findExcludingRule(rules, rule.campaignId!, c.loanStatusKey, slimStatusContact(c).ownerEmail)
+          )
+          .map((c) => ({ id: String(c._id), email: normalizeMarketingEmail(c.email) }))
+        if (!targets.length) return
+        const res = await enrollContactsIntoCampaign(conn, rule.campaignId!, targets, rule.id)
+        result.enrolled += res.added
+        if (res.skipped) lastError = res.skipped
+      })
+      await recordRuleRun(conn, rule.id, lastError)
+    } catch (err) {
+      const message = errorText(err)
+      result.failed += 1
+      log('reconcile.enroll.failed', { ruleId: rule.id, message })
+      await recordRuleRun(conn, rule.id, message)
     }
-    const query = mergeContactOwnerScopeFilter(base, [...(rule.contactOwnerEmails ?? [])])
-    let lastError = ''
-    await forEachContactPage(conn, query, async (contacts) => {
-      const targets = contacts
-        .filter(
-          (c) => !findExcludingRule(rules, rule.campaignId!, c.loanStatusKey, slimStatusContact(c).ownerEmail)
-        )
-        .map((c) => ({ id: String(c._id), email: normalizeMarketingEmail(c.email) }))
-      if (!targets.length) return
-      const res = await enrollContactsIntoCampaign(conn, rule.campaignId!, targets)
-      result.enrolled += res.added
-      if (res.skipped) lastError = res.skipped
-    })
-    await recordRuleRun(conn, rule.id, lastError)
   }
 
-  if (result.enrolled || result.removed) log('reconcile', { ...result })
+  if (result.enrolled || result.removed || result.failed) log('reconcile', { ...result })
   return result
 }

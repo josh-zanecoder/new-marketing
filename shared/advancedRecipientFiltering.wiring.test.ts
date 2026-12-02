@@ -1,0 +1,335 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const root = resolve(__dirname, '..')
+const read = (rel: string) => readFileSync(resolve(root, rel), 'utf8')
+
+describe('Advanced Recipient Filtering: permission wiring', () => {
+  it('every filter-only API is behind the tenant permission', () => {
+    for (const file of ['preview.post.ts', 'audience-options.get.ts', 'builtin-filters.get.ts', 'email-options.get.ts']) {
+      const src = read(`server/api/v1/tenant/recipient-list/${file}`)
+      expect(src, file).toContain('await requireTenantAdvancedRecipientFiltering(event')
+    }
+  })
+
+  it('building a campaign from filters needs the permission (create and update)', () => {
+    for (const file of ['server/api/v1/tenant/campaigns/index.post.ts', 'server/api/v1/tenant/campaigns/[id].put.ts']) {
+      const src = read(file)
+      expect(src, file).toContain('await requireTenantAdvancedRecipientFiltering(event')
+      expect(src, file).toContain('allowAdvancedAudience: true')
+    }
+  })
+
+  it('the generic recipient-list routes never switch the advanced audience on from the request', () => {
+    for (const file of ['index.post.ts', '[id].patch.ts']) {
+      expect(read(`server/api/v1/tenant/recipient-list/${file}`), file).not.toContain('allowAdvancedAudience')
+    }
+  })
+
+  it('the permission reaches the UI through /me', () => {
+    expect(read('server/tenant/tenant-me.ts')).toContain('allowTenantAdvancedRecipientFiltering')
+    expect(read('app/composables/useDefaultCampaignSender.ts')).toContain('allowTenantAdvancedRecipientFiltering')
+  })
+})
+
+describe('Advanced Recipient Filtering: recipient counts and scope', () => {
+  it('the contact-type counts use the same sendable count as the preview', () => {
+    expect(read('server/api/v1/tenant/recipient-list/index.get.ts')).toContain('countSendableContacts')
+  })
+
+  it('both save paths refuse a login that has no contacts assigned', () => {
+    const src = read('server/utils/recipient/recipientListService.ts')
+    expect(src.match(/assertRecipientListHasContactAccess\(/g)?.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('Advanced Recipient Filtering: form behaviour', () => {
+  const component = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+
+  it('uses the tested helpers for builtin fields, address rows and the Status label', () => {
+    expect(component).toContain('withBuiltinFiltersForAudience')
+    expect(component).toContain('addDedicatedFilterRow')
+    expect(component).toContain('statusTriggerLabel')
+  })
+
+  it('tells the page when the count is still being fetched', () => {
+    expect(component).toContain('counting: ready.value && countStale.value')
+  })
+
+  it('"All Status" clears the picked statuses and Reset clears the "More filters" groups', () => {
+    expect(component).toContain('@click="clearStatuses"')
+    expect(component).toContain('form.filterGroups.splice(0, form.filterGroups.length)')
+    expect(component).toContain('form.groupJoins.splice(0, form.groupJoins.length)')
+  })
+
+  it.each(['app/pages/tenant/campaigns/add.vue', 'app/pages/tenant/campaigns/edit/[id].vue'])(
+    '%s never sends or schedules from a stale count, and keeps the filters mounted',
+    (file) => {
+      const src = read(file)
+      expect(src).toContain('isFilterAudienceSendable(advancedRecipientFilters.value)')
+      expect(src).not.toContain('advancedRecipientFilters.value.ready && advancedRecipientFilters.value.total > 0')
+      expect(src).toContain(`v-if="recipientsOpen || form.recipientsMode === 'filters'"`)
+      expect(src).toContain('v-show="recipientsOpen"')
+    }
+  )
+})
+
+describe('Advanced Recipient Filtering: skeleton loaders (no loading words or spinners)', () => {
+  const files = [
+    'app/components/tenant/CampaignAdvancedRecipientFilters.vue',
+    'app/components/tenant/CampaignRecipientPreviewModal.vue'
+  ]
+
+  it.each(files)('%s shows no loading text and no spinner', (file) => {
+    const src = read(file)
+    for (const text of ['Counting contacts', 'Searching…', 'Loading…', 'Loading recipients', 'animate-spin']) {
+      expect(src, `${file}: "${text}"`).not.toContain(text)
+    }
+  })
+
+  it('the filter step shows a skeleton of its own layout while it loads, counts and searches', () => {
+    const src = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+    expect(src).toContain('<TenantCampaignAdvancedRecipientFiltersSkeleton v-if="loadPending" />')
+    expect(src).toContain('data-testid="recipient-count-skeleton"')
+    expect(src.match(/<TenantRecipientRowsSkeleton/g)?.length).toBeGreaterThanOrEqual(2)
+    // while counting, the old number and the Preview button are not available
+    expect(src).toContain('countLoading || previewPending')
+  })
+
+  it('the Preview pop-up uses skeletons for the count and the rows', () => {
+    const src = read('app/components/tenant/CampaignRecipientPreviewModal.vue')
+    expect(src).toContain('data-testid="preview-count-skeleton"')
+    expect(src).toContain('<TenantRecipientRowsSkeleton')
+  })
+
+  it('the skeleton components exist and are hidden from screen readers', () => {
+    for (const file of [
+      'app/components/tenant/RecipientRowsSkeleton.vue',
+      'app/components/tenant/CampaignAdvancedRecipientFiltersSkeleton.vue'
+    ]) {
+      const src = read(file)
+      expect(src, file).toContain('animate-pulse')
+      expect(src, file).toContain('aria-hidden="true"')
+    }
+  })
+})
+
+describe('Advanced Recipient Filtering: picked emails', () => {
+  const component = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+
+  it('has no separate "N selected" box: the picked emails appear in the recipients card', () => {
+    expect(component).not.toContain('} selected</span>')
+    expect(component).not.toContain('removeEmail')
+  })
+
+  it('a picked email is toggled in the dropdown, so a single email can still be removed', () => {
+    expect(component).toContain('toggleEmailSelection')
+    expect(component).toContain(':aria-pressed="choice.picked"')
+  })
+})
+
+describe('Advanced Recipient Filtering: dropdowns are not cut off by the form card', () => {
+  const component = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+
+  it('the email and loan officer menus are drawn on top of the page, not inside the clipping card', () => {
+    expect(component).toContain('const emailMenuStyle = useFloatingMenu(emailOpen, emailAnchorRef)')
+    expect(component).toContain('const loanOfficerMenuStyle = useFloatingMenu(loanOfficerOpen, loanOfficerAnchorRef)')
+    expect(component).toContain(':style="emailMenuStyle"')
+    expect(component).toContain(':style="loanOfficerMenuStyle"')
+    expect(component).not.toContain('absolute left-0 right-0 top-full z-50 mt-1 max-h-60')
+  })
+})
+
+describe('Advanced Recipient Filtering: State / City / ZIP never disappear', () => {
+  it('the server keeps the address dropdowns even with no values yet', () => {
+    const src = read('server/api/v1/tenant/recipient-list/builtin-filters.get.ts')
+    expect(src).toContain('keepBuiltinFilter(')
+    expect(src).not.toContain('.filter((f) => !f.valuesFromContacts || f.valueOptions.length > 0)')
+  })
+
+  it('the filter step always renders the address dropdowns, disabled with a reason when empty', () => {
+    const src = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+    expect(src).toContain('const addressFilterFields = ADDRESS_FILTER_FIELDS')
+    expect(src).toContain(':disabled="!addressFilterHasValues(field.id)"')
+    expect(src).toContain('addressDropdownPlaceholder(field.placeholder, field.label, hasValues)')
+    expect(src).not.toContain('return addressFilterChoices(field.id).length > 0 || Boolean(addressFilterCurrent(field.id))')
+  })
+})
+
+describe('Contacts page: State and ZIP dropdowns', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+
+  it('has a State and a ZIP dropdown fed from the loaded contacts', () => {
+    expect(page).toContain('id="contacts-state-filter"')
+    expect(page).toContain('id="contacts-zip-filter"')
+    expect(page).toContain("contactAddressFilterOptions(data.value?.contacts ?? [], 'state')")
+    expect(page).toContain("contactAddressFilterOptions(data.value?.contacts ?? [], 'zip')")
+  })
+
+  it('the list is narrowed by both dropdowns and the page resets when they change', () => {
+    expect(page).toContain("contactMatchesAddressFilter(row, 'state', stateFilter.value)")
+    expect(page).toContain("contactMatchesAddressFilter(row, 'zip', zipFilter.value)")
+    expect(page).toMatch(/loanStatusFilter, stateFilter, zipFilter\]/)
+  })
+})
+
+describe('Contacts page: filter bar and the Advanced Recipient Filtering permission', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+
+  it('State and ZIP only exist for tenants with the Advanced Recipient Filtering permission', () => {
+    expect(page).toContain('useDefaultCampaignSender()')
+    expect(page).toContain('<template v-if="allowTenantAdvancedRecipientFiltering">')
+    // the dropdowns sit inside that permission block, not before it
+    const gate = page.indexOf('<template v-if="allowTenantAdvancedRecipientFiltering">')
+    expect(page.indexOf('id="contacts-state-filter"')).toBeGreaterThan(gate)
+    expect(page.indexOf('id="contacts-zip-filter"')).toBeGreaterThan(gate)
+  })
+
+  it('a tenant without the permission is never filtered by a leftover State / ZIP value', () => {
+    expect(page).toContain("allowTenantAdvancedRecipientFiltering.value && stateFilter.value !== 'all'")
+    expect(page).toContain("allowTenantAdvancedRecipientFiltering.value && zipFilter.value !== 'all'")
+  })
+
+  it('shows how many filters are active and can clear them all', () => {
+    expect(page).toContain('data-testid="contacts-filter-bar"')
+    expect(page).toContain('data-testid="contacts-clear-filters"')
+    expect(page).toContain('activeContactFilterCount(')
+    expect(page).toContain('function clearFilters()')
+  })
+})
+
+describe('Contacts page: minimal filter pills with icons', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const select = read('app/components/tenant/FilterSelect.vue')
+
+  it('every Contacts filter is a compact pill with an icon beside it', () => {
+    const bar = page.slice(page.indexOf('data-testid="contacts-filter-bar"'))
+    for (const id of [
+      'contacts-subscription-filter',
+      'contacts-kind-filter',
+      'contacts-loan-status-filter',
+      'contacts-broker-role-filter',
+      'contacts-owner-filter',
+      'contacts-state-filter',
+      'contacts-zip-filter'
+    ]) {
+      const from = bar.indexOf(`id="${id}"`)
+      expect(from, id).toBeGreaterThan(-1)
+      const block = bar.slice(from, bar.indexOf('</TenantFilterSelect>', from))
+      expect(block, id).toContain('variant="minimal"')
+      expect(block, id).toContain('<template #icon>')
+    }
+  })
+
+  it('the pills sit in one wrapping row, not a stretched grid', () => {
+    expect(page).toContain('class="flex min-w-0 flex-wrap items-center gap-2"')
+    expect(page).not.toContain('grid-cols-[repeat(auto-fit')
+  })
+
+  it('the shared select supports the pill style and an icon slot without changing other variants', () => {
+    expect(select).toContain("'minimal'")
+    expect(select).toContain('<slot name="icon" />')
+    // a pill lights up once a filter is picked
+    expect(select).toContain('isFiltered')
+    expect(select).toContain("variant: 'filter'")
+  })
+})
+
+describe('Contacts page: search sits beside Add contact and Refresh', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+
+  it('header order is search, Add contact, Refresh', () => {
+    const search = page.indexOf('id="contacts-search"')
+    const add = page.indexOf('Add contact\n')
+    const refresh = page.indexOf('<TenantRefreshIconButton')
+    expect(search).toBeGreaterThan(-1)
+    expect(search).toBeLessThan(add)
+    expect(add).toBeLessThan(refresh)
+  })
+
+  it('the search is a compact pill in the header, not part of the filter row or a full-width field', () => {
+    const bar = page.indexOf('data-testid="contacts-filter-bar"')
+    expect(page.indexOf('id="contacts-search"')).toBeLessThan(bar)
+    expect(page).toContain('class="h-9 w-full rounded-full bg-slate-100/80')
+    expect(page).not.toContain('sm:py-3.5 sm:text-[0.9375rem]')
+  })
+
+  it('the search keeps working: still bound to the same query', () => {
+    expect(page).toContain('v-model="searchQuery"')
+  })
+})
+
+describe('Contacts loan status filter: groups open to their specific statuses', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const select = read('app/components/tenant/FilterSelect.vue')
+
+  it('the Contacts page builds nested options and filters with the shared matcher', () => {
+    expect(page).toContain('buildLoanStatusFilterOptions(data.value?.contacts ?? [])')
+    expect(page).toContain('contactMatchesLoanStatusFilter(row, target)')
+    // the old group-only comparison is gone
+    expect(page).not.toContain('row.loanStatusCategory === target')
+  })
+
+  it('FilterSelect shows a chevron on groups that toggles their statuses without selecting the group', () => {
+    expect(select).toContain('v-if="row.hasChildren"')
+    expect(select).toContain('@click.stop="toggleGroup(row.option.value)"')
+    expect(select).toContain(':aria-expanded="row.expanded"')
+    expect(select).toContain('visibleTreeRows(')
+  })
+
+  it('FilterSelect re-opens on the group that holds the current pick', () => {
+    expect(select).toContain('parentValueOf(props.options, model.value)')
+  })
+
+  it('options without children (every other filter) render exactly as before', () => {
+    expect(select).toContain('v-for="row in visibleRows"')
+    expect(select).toContain('role="option"')
+  })
+})
+
+describe('Contacts table: every column is reachable by scrolling sideways', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const table = page.slice(page.indexOf('<table class="w-full'), page.indexOf('</table>'))
+
+  it('no column is dropped at a screen width (that left Address unreachable with nothing to scroll)', () => {
+    expect(table).not.toContain('2xl:table-cell')
+    expect(table).not.toContain('min-[1900px]:table-cell')
+    expect(table).not.toMatch(/<t[dh][^>]*class="hidden /)
+  })
+
+  it('the table is wider than a normal screen inside a horizontally scrolling wrapper', () => {
+    expect(page).toContain('overflow-x-auto')
+    expect(page).toMatch(/<table class="w-full min-w-\[(8\d|9\d)rem\]/)
+  })
+
+  it('Name stays pinned left and Actions pinned right while scrolling', () => {
+    expect(table).toContain('sticky left-0')
+    expect(table).toContain('sticky right-0')
+  })
+
+  it('Address, Company, Priority and Broker role columns are all in the table', () => {
+    for (const heading of ['Address', 'Company', 'Priority', 'Broker role']) {
+      expect(table).toContain(heading)
+    }
+  })
+})
+
+describe('Contacts table: loan status badge stays on one line', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  const cell = page.slice(
+    page.indexOf('data-testid="contacts-loan-status-cell"'),
+    page.indexOf('contactAddressLine(row) || undefined')
+  )
+
+  it('the cell and the badge never wrap, and long names are cut with an ellipsis instead', () => {
+    expect(cell).toContain('whitespace-nowrap')
+    expect(cell).not.toContain('break-words')
+    expect(cell).toContain('min-w-0 truncate')
+  })
+
+  it('the badge is a pill and its column is wide enough for the longest group name', () => {
+    expect(cell).toContain('rounded-full')
+    expect(page).toContain('class="min-w-[11rem] whitespace-nowrap')
+  })
+})

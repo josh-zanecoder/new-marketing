@@ -65,3 +65,15 @@ export function builtinFilterDoc(id: unknown, contactType: string): BuiltinFilte
     enabled: true
   }
 }
+
+/**
+ * Address dropdowns the filter step always shows. A tenant whose contacts have no state, city, ZIP
+ * or county yet used to lose these fields silently; now they stay, disabled, with a note.
+ */
+export const ADDRESS_DROPDOWN_BUILTIN_KEYS: readonly string[] = ['state', 'city', 'zip', 'county']
+
+/** Whether a built-in filter is offered: a dropdown with no values is dropped, except address dropdowns. */
+export function keepBuiltinFilter(key: string, valuesFromContacts: boolean, optionCount: number): boolean {
+  if (!valuesFromContacts || optionCount > 0) return true
+  return ADDRESS_DROPDOWN_BUILTIN_KEYS.includes(key)
+}

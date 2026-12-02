@@ -1,3 +1,5 @@
+import { acquireRunLock } from '../utils/backgroundRunLock'
+
 /**
  * Status automation safety net (Mongo only). Every few minutes, re-checks the rules of each tenant
  * that has the feature (and LendingQB status) turned on, so a missed or batched status change is
@@ -5,6 +7,7 @@
  */
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000
 const MIN_INTERVAL_MS = 60 * 1000
+const LOCK_ID = 'status-rules-reconcile'
 
 export default defineNitroPlugin(() => {
   if (process.env.STATUS_RULES_RECONCILE_DISABLED === 'true') return
@@ -23,6 +26,8 @@ export default defineNitroPlugin(() => {
     ])
       .then(async ([{ getRegistryConnection }, { getTenantConnectionByDbName }, svc]) => {
         const registry = await getRegistryConnection()
+        // Another instance already ran this interval's pass.
+        if (!(await acquireRunLock(registry, LOCK_ID, Math.floor(intervalMs * 0.8)))) return
         const rows = await registry
           .collection('clients')
           .find({ allowTenantStatusCampaignRules: true, allowTenantLendingQbStatus: true })

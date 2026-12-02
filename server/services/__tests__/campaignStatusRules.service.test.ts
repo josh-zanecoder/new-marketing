@@ -9,6 +9,8 @@ const state = {
   campaigns: [] as Doc[],
   /** The campaign's own recipient list (what the Send button uses). */
   listed: [] as Doc[],
+  /** People the owner took out of a campaign by hand (Auto Enroll must not add them back). */
+  optOuts: [] as Doc[],
   /** The send ledger. Status automation must never create rows here. */
   ledger: [] as Doc[],
   /** Tenant's Status Automation permission (registry flag + LendingQB status). */
@@ -30,6 +32,8 @@ const chain = <T>(value: T) => {
   const c = { select: () => c, lean: async () => value, sort: () => c, limit: () => c }
   return c
 }
+
+const ruleUpdate = vi.fn(async (..._args: unknown[]) => ({ modifiedCount: 1 }))
 
 const models = {
   Contact: {
@@ -67,7 +71,10 @@ const models = {
       return { modifiedCount: n }
     }
   },
-  CampaignStatusRule: { updateOne: async () => ({ modifiedCount: 1 }) }
+  CampaignStatusRule: { updateOne: ruleUpdate },
+  CampaignStatusRuleOptOut: {
+    find: (filter: Doc) => chain(state.optOuts.filter((r) => matches(r, filter)))
+  }
 }
 
 vi.mock('@server/models/tenant/tenantClientModels', () => ({ getTenantClientModels: () => models }))
@@ -143,8 +150,10 @@ beforeEach(() => {
   ]
   state.listed = []
   state.ledger = []
+  state.optOuts = []
   state.active = true
   finalize.mockClear()
+  ruleUpdate.mockClear()
 })
 
 describe('enrollment (New Lead is added to a nurture campaign)', () => {
@@ -338,7 +347,7 @@ describe('permission: nothing changes unless Status Automation is on for the ten
   it('does not add anyone in a sync, even with "include existing"', async () => {
     state.rules = [{ ...enrollNewLead, includeExisting: true }]
     const res = await reconcileStatusRulesForConnection(conn)
-    expect(res).toEqual({ enrolled: 0, removed: 0 })
+    expect(res).toEqual({ enrolled: 0, removed: 0, failed: 0 })
     expect(state.listed).toHaveLength(0)
   })
 
@@ -356,5 +365,50 @@ describe('permission: nothing changes unless Status Automation is on for the ten
     const res = await enrollContactsIntoCampaign(conn, NURTURE, [{ id: CID, email: 'jane@example.com' }])
     expect(res.added).toBe(0)
     expect(state.listed).toHaveLength(0)
+  })
+})
+
+describe('a manual removal sticks, and every rule shows what it did', () => {
+  it('never adds back a person the owner took out of that campaign', async () => {
+    state.optOuts = [{ campaign: NURTURE, contact: CID }]
+    await applyStatusRulesForContact(conn, CID)
+    expect(state.listed).toHaveLength(0)
+  })
+
+  it('an opt-out on one campaign does not block the same person on another campaign', async () => {
+    state.optOuts = [{ campaign: PROMO, contact: CID }]
+    await applyStatusRulesForContact(conn, CID)
+    expect(listedIds()).toEqual([CID])
+  })
+
+  it('marks the rows it adds as added by a status rule', async () => {
+    await applyStatusRulesForContact(conn, CID)
+    expect(state.listed).toMatchObject([{ source: 'statusRule' }])
+  })
+
+  it('adds to the rule\'s running total when people are enrolled', async () => {
+    await applyStatusRulesForContact(conn, CID)
+    expect(ruleUpdate).toHaveBeenCalledWith({ _id: 'r-enroll' }, { $inc: { totalEnrolled: 1 } })
+  })
+
+  it('adds to the rule\'s running total when people are taken out', async () => {
+    state.contacts = [contact({ loanStatusKey: 'processing' })]
+    state.listed = [{ _id: 'p1', campaign: PROMO, contact: CID }]
+    await applyStatusRulesForContact(conn, CID)
+    expect(ruleUpdate).toHaveBeenCalledWith({ _id: 'r-exclude' }, { $inc: { totalRemoved: 1 } })
+  })
+})
+
+describe('error handling', () => {
+  it('shows a failed removal on the exclude rule instead of losing it', async () => {
+    state.contacts = [contact({ loanStatusKey: 'processing' })]
+    state.listed = [{ _id: 'p1', campaign: PROMO, contact: CID }]
+    const spy = vi.spyOn(models.ManualRecipient, 'deleteMany').mockRejectedValueOnce(new Error('db down'))
+    await applyStatusRulesForContact(conn, CID)
+    spy.mockRestore()
+    expect(ruleUpdate).toHaveBeenCalledWith(
+      { _id: 'r-exclude' },
+      { $set: expect.objectContaining({ lastError: 'db down' }) }
+    )
   })
 })

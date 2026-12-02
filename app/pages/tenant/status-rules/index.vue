@@ -119,8 +119,9 @@ function targetText(row: StatusRuleRow): string {
 
 async function toggle(row: StatusRuleRow) {
   try {
-    await api.update(row.id, { enabled: !row.enabled })
-    toast.success(row.enabled ? 'Rule paused. Nobody is added or removed until you start it again.' : 'Rule started')
+    const res = await api.update(row.id, { enabled: !row.enabled })
+    if (res.warning) toast.error(res.warning)
+    else toast.success(row.enabled ? 'Rule paused. Nobody is added or removed until you start it again.' : 'Rule started')
     await load()
   } catch (e) {
     toast.error(errorMessage(e, 'Could not change the rule'))
@@ -299,14 +300,18 @@ async function save() {
   saving.value = true
   try {
     const wasEditing = Boolean(editingId.value)
-    if (editingId.value) await api.update(editingId.value, body)
-    else await api.create(body)
+    const res = editingId.value ? await api.update(editingId.value, body) : await api.create(body)
     modalOpen.value = false
-    toast.success(
-      wasEditing
-        ? 'Rule saved.'
-        : `Rule created. You can see it in the "${form.kind === 'enroll' ? 'Auto Enroll Campaign' : 'Auto Remove Campaign'}" list below.`
-    )
+    if (res.warning) {
+      // Saved, but the first run hit a problem: say so instead of claiming success.
+      toast.error(res.warning)
+    } else {
+      toast.success(
+        wasEditing
+          ? 'Rule saved.'
+          : `Rule created. You can see it in the "${form.kind === 'enroll' ? 'Auto Enroll Campaign' : 'Auto Remove Campaign'}" list below.`
+      )
+    }
     await load()
   } catch (e) {
     formError.value = errorMessage(e, 'Could not save the rule')
@@ -398,7 +403,7 @@ const sections = computed(() => [
       {{ loadError }}
     </div>
 
-    <div v-if="pending && !data" class="text-sm text-zinc-500">Loading…</div>
+    <TenantStatusRulesSkeleton v-if="pending && !data" />
 
     <!-- Rules list -->
     <template v-else>
@@ -612,6 +617,12 @@ const sections = computed(() => [
                   <span v-if="row.kind === 'enroll'">
                     <strong class="font-semibold tabular-nums text-zinc-800">{{ row.enrolledCount }}</strong> in the campaign
                   </span>
+                  <span v-if="row.kind === 'enroll'">
+                    <strong class="font-semibold tabular-nums text-zinc-800">{{ row.totalEnrolled }}</strong> added by this rule so far
+                  </span>
+                  <span v-else>
+                    <strong class="font-semibold tabular-nums text-zinc-800">{{ row.totalRemoved }}</strong> taken out by this rule so far
+                  </span>
                   <span v-if="row.kind === 'enroll' && row.includeExisting">
                     Includes contacts already in this status
                   </span>
@@ -622,6 +633,10 @@ const sections = computed(() => [
                   class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"
                 >
                   This campaign is {{ row.campaignStatus }}, so no new people are added. Rules only add people to a Draft campaign.
+                </p>
+                <p v-if="row.kind === 'exclude'" class="text-xs text-zinc-500">
+                  Draft and sending campaigns are updated right away. Scheduled campaigns and campaigns that use a
+                  contact list are checked again right before they send.
                 </p>
                 <p
                   v-if="row.lastError"
@@ -1035,7 +1050,14 @@ const sections = computed(() => [
                 <svg v-if="!saving" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M4.5 12.75l6 6 9-13.5" />
                 </svg>
-                {{ saving ? 'Saving…' : editingId ? 'Save changes' : 'Create rule' }}
+                <span
+                  v-if="saving"
+                  class="h-3.5 w-24 animate-pulse rounded bg-white/40"
+                  aria-hidden="true"
+                />
+                <template v-else>
+                  {{ editingId ? 'Save changes' : 'Create rule' }}
+                </template>
               </button>
             </div>
           </div>
@@ -1043,4 +1065,9 @@ const sections = computed(() => [
       </div>
     </div>
   </div>
+  <TenantStatusRulesSkeleton
+    v-else-if="!flagLoaded"
+    with-header
+    class="mx-auto w-full min-w-0 max-w-7xl"
+  />
 </template>

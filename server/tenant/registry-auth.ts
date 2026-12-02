@@ -1,6 +1,5 @@
 import { parseAllowTenantCtaClickTracking } from "~~/shared/allowTenantCtaClickTracking";
 import type { Connection } from "mongoose";
-import type { RecipientListMembershipScope } from "@server/types/tenant/recipientList.model";
 import { hashTenantApiKey } from "./api-key";
 import {
   parseCampaignFromAddressMode,
@@ -163,38 +162,6 @@ export function recipientListOwnershipFromAuth(auth: unknown): {
     ...(createdBy ? { createdBy } : {}),
     ...(ownerEmail ? { metadata: { ownerEmail } } : {}),
   };
-}
-
-/**
- * Persisted on recipient lists: matches contact visibility — tenant-wide vs owner-email scope.
- * Firebase / no API-key row filter → `tenant`; API key with `contactOwnerScope` → `owner_emails`.
- */
-export function recipientListMembershipScopeFromAuth(
-  auth: unknown,
-): RecipientListMembershipScope {
-  if (!isTenantApiKeyAuthContext(auth)) return "tenant";
-  if (auth.tenantWideContacts === true) return "tenant";
-  if (auth.contactOwnerScope?.length) return "owner_emails";
-  return "tenant";
-}
-
-/** Persisted on `owner_emails` lists so sync/rebuild match `contactOwnerScope` without session. */
-export function recipientListMembershipOwnerEmailsFromAuth(
-  auth: unknown,
-): string[] {
-  if (isTenantApiKeyAuthContext(auth) && auth.contactOwnerScope?.length) {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const e of auth.contactOwnerScope) {
-      const t = typeof e === "string" ? e.trim().toLowerCase() : "";
-      if (!t || seen.has(t)) continue;
-      seen.add(t);
-      out.push(t);
-    }
-    return out;
-  }
-  const em = tenantUserEmailFromAuth(auth);
-  return em ? [em] : [];
 }
 
 export function isFirebaseTenantAuthContext(

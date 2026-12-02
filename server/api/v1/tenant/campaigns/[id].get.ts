@@ -26,6 +26,10 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) throw createError({ statusCode: 400, message: 'Campaign ID is required' })
 
+  // Taken BEFORE the recipients are read (with a small margin for clock drift between servers), so
+  // anyone a status rule adds afterwards is known to be unseen by the page that loads this.
+  const recipientsLoadedAt = new Date(Date.now() - 2000).toISOString()
+
   const conn = await getTenantConnectionFromEvent(event)
   const { Campaign, CampaignRecipient, ManualRecipient, EmailTemplate, Contact } =
     getTenantClientModels(conn)
@@ -179,6 +183,7 @@ export default defineEventHandler(async (event) => {
         ? new Date(campaign.scheduledAt).toISOString()
         : undefined,
       recipients,
+      recipientsLoadedAt,
       emailTemplate,
       emailTemplateId: linkedTemplate ? String(campaign.emailTemplate) : undefined,
       templateHtml,

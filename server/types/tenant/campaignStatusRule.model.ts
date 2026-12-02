@@ -17,6 +17,8 @@ export interface CampaignStatusRuleLean {
   updatedBy?: string
   lastRunAt?: Date | null
   lastError?: string
+  totalEnrolled?: number
+  totalRemoved?: number
   createdAt?: Date
   updatedAt?: Date
 }

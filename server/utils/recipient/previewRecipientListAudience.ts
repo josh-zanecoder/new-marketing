@@ -8,7 +8,7 @@ import type { ContactLean, ContactModel } from '@server/types/tenant/contact.mod
 import {
   recipientListMembershipOwnerEmailsFromAuth,
   recipientListMembershipScopeFromAuth
-} from '@server/tenant/registry-auth'
+} from '@server/utils/recipient/recipientListScope'
 import {
   mergeContactOwnerScopeFilter,
   mergeTenantOwnerEmailScopeFilter
@@ -18,7 +18,11 @@ import {
   buildContactFilterQuery,
   buildNestedFilterQuery
 } from '@server/utils/recipient/recipientListMembershipQuery'
-import { buildPreviewAudiencePipeline, previewSearchClause } from '@server/utils/recipient/previewAudiencePipeline'
+import {
+  buildPreviewAudiencePipeline,
+  previewRequiresValidEmail,
+  previewSearchClause
+} from '@server/utils/recipient/previewAudiencePipeline'
 import { pickJoinsForQuery } from '@server/utils/recipient/recipientListMutation'
 import { loadWritePayload } from '@server/utils/recipient/recipientListService'
 import { withAudienceStatusScope } from '@server/utils/recipient/audienceStatusScope'
@@ -49,14 +53,6 @@ export type RecipientListAudiencePreview = {
   page: number
   limit: number
   contacts: RecipientListAudiencePreviewContact[]
-}
-
-/** "No email" is the only filter that should list people the send cannot mail. */
-function previewRequiresValidEmail(filters: { property?: string; value?: string }[]): boolean {
-  const values = filters
-    .filter((row) => row.property === 'email_availability')
-    .map((row) => String(row.value ?? '').trim().toLowerCase())
-  return !(values.includes('missing') && !values.includes('has'))
 }
 
 /** LendingQB tenants show the loan status the filter uses. Everyone else keeps the borrower status. */
