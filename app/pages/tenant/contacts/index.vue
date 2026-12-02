@@ -11,7 +11,7 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
-        <div class="relative w-full min-w-0 sm:w-72">
+        <div v-if="allowTenantAdvancedRecipientFiltering" class="relative w-full min-w-0 sm:w-72">
           <label class="sr-only" for="contacts-search">Search contacts</label>
           <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -83,7 +83,9 @@
       {{ subscriptionActionError }}
     </div>
 
+    <!-- Redesigned search + filter pills: Advanced Recipient Filtering tenants only. -->
     <div
+      v-if="allowTenantAdvancedRecipientFiltering"
       class="flex min-w-0 flex-wrap items-center gap-2"
       data-testid="contacts-filter-bar"
       role="group"
@@ -172,6 +174,66 @@
         </svg>
         Clear
       </button>
+    </div>
+
+    <!-- Classic search + filters for every other tenant. -->
+    <div v-else class="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start" data-testid="contacts-filter-classic">
+      <div class="min-w-0 flex-1">
+        <label class="sr-only" for="contacts-search">Search contacts</label>
+        <div class="relative">
+          <svg class="pointer-events-none absolute left-3.5 top-1/2 h-[1.125rem] w-[1.125rem] -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            id="contacts-search"
+            v-model="searchQuery"
+            type="search"
+            autocomplete="off"
+            placeholder="Search name, email, company…"
+            class="w-full rounded-xl border border-slate-200/90 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.04] ring-1 ring-slate-900/[0.02] placeholder:text-slate-400 transition-colors focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20 sm:py-3.5 sm:text-[0.9375rem]"
+          >
+        </div>
+      </div>
+      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:w-[46rem] 2xl:shrink-0">
+        <TenantFilterSelect
+          id="contacts-subscription-filter"
+          v-model="subscriptionFilter"
+          label="Subscription"
+          :options="subscriptionFilterSelectOptions"
+          class="w-full min-w-0"
+        />
+        <TenantFilterSelect
+          id="contacts-kind-filter"
+          v-model="contactTypeFilter"
+          label="Contact type"
+          :options="contactTypeSelectOptions"
+          class="w-full min-w-0"
+        />
+        <TenantFilterSelect
+          v-if="showLoanStatusColumn"
+          id="contacts-loan-status-filter"
+          v-model="loanStatusFilter"
+          label="Loan status"
+          :options="loanStatusFilterClassicOptions"
+          class="w-full min-w-0"
+        />
+        <TenantFilterSelect
+          v-if="brokerRoleFilterOptions.length > 1"
+          id="contacts-broker-role-filter"
+          v-model="brokerRoleFilter"
+          label="Broker role"
+          :options="brokerRoleFilterOptions"
+          class="w-full min-w-0"
+        />
+        <TenantFilterSelect
+          v-if="ownerFilterOptions.length > 2"
+          id="contacts-owner-filter"
+          v-model="ownerFilter"
+          label="Account owner"
+          :options="ownerFilterOptions"
+          class="w-full min-w-0"
+        />
+      </div>
     </div>
 
     <div
@@ -1257,6 +1319,7 @@ import {
 } from '~~/shared/utils/contactAddressFilter'
 import {
   buildLoanStatusFilterOptions,
+  flatLoanStatusFilterOptions,
   contactMatchesLoanStatusFilter
 } from '~~/shared/utils/contactLoanStatusFilter'
 import { contactTypeKeyBadgeClass } from '~~/shared/utils/contactTypeBadgeClass'
@@ -1711,6 +1774,8 @@ function clearFilters() {
 const loanStatusFilterOptions = computed(() =>
   buildLoanStatusFilterOptions(data.value?.contacts ?? [])
 )
+/** Classic tenants: the plain group list, no nested statuses or counts. */
+const loanStatusFilterClassicOptions = flatLoanStatusFilterOptions()
 
 function loanStatusBadgeClass(category: string | null | undefined): string {
   switch (category) {

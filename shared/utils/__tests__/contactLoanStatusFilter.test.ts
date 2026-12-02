@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   LOAN_STATUS_FILTER_NONE,
   buildLoanStatusFilterOptions,
-  contactMatchesLoanStatusFilter
+  contactMatchesLoanStatusFilter,
+  flatLoanStatusFilterOptions
 } from '../contactLoanStatusFilter'
 
 const rows = [
@@ -112,5 +113,21 @@ describe('contactMatchesLoanStatusFilter', () => {
 
   it('a contact with no status never matches a specific status', () => {
     expect(contactMatchesLoanStatusFilter(blank!, 'loanstatus:processing')).toBe(false)
+  })
+})
+
+describe('flatLoanStatusFilterOptions (tenants without Advanced Recipient Filtering)', () => {
+  it('is the classic list: no nested statuses, no counts', () => {
+    const options = flatLoanStatusFilterOptions()
+    expect(options.map((o) => o.value)).toEqual([
+      'all',
+      'new_active_leads',
+      'active_borrowers',
+      'past_clients',
+      'inactive_leads',
+      'on_hold',
+      LOAN_STATUS_FILTER_NONE
+    ])
+    expect(options.every((o) => Object.keys(o).sort().join() === 'label,value')).toBe(true)
   })
 })

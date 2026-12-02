@@ -92,3 +92,8 @@ export function contactMatchesLoanStatusFilter(row: LoanStatusFilterRow, target:
   if (specific) return Boolean(status) && canonicalLendingQbStatusKey(status) === specific
   return row.loanStatusCategory === target
 }
+
+/** The plain list for tenants without Advanced Recipient Filtering: All, the five groups, No loan status. */
+export function flatLoanStatusFilterOptions(): { value: string; label: string }[] {
+  return buildLoanStatusFilterOptions([]).map(({ value, label }) => ({ value, label }))
+}

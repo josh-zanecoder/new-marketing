@@ -252,7 +252,9 @@ describe('Contacts page: search sits beside Add contact and Refresh', () => {
     const bar = page.indexOf('data-testid="contacts-filter-bar"')
     expect(page.indexOf('id="contacts-search"')).toBeLessThan(bar)
     expect(page).toContain('class="h-9 w-full rounded-full bg-slate-100/80')
-    expect(page).not.toContain('sm:py-3.5 sm:text-[0.9375rem]')
+    // the long classic field only exists in the classic (non-permitted) layout
+    const classicAt = page.indexOf('data-testid="contacts-filter-classic"')
+    expect(page.indexOf('sm:py-3.5 sm:text-[0.9375rem]')).toBeGreaterThan(classicAt)
   })
 
   it('the search keeps working: still bound to the same query', () => {
@@ -331,5 +333,53 @@ describe('Contacts table: loan status badge stays on one line', () => {
   it('the badge is a pill and its column is wide enough for the longest group name', () => {
     expect(cell).toContain('rounded-full')
     expect(page).toContain('class="min-w-[11rem] whitespace-nowrap')
+  })
+})
+
+describe('Contacts filter redesign is only for Advanced Recipient Filtering tenants', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+
+  it('the pill bar and the header search are gated by the permission', () => {
+    const bar = page.indexOf('data-testid="contacts-filter-bar"')
+    expect(page.slice(bar - 220, bar)).toContain('v-if="allowTenantAdvancedRecipientFiltering"')
+    expect(page).toContain(
+      '<div v-if="allowTenantAdvancedRecipientFiltering" class="relative w-full min-w-0 sm:w-72">'
+    )
+  })
+
+  it('every other tenant keeps the classic full-width search and plain filter grid', () => {
+    const classic = page.slice(page.indexOf('data-testid="contacts-filter-classic"'))
+    expect(page).toContain('<div v-else class="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start"')
+    expect(classic).toContain('id="contacts-search"')
+    for (const id of [
+      'contacts-subscription-filter',
+      'contacts-kind-filter',
+      'contacts-loan-status-filter',
+      'contacts-broker-role-filter',
+      'contacts-owner-filter'
+    ]) {
+      expect(classic).toContain(`id="${id}"`)
+    }
+    const end = classic.indexOf('v-if="pending"')
+    const classicOnly = classic.slice(0, end > 0 ? end : undefined)
+    expect(classicOnly).not.toContain('variant="minimal"')
+    expect(classicOnly).not.toContain('<template #icon>')
+    expect(classicOnly).not.toContain('contacts-state-filter')
+    expect(classicOnly).not.toContain('contacts-zip-filter')
+    expect(classicOnly).not.toContain('contacts-clear-filters')
+  })
+
+  it('classic tenants get the plain loan status list without the nested statuses', () => {
+    const classic = page.slice(page.indexOf('data-testid="contacts-filter-classic"'))
+    expect(classic).toContain(':options="loanStatusFilterClassicOptions"')
+    expect(page).toContain('const loanStatusFilterClassicOptions = flatLoanStatusFilterOptions()')
+  })
+
+  it('the pill bar keeps the nested statuses', () => {
+    const bar = page.slice(
+      page.indexOf('data-testid="contacts-filter-bar"'),
+      page.indexOf('data-testid="contacts-filter-classic"')
+    )
+    expect(bar).toContain(':options="loanStatusFilterOptions"')
   })
 })
