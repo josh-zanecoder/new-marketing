@@ -6,8 +6,10 @@ import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
 const props = defineProps<{
   open: boolean
   flyer: FlyerGroupItem | null
-  /** Optional PDF file URL override (admin trash). */
+  /** Optional PDF file URL override (admin trash, stamped copies). */
   fileUrl?: string
+  /** `fileUrl` is a stamped PDF copy of an image flyer, so show it in the PDF viewer. */
+  fileUrlIsPdf?: boolean
   /** Hide print in admin trash (recover / delete forever only). */
   showPrint?: boolean
 }>()
@@ -24,7 +26,12 @@ const isPdf = computed(() => isFlyerPdfMime(props.flyer?.contentType || ''))
 const categoryLabel = computed(
   () => props.flyer?.categoryName?.trim() || 'Uncategorized'
 )
-const pdfPreviewActive = computed(() => props.open && Boolean(props.flyer?.id) && isPdf.value)
+const showsPdfViewer = computed(
+  () => isPdf.value || (isImage.value && Boolean(props.fileUrlIsPdf) && Boolean(props.fileUrl))
+)
+const pdfPreviewActive = computed(
+  () => props.open && Boolean(props.flyer?.id) && showsPdfViewer.value
+)
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('close')
@@ -84,12 +91,12 @@ onUnmounted(() => {
 
         <div class="flex min-h-0 flex-1 items-center justify-center bg-slate-50 px-3 py-4 sm:px-5 sm:py-6">
           <img
-            v-if="isImage"
+            v-if="isImage && !showsPdfViewer"
             :src="flyer.imageUrl"
             :alt="flyer.name"
             class="max-h-[min(70vh,40rem)] max-w-full rounded-lg object-contain shadow-sm"
           >
-          <ClientOnly v-else-if="isPdf && flyer.id">
+          <ClientOnly v-else-if="showsPdfViewer && flyer.id">
             <TenantFlyerPdfPreviewViewer
               :flyer-id="flyer.id"
               :active="pdfPreviewActive"

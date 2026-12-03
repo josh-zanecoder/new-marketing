@@ -1,3 +1,4 @@
+import { FLYER_AE_IMAGE_MIME_TYPES } from '../constants/flyerAeImagePage'
 import {
   FLYER_ALLOWED_MIME_TYPES,
   FLYER_MAX_FILE_BYTES,
@@ -12,6 +13,8 @@ export type ParsedFlyerDataUrl = {
 const ALLOWED_SET = new Set<string>(
   FLYER_ALLOWED_MIME_TYPES.map((mime) => mime.toLowerCase())
 )
+
+const AE_IMAGE_SET = new Set<string>(FLYER_AE_IMAGE_MIME_TYPES)
 
 /** Normalize `image/jpg` → `image/jpeg` for storage. */
 export function normalizeFlyerMime(raw: string): string {
@@ -34,6 +37,16 @@ export function isFlyerImageMime(mime: string): boolean {
 
 export function isFlyerPdfMime(mime: string): boolean {
   return normalizeFlyerMime(mime) === 'application/pdf'
+}
+
+/** Image the AE editor can place fields on (PNG / JPEG). */
+export function isFlyerAeImageMime(mime: string): boolean {
+  return AE_IMAGE_SET.has(normalizeFlyerMime(mime))
+}
+
+/** Flyer that supports AE info: a PDF, or a PNG / JPEG image. */
+export function isFlyerAeEditableMime(mime: string): boolean {
+  return isFlyerPdfMime(mime) || isFlyerAeImageMime(mime)
 }
 
 export function extensionForFlyerMime(mime: string): string {

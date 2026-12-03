@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import {
+  FLYER_VERSION_USE_CONFIRM_TEXT,
+  FLYER_VERSION_USE_CONFIRM_TITLE
+} from '~~/shared/constants/flyerVersionHistoryCopy'
+
 definePageMeta({ layout: 'default' })
 
 const {
@@ -34,6 +39,14 @@ const {
   submitFlyerUpload,
   previewOpen,
   previewFlyer,
+  previewFileUrl,
+  previewFileIsPdf,
+  aeEditorOpen,
+  aeEditorFlyer,
+  aeEditorBase,
+  openAeEditor,
+  closeAeEditor,
+  onAeVersionChanged,
   openFlyerPreview,
   closeFlyerPreview,
   printFlyer,
@@ -46,6 +59,33 @@ const {
   cancelDeleteFlyer,
   confirmDeleteFlyer
 } = useMarketingFlyersPage()
+
+const {
+  historyFlyer,
+  historyRows,
+  openHistory,
+  closeHistory,
+  versionPreviewFlyer,
+  versionPreviewUrl,
+  versionPreviewIsPdf,
+  viewRevision,
+  closeVersionPreview,
+  editRevision,
+  printRevision,
+  printPreviewedRevision,
+  pendingUseRevision,
+  useConfirmMessage,
+  switching,
+  requestUse,
+  cancelUse,
+  confirmUse
+} = useFlyerVersionHistory({
+  flyers,
+  canUse: canAddFlyers,
+  printFlyer,
+  editFlyer: openAeEditor,
+  onVersionChanged: onAeVersionChanged
+})
 
 const router = useRouter()
 const {
@@ -172,6 +212,9 @@ watch(
               <TenantFlyerCard
                 :flyer="flyer"
                 :can-delete="canDeleteFlyers"
+                :can-edit-ae="canAddFlyers"
+                @edit-ae="openAeEditor(flyer)"
+                @history="openHistory(flyer)"
                 @print="printFlyer(flyer)"
                 @view="openFlyerPreview(flyer)"
                 @delete="requestDeleteFlyer(flyer)"
@@ -211,8 +254,49 @@ watch(
     <TenantFlyerPreviewModal
       :open="previewOpen"
       :flyer="previewFlyer"
+      :file-url="previewFileUrl"
+      :file-url-is-pdf="previewFileIsPdf"
       @close="closeFlyerPreview"
       @print="previewFlyer && printFlyer(previewFlyer)"
+    />
+
+    <TenantFlyerAeEditorModal
+      :open="aeEditorOpen"
+      :flyer="aeEditorFlyer"
+      :base="aeEditorBase"
+      @close="closeAeEditor"
+      @saved="onAeVersionChanged"
+    />
+
+    <TenantFlyerVersionHistoryModal
+      :flyer-name="historyFlyer?.name ?? null"
+      :rows="historyRows"
+      :can-use="canAddFlyers"
+      :busy="switching"
+      @close="closeHistory"
+      @view="viewRevision"
+      @edit="editRevision"
+      @print="printRevision"
+      @use="requestUse"
+    />
+
+    <TenantFlyerPreviewModal
+      :open="!!versionPreviewFlyer"
+      :flyer="versionPreviewFlyer"
+      :file-url="versionPreviewUrl"
+      :file-url-is-pdf="versionPreviewIsPdf"
+      @close="closeVersionPreview"
+      @print="printPreviewedRevision"
+    />
+
+    <ClientConfirmationModal
+      :open="pendingUseRevision !== null"
+      :title="FLYER_VERSION_USE_CONFIRM_TITLE"
+      :message="useConfirmMessage"
+      :confirm-text="FLYER_VERSION_USE_CONFIRM_TEXT"
+      :confirm-loading="switching"
+      @confirm="confirmUse"
+      @cancel="cancelUse"
     />
 
     <ClientConfirmationModal

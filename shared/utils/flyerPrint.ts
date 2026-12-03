@@ -1,53 +1,21 @@
+import { attachNativePrintTriggers, PRINT_RETRY_MS } from './attachNativePrintTriggers'
 import { buildFlyerImagePrintHtml } from './buildFlyerImagePrintHtml'
-import { buildFlyerFileUrl } from './flyerFileUrl'
-import { isFlyerPdfMime } from './flyerUpload'
+import { buildFlyerFileUrl, buildFlyerPrintFileUrl } from './flyerFileUrl'
+import { isFlyerAeEditableMime, isFlyerAeImageMime, isFlyerPdfMime } from './flyerUpload'
 
-const PRINT_RETRY_MS = [500, 1200, 2200] as const
-
-function resolveFlyerPrintUrl(input: { url: string; flyerId?: string }): string {
+function resolveFlyerPrintUrl(input: {
+  url: string
+  flyerId?: string
+  contentType?: string
+  withAeInfo?: boolean
+  aeRevision?: number
+}): string {
   const flyerId = String(input.flyerId ?? '').trim()
+  if (input.withAeInfo && isFlyerAeEditableMime(input.contentType || '')) {
+    const stampedUrl = buildFlyerPrintFileUrl(flyerId, input.aeRevision)
+    if (stampedUrl) return stampedUrl
+  }
   return buildFlyerFileUrl(flyerId) || String(input.url ?? '').trim()
-}
-
-function attachNativePrintTriggers(win: Window): void {
-  let printed = false
-  const triggerPrint = () => {
-    if (printed) return
-    try {
-      if (win.closed) return
-      win.focus()
-      win.print()
-      printed = true
-    } catch {
-      // PDF plugin may not be ready yet; retries handle that.
-    }
-  }
-
-  const onLoad = () => {
-    window.setTimeout(triggerPrint, 300)
-  }
-
-  try {
-    win.addEventListener('load', onLoad)
-  } catch {
-    // ignore: some browsers restrict access briefly
-  }
-
-  for (const delay of PRINT_RETRY_MS) {
-    window.setTimeout(triggerPrint, delay)
-  }
-
-  try {
-    win.addEventListener('afterprint', () => {
-      try {
-        win.close()
-      } catch {
-        // ignore
-      }
-    })
-  } catch {
-    // ignore
-  }
 }
 
 /** PDF: open native browser viewer on the file URL, then print. */
@@ -132,13 +100,21 @@ export function openFlyerForPrint(input: {
   flyerId?: string
   name?: string
   contentType?: string
+  /** PDF / PNG / JPEG: print the server-stamped copy with the version's AE info. */
+  withAeInfo?: boolean
+  /** Saved version to stamp (with `withAeInfo`); omitted = the version in use. */
+  aeRevision?: number
 }): boolean {
   if (typeof window === 'undefined') return false
 
   const printUrl = resolveFlyerPrintUrl(input)
   if (!printUrl) return false
 
-  if (isFlyerPdfMime(input.contentType || '')) {
+  // A PNG / JPEG with AE info is served as a stamped PDF, so it prints like a PDF.
+  const contentType = input.contentType || ''
+  const printsAsPdf =
+    isFlyerPdfMime(contentType) || (Boolean(input.withAeInfo) && isFlyerAeImageMime(contentType))
+  if (printsAsPdf) {
     return openPdfFlyerForPrint(printUrl)
   }
 

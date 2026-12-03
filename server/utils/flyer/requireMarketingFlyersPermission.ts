@@ -1,6 +1,6 @@
 import { createError, type H3Event } from 'h3'
 import { isTenantApiKeyAuthContext } from '@server/tenant/registry-auth'
-import {
+import type {
   MARKETING_FLYERS_ADD_PERMISSION,
   MARKETING_FLYERS_DELETE_PERMISSION,
   MARKETING_FLYERS_READ_PERMISSION

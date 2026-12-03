@@ -1,5 +1,6 @@
 import {
   FLYER_PDF_THUMBNAIL_JPEG_QUALITY,
+  FLYER_PDF_THUMBNAIL_MAX_SCALE,
   FLYER_PDF_THUMBNAIL_MAX_WIDTH
 } from '~~/shared/constants/flyerPdfThumbnail'
 import { ensureFlyerPdfjsWorker } from '~/utils/ensureFlyerPdfjsWorker'
@@ -14,7 +15,7 @@ export async function renderFlyerPdfThumbnailFromBytes(
   try {
     const page = await pdf.getPage(1)
     const baseViewport = page.getViewport({ scale: 1 })
-    const scale = Math.min(maxWidth / baseViewport.width, 2)
+    const scale = Math.min(maxWidth / baseViewport.width, FLYER_PDF_THUMBNAIL_MAX_SCALE)
     const viewport = page.getViewport({ scale: scale > 0 ? scale : 1 })
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.floor(viewport.width))

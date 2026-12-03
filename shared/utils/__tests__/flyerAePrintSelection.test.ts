@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildFlyerAePrintRequest,
+  editFlyerAeSelectionValue,
+  emptyFlyerAeValues,
+  filterFlyerAeDirectory,
+  flyerAePrintPreviewValues,
+  type FlyerAePrintSelection
+} from '../flyerAePrintSelection'
+
+const dana = { email: 'dana@acme.com', name: 'Dana Lee', phone: '5550101234' }
+const sam = { email: 'sam@acme.com', name: 'Sam Ortiz', phone: '' }
+const self = { name: 'Me Myself', phone: '5550001234', email: 'me@acme.com' }
+
+function selection(overrides: Partial<FlyerAePrintSelection>): FlyerAePrintSelection {
+  return { source: 'self', self, ae: null, manual: emptyFlyerAeValues(), ...overrides }
+}
+
+describe('filterFlyerAeDirectory', () => {
+  it('matches name, email or phone case-insensitively', () => {
+    expect(filterFlyerAeDirectory([dana, sam], 'ORTIZ')).toEqual([sam])
+    expect(filterFlyerAeDirectory([dana, sam], '0101')).toEqual([dana])
+    expect(filterFlyerAeDirectory([dana, sam], '  ')).toEqual([dana, sam])
+  })
+})
+
+describe('flyerAePrintPreviewValues', () => {
+  it('shows my info, the chosen AE, or the typed values (phones in US format)', () => {
+    expect(flyerAePrintPreviewValues(selection({}))).toEqual({
+      name: 'Me Myself',
+      phone: '(555) 000-1234',
+      email: 'me@acme.com'
+    })
+    expect(flyerAePrintPreviewValues(selection({ source: 'ae', ae: dana }))).toEqual({
+      name: 'Dana Lee',
+      phone: '(555) 010-1234',
+      email: 'dana@acme.com'
+    })
+    expect(flyerAePrintPreviewValues(selection({ source: 'ae' }))).toEqual(emptyFlyerAeValues())
+    expect(
+      flyerAePrintPreviewValues(
+        selection({ source: 'manual', manual: { name: ' Pat ', phone: '', email: '' } })
+      )
+    ).toEqual({ name: 'Pat', phone: '', email: '' })
+  })
+})
+
+describe('editFlyerAeSelectionValue', () => {
+  it('editing on a specific AE starts from that AE and saves as typed-in values', () => {
+    const next = editFlyerAeSelectionValue(
+      selection({ source: 'ae', ae: dana }),
+      'phone',
+      '5559991234'
+    )
+    expect(next.source).toBe('manual')
+    expect(next.manual).toEqual({
+      name: 'Dana Lee',
+      phone: '(555) 999-1234',
+      email: 'dana@acme.com'
+    })
+    expect(next.ae).toEqual(dana)
+    expect(buildFlyerAePrintRequest(next)).toEqual({
+      source: 'manual',
+      values: { name: 'Dana Lee', phone: '(555) 999-1234', email: 'dana@acme.com' }
+    })
+  })
+
+  it('editing on whoever-prints-it starts from my info and saves as typed-in values', () => {
+    const next = editFlyerAeSelectionValue(selection({}), 'name', 'Me Edited')
+    expect(next.source).toBe('manual')
+    expect(next.manual).toEqual({
+      name: 'Me Edited',
+      phone: '(555) 000-1234',
+      email: 'me@acme.com'
+    })
+  })
+
+  it('editing typed-in values stays typed-in', () => {
+    const next = editFlyerAeSelectionValue(
+      selection({ source: 'manual', manual: { name: 'Pat', phone: '', email: '' } }),
+      'email',
+      'pat@acme.com'
+    )
+    expect(next.source).toBe('manual')
+    expect(next.manual).toEqual({ name: 'Pat', phone: '', email: 'pat@acme.com' })
+  })
+})
+
+describe('buildFlyerAePrintRequest', () => {
+  it('builds a request per source', () => {
+    expect(buildFlyerAePrintRequest(selection({}))).toEqual({ source: 'self' })
+    expect(buildFlyerAePrintRequest(selection({ source: 'ae', ae: dana }))).toEqual({
+      source: 'ae',
+      aeEmail: 'dana@acme.com'
+    })
+    expect(
+      buildFlyerAePrintRequest(
+        selection({ source: 'manual', manual: { name: 'Pat', phone: '', email: '' } })
+      )
+    ).toEqual({ source: 'manual', values: { name: 'Pat', phone: '', email: '' } })
+  })
+
+  it('returns null while the choice is incomplete', () => {
+    expect(buildFlyerAePrintRequest(selection({ source: 'ae' }))).toBeNull()
+    expect(buildFlyerAePrintRequest(selection({ source: 'manual' }))).toBeNull()
+  })
+})

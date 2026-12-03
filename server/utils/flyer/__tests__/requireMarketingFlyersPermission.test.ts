@@ -3,7 +3,7 @@ import { MARKETING_FLYERS_ADD_PERMISSION } from '~~/shared/constants/marketingFl
 import { requireMarketingFlyersPermission } from '../requireMarketingFlyersPermission'
 
 function makeEvent(auth: unknown) {
-  return { context: { auth } } as Parameters<typeof requireMarketingFlyersPermission>[0]
+  return { context: { auth } } as unknown as Parameters<typeof requireMarketingFlyersPermission>[0]
 }
 
 describe('requireMarketingFlyersPermission', () => {

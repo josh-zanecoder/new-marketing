@@ -1,17 +1,26 @@
 <script setup lang="ts">
-import { Eye, Printer, Trash2 } from 'lucide-vue-next'
-import { isFlyerImageMime, isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
+import { Eye, History, Printer, Trash2, UserPen } from 'lucide-vue-next'
+import {
+  FLYER_AE_EDITOR_ADD_BUTTON,
+  FLYER_AE_EDITOR_EDIT_BUTTON
+} from '~~/shared/constants/flyerAeEditorCopy'
+import { FLYER_VERSION_HISTORY_BUTTON } from '~~/shared/constants/flyerVersionHistoryCopy'
+import { flyerHasAeInfo } from '~~/shared/utils/flyerAePrintNeeds'
+import { isFlyerAeEditableMime, isFlyerImageMime, isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
 import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
 
 const props = defineProps<{
   flyer: FlyerGroupItem
   canDelete: boolean
+  canEditAe?: boolean
 }>()
 
 const emit = defineEmits<{
   print: []
   view: []
   delete: []
+  'edit-ae': []
+  history: []
   'filter-category': [categoryId: string]
 }>()
 
@@ -19,6 +28,25 @@ const categoryLabel = computed(() => props.flyer.categoryName?.trim() || 'Uncate
 const canFilterCategory = computed(() => Boolean(props.flyer.categoryId?.trim()))
 const isImage = computed(() => isFlyerImageMime(props.flyer.contentType || ''))
 const isPdf = computed(() => isFlyerPdfMime(props.flyer.contentType || ''))
+/** PDF, PNG and JPEG flyers can carry AE info (and so have versions). */
+const supportsAeInfo = computed(() => isFlyerAeEditableMime(props.flyer.contentType || ''))
+const showAeEdit = computed(() => Boolean(props.canEditAe) && supportsAeInfo.value)
+const aeEditLabel = computed(() =>
+  flyerHasAeInfo(props.flyer) ? FLYER_AE_EDITOR_EDIT_BUTTON : FLYER_AE_EDITOR_ADD_BUTTON
+)
+const showHistory = computed(() => supportsAeInfo.value && Boolean(props.flyer.aeRevisions?.length))
+const ICON_GRID_CLASSES = [
+  'grid-cols-2',
+  'grid-cols-[1fr_1fr_auto]',
+  'grid-cols-[1fr_1fr_auto_auto]',
+  'grid-cols-[1fr_1fr_auto_auto_auto]'
+] as const
+const actionGridClass = computed(
+  () =>
+    ICON_GRID_CLASSES[
+      Number(showAeEdit.value) + Number(showHistory.value) + Number(props.canDelete)
+    ]
+)
 </script>
 
 <template>
@@ -57,6 +85,12 @@ const isPdf = computed(() => isFlyerPdfMime(props.flyer.contentType || ''))
         </span>
       </div>
 
+      <TenantFlyerVersionBadge
+        v-if="supportsAeInfo"
+        class="absolute right-2.5 top-2.5 z-10"
+        :revision="flyer.aeCurrentRevision"
+      />
+
       <div class="absolute left-2.5 top-2.5 z-10 max-w-[calc(100%-1.25rem)]">
         <button
           v-if="canFilterCategory"
@@ -83,7 +117,7 @@ const isPdf = computed(() => isFlyerPdfMime(props.flyer.contentType || ''))
 
       <div
         class="grid gap-2"
-        :class="canDelete ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-2'"
+        :class="actionGridClass"
       >
         <button
           type="button"
@@ -100,6 +134,26 @@ const isPdf = computed(() => isFlyerPdfMime(props.flyer.contentType || ''))
         >
           <Eye class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           View
+        </button>
+        <button
+          v-if="showAeEdit"
+          type="button"
+          class="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-zinc-700 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50"
+          :aria-label="`${aeEditLabel} for ${flyer.name}`"
+          :title="aeEditLabel"
+          @click="emit('edit-ae')"
+        >
+          <UserPen class="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          v-if="showHistory"
+          type="button"
+          class="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-zinc-700 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50"
+          :aria-label="`${FLYER_VERSION_HISTORY_BUTTON} for ${flyer.name}`"
+          :title="FLYER_VERSION_HISTORY_BUTTON"
+          @click="emit('history')"
+        >
+          <History class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         <button
           v-if="canDelete"
