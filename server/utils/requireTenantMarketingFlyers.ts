@@ -1,3 +1,4 @@
+import type { H3Event } from 'h3'
 import { getRegistryConnection } from '@server/lib/mongoose'
 import {
   isRegisteredTenantAuthContext,
@@ -7,7 +8,7 @@ import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingF
 
 /** Ensure tenant auth + superadmin Marketing Flyers toggle is ON. */
 export async function requireTenantMarketingFlyers(
-  event: { context: { auth?: unknown } },
+  event: H3Event,
   disabledMessage = 'Marketing Flyers is disabled for this tenant'
 ): Promise<{ dbName: string; auth: RegisteredTenantAuthContext }> {
   const auth = event.context.auth

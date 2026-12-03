@@ -1,4 +1,8 @@
-import mongoose from 'mongoose'
+import type mongoose from 'mongoose'
+import type { FlyerAeRevisionDoc } from '@server/types/tenant/flyer.model'
+import type { FlyerAePlacement } from '~~/shared/types/flyerAePlacement'
+import type { FlyerAeSource } from '~~/shared/types/flyerAeSource'
+import { serializeFlyerAeVersionState } from './serializeFlyerAeVersionState'
 
 export function serializeFlyer(
   doc: {
@@ -10,6 +14,10 @@ export function serializeFlyer(
     fileName?: string
     contentType?: string
     size?: number
+    aePlacements?: FlyerAePlacement[]
+    aeSource?: FlyerAeSource | null
+    aeRevisions?: FlyerAeRevisionDoc[]
+    aeCurrentRevision?: number | null
     createdAt?: Date
     updatedAt?: Date
   },
@@ -26,6 +34,7 @@ export function serializeFlyer(
     fileName: doc.fileName ?? '',
     contentType: doc.contentType ?? '',
     size: typeof doc.size === 'number' ? doc.size : 0,
+    ...serializeFlyerAeVersionState(doc),
     createdAt: doc.createdAt?.toISOString?.() ?? null,
     updatedAt: doc.updatedAt?.toISOString?.() ?? null
   }

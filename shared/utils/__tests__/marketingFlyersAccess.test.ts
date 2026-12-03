@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MARKETING_FLYERS_ADD_PERMISSION,
   MARKETING_FLYERS_DELETE_PERMISSION,
+  MARKETING_FLYERS_EDIT_PERMISSION,
   MARKETING_FLYERS_READ_PERMISSION,
 } from '../../constants/marketingFlyersPermissions'
 import { resolveMarketingFlyersAccess } from '../marketingFlyersAccess'
@@ -16,6 +17,7 @@ describe('resolveMarketingFlyersAccess', () => {
     ).toEqual({
       canReadFlyers: true,
       canAddFlyers: true,
+      canEditFlyers: true,
       canDeleteFlyers: true,
     })
   })
@@ -29,6 +31,7 @@ describe('resolveMarketingFlyersAccess', () => {
     ).toEqual({
       canReadFlyers: true,
       canAddFlyers: true,
+      canEditFlyers: false,
       canDeleteFlyers: false,
     })
 
@@ -40,7 +43,19 @@ describe('resolveMarketingFlyersAccess', () => {
     ).toEqual({
       canReadFlyers: true,
       canAddFlyers: false,
+      canEditFlyers: false,
       canDeleteFlyers: true,
+    })
+  })
+
+  it('gates editing AE info and revision history on its own permission', () => {
+    const access = (permissions: string[]) =>
+      resolveMarketingFlyersAccess({ hasCrmPermissionSnapshot: true, permissions })
+
+    expect(access([MARKETING_FLYERS_READ_PERMISSION, MARKETING_FLYERS_ADD_PERMISSION]).canEditFlyers).toBe(false)
+    expect(access([MARKETING_FLYERS_READ_PERMISSION, MARKETING_FLYERS_EDIT_PERMISSION])).toMatchObject({
+      canAddFlyers: false,
+      canEditFlyers: true,
     })
   })
 

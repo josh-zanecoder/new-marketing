@@ -8,6 +8,7 @@ import {
 import { parseAllowTenantEditSender } from "~~/shared/allowTenantEditSender";
 import { parseAllowTenantLoRecipientLists } from "~~/shared/allowTenantLoRecipientLists";
 import { parseAllowTenantTemplateApproval } from "~~/shared/allowTenantTemplateApproval";
+import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
 
 export const ADMIN_ROLE = "admin" as const;
 export const TENANT_ROLE = "tenant" as const;
@@ -41,6 +42,11 @@ export type TenantApiKeyAuthContext = {
   contactOwnerScope?: string[];
   /** User may see all contacts for the tenant (no owner filter). */
   tenantWideContacts?: true;
+  /**
+   * Handoff `aes` claim: AEs (CRM users in the launcher's scope) for the flyers AE picker.
+   * Omitted on legacy sessions / API-key integrations (picker falls back to contact owners).
+   */
+  handoffAes?: FlyerAeDirectoryEntry[];
   /**
    * Registry feature flag. When true, LO/OM audience rules and LO-scoped lists apply.
    * Missing/false → classic handoff scope only.
