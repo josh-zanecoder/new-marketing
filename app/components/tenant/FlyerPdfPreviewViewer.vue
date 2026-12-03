@@ -10,7 +10,7 @@ const props = defineProps<{
 const flyerIdRef = toRef(props, 'flyerId')
 const activeRef = toRef(props, 'active')
 const fileUrlRef = toRef(props, 'fileUrl')
-const { pages, pending, failed, progressLabel } = useFlyerPdfPreviewPages(
+const { pages, pending, failed, errorMessage, progressLabel, reload } = useFlyerPdfPreviewPages(
   flyerIdRef,
   activeRef,
   fileUrlRef
@@ -39,9 +39,18 @@ const { pages, pending, failed, progressLabel } = useFlyerPdfPreviewPages(
 
     <div
       v-else-if="failed"
-      class="flex flex-1 items-center justify-center px-4 text-center text-sm text-slate-500"
+      class="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center"
+      role="alert"
     >
-      Preview unavailable for this PDF.
+      <p class="text-sm font-semibold text-slate-700">Preview unavailable for this PDF.</p>
+      <p v-if="errorMessage" class="max-w-md text-xs text-slate-500">{{ errorMessage }}</p>
+      <button
+        type="button"
+        class="mt-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50"
+        @click="reload"
+      >
+        Try again
+      </button>
     </div>
 
     <div

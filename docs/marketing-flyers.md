@@ -8,9 +8,12 @@ Tenant tab for flyer images grouped by **Template categories** (same categories 
 | --- | --- |
 | `marketing:flyers:read` | Show the **Marketing Flyers** tab and list |
 | `marketing:flyers:add` | Upload/add flyers |
+| `marketing:flyers:edit` | Edit AE info on a flyer and view / edit / switch its revision history |
 | `marketing:flyers:delete` | Delete flyers |
 
-Handoff JWT filtering includes all three codes. Firebase / legacy sessions without a CRM permission snapshot keep full access.
+`edit` gates the card **Edit AE info** and **History** buttons, every history-row action (View, Print, Edit, Use this version), the AE directory used by the editor, and `GET …/print?revision=n` (`resolveFlyerPrintPermission`). Printing the version in use stays on `read`. Server enforcement is in `requireMarketingFlyersPermission`; FE flag is `canEditFlyers` (`resolveMarketingFlyersAccess`). Existing CRM roles do **not** get `edit` automatically: a superadmin must tick it in the role editor (see CRM `docs/marketing-flyers-permissions.md`).
+
+Handoff JWT filtering includes all four codes. Firebase / legacy sessions without a CRM permission snapshot keep full access.
 
 ### Seed / rollout (CRM backend)
 
@@ -54,7 +57,7 @@ Admin → tenant detail → **Deleted flyers** tab (same pattern as Deleted temp
 | `DELETE` | `/api/v1/admin/tenants/:tenantId/flyers/:id` | Delete forever |
 | `GET` | `/api/v1/admin/tenants/:tenantId/flyers/:id/file` | Binary for trash PDF preview |
 
-Files are stored in GCS under `custom-marketing/{tenant}/flyers/…` with `Content-Disposition: inline` so PDF/images open in-browser for print.
+Files are stored in GCS under `custom-marketing/{tenant}/flyers/…` with `Content-Disposition: inline` so PDF/images open in-browser for print. File responses (`/file`, `/print`, admin `/file`) build `Content-Disposition` with `buildInlineContentDisposition` (ASCII fallback `filename` + UTF-8 `filename*`), so flyer names with em dashes, accents or quotes no longer crash with `Invalid character in header content` (test: `shared/utils/__tests__/buildInlineContentDisposition.test.ts`).
 
 ### Allowed uploads
 
@@ -63,9 +66,9 @@ Files are stored in GCS under `custom-marketing/{tenant}/flyers/…` with `Conte
 | Images | `image/png`, `image/jpeg`, `image/gif`, `image/webp` |
 | PDF | `application/pdf` |
 
-Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** via `pdfjs-dist` (same-origin `GET /api/v1/tenant/flyers/:id/file`). Category chip on the thumbnail (click to filter); distinct **Print** / **View** / **Delete**. `fileName` stores the original upload name when provided.
+Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** via `pdfjs-dist` at 1400 px / JPEG 0.95 (`shared/constants/flyerPdfThumbnail.ts`), and the View / AE editor pages render as **lossless PNG** at up to 3000 px, max 4 px per PDF point (`flyerPdfPreview.ts`), so text stays crisp on high-DPI screens and when zooming (same-origin `GET /api/v1/tenant/flyers/:id/file`). Category chip on the thumbnail (click to filter); distinct **Print** / **View** / **Delete**. `fileName` stores the original upload name when provided.
 
-**View** opens an in-app preview modal (images as-is; PDFs rendered with `pdfjs-dist` pages — no browser PDF toolbar). **Print**: PDFs open the same-origin file URL in a new tab and trigger native print; **images** print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers (raw image tabs would). Allow pop-ups if print does nothing.
+**View** opens an in-app preview modal (images as-is, or the stamped PDF when AE info is placed; PDFs rendered with `pdfjs-dist` pages — no browser PDF toolbar). **Print** (dark button, matching the CRM Doc Request Download button): PDFs open a Doc-Request-style **print preview modal** (`FlyerPrintPreviewModal`, state in `useFlyerPrintPreview.ts`) that embeds the PDF in an `<iframe>`, so the browser's viewer controls (page numbers, zoom, print) work in-page with **Print** (prints inside the viewer) and **Download** actions in the header. Image flyers without AE info keep the marginless HTML print sheet in a new tab (no date/URL chrome); **images** print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers (raw image tabs would). Allow pop-ups if print does nothing.
 
 ### HTTP API
 
@@ -98,13 +101,103 @@ Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** v
 
 Deep-link filter: `/tenant/flyers?category=<id>` or `?category=uncategorized`. Empty categories are hidden from the gallery sections (filter dropdown still lists all Template categories). Admin trash: `/admin/tenants/:dbName?tab=deletedFlyers`.
 
+## AE info on PDF and image flyers (edited versions)
+
+PDF flyers and **PNG / JPEG image flyers** can carry **AE info placements**: where to print an **AE name**, **contact number** and **email**. The uploaded file is **never modified**. Each save in the editor creates a new **edited version** (layout + whose info); the stamped copy is built at print time.
+
+| Piece | Detail |
+| --- | --- |
+| Whose info | Chosen **in the editor** per version (not at print): **Whoever prints it** (default), **A specific AE**, or **Type it in**. Print never asks. The name/number/email fields are **editable for every option**: they start from the values showing (your own, or the picked AE's) and editing any of them saves the version as **Type it in** with exactly those values (`editFlyerAeSelectionValue` in `flyerAePrintSelection.ts`) — the directory/session values are never overwritten. Contact numbers always show and print in **US format `(123) 123-1234`** (`shared/utils/formatUsPhoneNumber.ts`, progressive while typing; **US numbers only — capped at 10 digits**, extra digits are dropped as you type, a leading `1` / `+1` is removed; also enforced server-side for typed values in `normalizeFlyerAePrintRequest`) |
+| Missing values | A field with no value (e.g. no phone on file) is skipped; no placeholder is printed |
+| Storage | `flyers.aePlacements[]` + `flyers.aeSource` = version in use; `aeRevisions[]` = history (max 50, oldest first); `aeCurrentRevision` (`0` = Original, `null` = legacy → derived). Placement: `field`, `page` (0-based), `x`/`y`/`width` (fractions, top-left origin), `fontSize` (pt), `color`, `align`, `bold`, `font` (TipTap label id; legacy `sans`/`serif`/`mono` normalized) |
+| Editor | Gallery card **Edit AE info** (PDF, PNG, JPEG; `marketing:flyers:edit`) → `FlyerAeEditorModal`. Top of the side panel: **Whose info goes on this flyer?** (`FlyerAeSourcePanel`). The flyer shows the real values that will print (your own for "Whoever prints it"; sample text at 50% for empty fields). Drag chips onto pages, move, resize width, remove, style. **Save** is disabled until the source is complete (AE picked / one value typed) |
+| Alignment guides | While dragging, a field snaps (within 6 px) to the **page center / middle** and to other fields' edges or centers on the same page. The selected field shows labeled lines: **pink dashed** = lined up with the page ("Page center" = centered left-to-right, "Page middle" = centered top-to-bottom), **blue** = "Lined up with <field>". Same-size fields in a row show one middle line. Hold **Alt** to place freely. Pure logic in `shared/utils/flyerAeAlignment.ts`; `useFlyerAeAlignment.ts` + `FlyerAeAlignmentGuides.vue` |
+| View errors | The preview only keeps the newest load (no blank panel when the URL changes mid-render) and shows the server reason + **Try again** on failure (`readFlyerFileErrorMessage.ts`). A 502 "Could not download file from GCS." locally means expired Google credentials: run `gcloud auth application-default login`. The Original's `/file` response is browser-cached for 5 min, so it can keep working while edited views (`/print`, `no-store`) fail |
+| Fonts | Same 40 labels as the custom marketing TipTap editor. Each maps to a bundled **OFL look-alike** (`server/assets/flyer-fonts/*.woff`, latin 400/700, `OFL.txt` + `NOTICE.txt`) so the editor preview (`@font-face` from `/flyer-fonts/:file`) matches the printed PDF |
+| Stamping | `pdf-lib` + `@pdf-lib/fontkit` (`stampFlyerAeOnPdf.ts`): subset-embeds only fonts in use (`flyerAeFontEmbedder.ts`), metric-based baseline (`flyerAeFontMetrics.ts`), shrinks to fit, honors rotation + crop box. Saves with **`useObjectStreams: false`** — the default object-stream save writes an incrementally updated Catalog (e.g. `5 1 obj` from a ReportLab + C2PA embedded-file update) as generation 0 while the trailer still points at generation 1, and pdf.js then renders Edited v1/v2 **blank white** while the Original (`/file`, untouched) still shows. Regression test: `stampFlyerAeOnPdf.test.ts` "keeps incrementally updated PDFs readable" |
+| Source badge | When the version in use has AE fields, the card shows a second badge on the same row as the flyer name (right-aligned, truncated) with the **Whose info goes on this flyer?** option saved with it: **Whoever prints it**, **A specific AE: {name}** or **Type it in: {name}** (`flyerAeSourceBadgeLabel`, `FlyerAeSourceBadge.vue`). It follows the version in use, so switching versions updates it |
+| Badge guide | A collapsed **What do the badges on my flyers mean?** accordion (`FlyerBadgeGuide.vue`, state in `useFlyerBadgeGuide.ts`, copy in `shared/constants/flyerBadgeGuideCopy.ts`) sits above the gallery when there are flyers. It is a real button (`aria-expanded` / `aria-controls`) that animates open and closed (height via a `grid-template-rows` 0fr/1fr transition, fading content, rotating chevron; no animation under `prefers-reduced-motion`), with the two groups side by side on wide screens. The app has no component test setup (vitest covers `server/` and `shared/` only), so only the copy is unit-tested It explains Original vs Edited vN, the three "whose info" badges, and what no second badge means. The source badge also has a hover hint with the same plain-language meaning |
+| Versions | Card badge **Original** / **Edited vN**; **History** button opens `FlyerVersionHistoryModal`: every row has the same buttons — View, Print, **Edit** and **Use this version** (the History button and all its actions need `marketing:flyers:edit`) (with confirm) or a disabled **In use** button on the current version. Saving with no fields switches back to the Original (history kept). Legacy placements show as v1 |
+| Edit any version | **Edit** on a history row (Original included, which starts empty) closes the history, loads that version's placements **and** whose info (`GET …/ae-version?revision=n`, `loadFlyerAeVersion.ts`) and opens the editor on it (`FlyerAeEditorModal` prop `base`, note "Starting from Edited vN…"). **Save** always adds a **new** version and puts it in use — the edited one stays in the history. If the saved layout + whose info is identical to an existing version (e.g. nothing changed), that version is put in use instead of adding a duplicate (`buildFlyerAeSaveUpdate`) |
+| Image flyers | PNG / JPEG use the same editor, save, history, View and Print. The image is **one page** on a fixed **612 pt wide** page with the image's aspect ratio (`FLYER_AE_IMAGE_PAGE_WIDTH_PT`, `flyerAeImagePageSize`), so field sizes (pt) mean the same in the editor and in print. `GET …/print` embeds the image in a one-page PDF (`flyerImageToPdf.ts`, `pdf-lib` `embedPng` / `embedJpg`), stamps it with `stampFlyerAeOnPdf`, and responds **`application/pdf`** (file name `.pdf`) — so View uses the PDF viewer and Print opens the native PDF print (`FlyerPreviewModal` prop `fileUrlIsPdf`). The Original of an image is still shown / printed as the image itself. JPEGs rotated by EXIF orientation are rejected on save (422, "Re-save it as a normal JPG or PNG") because PDF embedding ignores EXIF and they would print sideways |
+| Limits | PDF, PNG and JPEG only (**GIF / WebP flyers have no AE editor** — pdf-lib cannot decode them); one placement per field; encrypted/damaged PDFs and unreadable images rejected on save (422) |
+
+| Source | Where values come from | Trust |
+| --- | --- | --- |
+| `self` | Session of **whoever prints** (`resolveFlyerAeValuesFromAuth`), resolved at print time | Server-side only |
+| `ae` | Distinct CRM **contact owners** in tenant `contacts`, filtered by the **same owner scope as Contacts** (`mergeTenantOwnerEmailScopeFilter`) of the **saver**. Client sends only `aeEmail`; server re-resolves in scope (404 if out of scope) and snapshots the values on the version | Server-side lookup |
+| `manual` | Typed by the saver; control chars stripped, single line, max 120 chars, at least one value; snapshotted on the version | User text |
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `PUT` | `/api/v1/tenant/flyers/:id/ae-placements` body `{ placements, source }` (`source`: `{ source: 'self' }` / `{ source: 'ae', aeEmail }` / `{ source: 'manual', values }`) → version state; 400 bad body, 404 AE out of scope | edit |
+| `PUT` | `/api/v1/tenant/flyers/:id/ae-current-revision` body `{ revision }` (`0` = Original) → version state; 404 unknown version | edit |
+| `GET` | `/api/v1/tenant/flyers/:id/ae-version[?revision=n]` → `{ revision, aePlacements, aeSource }` of version `n` (`0` = Original, empty; omitted = in use), to start the editor from it; 400 bad revision, 404 unknown | edit |
+| `GET` | `/api/v1/tenant/flyers/:id/print[?revision=n]` → stamped copy of the version in use (or `n`), `private, no-store`; PNG / JPEG with fields come back as a stamped **PDF**; 400 bad revision, 404 unknown | read (version in use) / edit (`?revision=n`) |
+| `GET` | `/api/v1/tenant/flyers/ae-directory` → `{ self, aes: [{ email, name, phone }] }` (max 500, excludes self, `private, no-store`) | edit | Each picker row shows an **AE** badge pinned to the right of the row so the badges align (every entry in the directory is an Account Executive by definition). The editor modal is `max-w-7xl` with a 23rem side panel so the flyer page has more room. AEs come from two sources merged by `mergeFlyerAeDirectoryEntries` (handoff wins per field): the CRM handoff **`aes` claim** (CRM tenant users in the launcher's scope, with real name / phone — see `docs/tenant-handoff-authentication.md`; `auth.handoffAes`) and contact owners found on tenant contacts in the same owner scope (fills gaps; the only source on legacy sessions or older CRM builds). A CRM user who owns no contacts still appears via the handoff. A picked AE is re-resolved server-side on save from the same two sources, never trusted from the client. When neither source has a name it is derived from the email local part (`hans.archer@…` → **Hans Archer**, `flyerAeDirectoryDisplayName.ts`) instead of printing the raw email as the AE name. Handoff AEs are capped at 30 and only refresh when the user launches Marketing from the CRM again. The picked AE's values (name, phone, email) prefill the editor form and can be edited — editing switches the saved version to **Type it in**. No synced owner phone means the phone field starts empty and the flyer box only shows a faded sample, which never prints
+| `GET` | `/flyer-fonts/:file` (allowlisted bundled WOFF files, long cache) | public |
+
+Version state on flyer rows / responses: `aePlacements`, `aeSource`, `aeCurrentRevision`, `aeRevisions: [{ revision, savedAt, savedBy, fieldCount, aeFor }]`.
+
+Data lives in the **tenant** DB (`flyers`, `contacts`); no main-DB sync. Printing is read-only.
+
+| Piece | Path |
+| --- | --- |
+| Constants / copy | `shared/constants/{flyerAeAlignment,flyerAePlacement,flyerAeFont,flyerAeEditorCopy,flyerAeImagePage,flyerAePrintSource,flyerAePrintCopy,flyerAeRevision,flyerVersionHistoryCopy}.ts` |
+| Types | `shared/types/{flyerAePlacement,flyerAePrint,flyerAeSource,flyerAeRevision}.ts` |
+| Shared utils | `normalizeFlyerAePlacements`, `normalizeFlyerAePrintRequest`, `flyerAePrintSelection`, `flyerAeSource`, `editFlyerAePlacements`, `buildDefaultFlyerAePlacement`, `flyerAeFont{Face,Css,Groups}`, `parseFlyerAeRevision`, `flyerAeVersionLabel`, `flyerAePlacementsEqual`, `mergeFlyerAeVersionState`, `buildFlyerVersionHistoryRows`, `flyerAePrintNeeds`, `flyerAeImagePage`, `renameFlyerFileForMime`, `flyerUpload` (`isFlyerAeEditableMime`), `flyerFileUrl`, `flyerPrint` |
+| Server | `server/utils/flyer/{stampFlyerAeOnPdf,flyerAeFontEmbedder,flyerAeFontMetrics,loadFlyerAeFontFile,buildFlyerPrintBinary,flyerImageToPdf,readJpegExifOrientation,getFlyerAePageCount,loadFlyerAeVersion,respondWithFlyerPrint,saveFlyerAePlacements,resolveFlyerAeValues,resolveFlyerAeSourceForSave,resolveFlyerAeVersionValues,flyerAeRevisionHistory,buildFlyerAeVersionUpdate,serializeFlyerAeVersionState,flyerAeRevisionAuthor,parseFlyerAeRevisionParam,setFlyerAeCurrentRevision,loadActiveFlyerDoc,flyerAeDirectoryPipeline,queryFlyerAeDirectory,mergeFlyerAeDirectoryEntries,flyerAeDirectoryDisplayName}.ts`, `server/utils/auth/parseHandoffAes.ts`; routes `flyers/[id]/{print.get,ae-placements.put,ae-current-revision.put,ae-version.get}.ts`, `flyers/ae-directory.get.ts`, `server/routes/flyer-fonts/[file].get.ts` |
+| Editor UI | `FlyerAeEditorModal.vue`, `FlyerAeSourcePanel.vue`, `FlyerAePrintSourceOptions.vue`, `FlyerAeDirectoryPicker.vue` (+ skeleton), `FlyerAeManualValuesForm.vue`, `FlyerAeEditorDocument.vue`, `FlyerAeFieldBox.vue`, `FlyerAeFieldPalette.vue`, `FlyerAeFieldStylePanel.vue`, `FlyerAeFontPicker.vue`, `FlyerAeFontSizeControl.vue`; logic in `useFlyerAeEditor.ts`, `useFlyerAeSourceSelection.ts`, `useFlyerAeDirectory.ts`, `useFlyerAeDrag.ts`, `useFlyerAeFontPicker.ts`, `useFlyerAeFontFaces.ts`, `useFlyerAeEditorLauncher.ts`; page loading (PDF pages or the single image page) in `app/utils/loadFlyerAeEditorPages.ts` |
+| Version UI | `FlyerVersionBadge.vue`, `FlyerVersionHistoryModal.vue`, `FlyerVersionHistoryRow.vue`; logic in `useFlyerVersionHistory.ts`, `useFlyerPrintLauncher.ts` |
+| Drag helpers | `shared/utils/flyerAeDragPayload.ts`, `shared/utils/resolveFlyerAePagePoint.ts` |
+
 ## Tests
 
 ```bash
 cd new-marketing
 npm run test -- \
+  shared/constants/__tests__/flyerAePlacement.test.ts \
+  shared/constants/__tests__/flyerAeFont.test.ts \
+  shared/constants/__tests__/flyerAePrintSource.test.ts \
+  shared/utils/__tests__/normalizeFlyerAePlacements.test.ts \
+  shared/utils/__tests__/normalizeFlyerAePrintRequest.test.ts \
+  shared/utils/__tests__/flyerAePrintSelection.test.ts \
+  shared/utils/__tests__/formatUsPhoneNumber.test.ts \
+  shared/utils/__tests__/editFlyerAePlacements.test.ts \
+  shared/utils/__tests__/flyerAeDragPayload.test.ts \
+  shared/utils/__tests__/resolveFlyerAePagePoint.test.ts \
+  shared/utils/__tests__/flyerPdfPageCoordinates.test.ts \
+  shared/utils/__tests__/flyerAeEditorStyle.test.ts \
+  server/utils/flyer/__tests__/stampFlyerAeOnPdf.test.ts \
+  server/utils/flyer/__tests__/buildFlyerPrintBinary.test.ts \
+  server/utils/flyer/__tests__/resolveFlyerAeValues.test.ts \
+  server/utils/flyer/__tests__/resolveFlyerAeSourceForSave.test.ts \
+  server/utils/flyer/__tests__/buildFlyerAeVersionUpdate.test.ts \
+  server/utils/flyer/__tests__/loadFlyerAeVersion.test.ts \
+  server/utils/flyer/__tests__/flyerImageToPdf.test.ts \
+  server/utils/flyer/__tests__/readJpegExifOrientation.test.ts \
+  shared/utils/__tests__/flyerAeImagePage.test.ts \
+  shared/utils/__tests__/buildInlineContentDisposition.test.ts \
+  shared/utils/__tests__/renameFlyerFileForMime.test.ts \
+  server/utils/flyer/__tests__/flyerAeFontMetrics.test.ts \
+  shared/utils/__tests__/flyerAeSource.test.ts \
+  shared/utils/__tests__/flyerVersionHistory.test.ts \
+  shared/utils/__tests__/flyerAeAlignment.test.ts \
+  shared/constants/__tests__/flyerAeAlignment.test.ts \
+  shared/utils/__tests__/readFlyerFileErrorMessage.test.ts \
+  shared/utils/__tests__/flyerAeFontFace.test.ts \
+  shared/utils/__tests__/flyerAeFontCss.test.ts \
+  shared/utils/__tests__/flyerAeFontGroups.test.ts \
+  server/utils/flyer/__tests__/flyerAeDirectory.test.ts \
   shared/constants/__tests__/marketingFlyersPermissions.test.ts \
   shared/utils/__tests__/marketingFlyersAccess.test.ts \
+  shared/utils/__tests__/resolveFlyerPrintPermission.test.ts \
+  shared/utils/__tests__/flyerAeSourceBadgeLabel.test.ts \
+  server/utils/auth/__tests__/parseHandoffAes.test.ts \
+  server/utils/auth/__tests__/marketingHandoffAesClaim.test.ts \
+  server/utils/flyer/__tests__/mergeFlyerAeDirectoryEntries.test.ts \
+  server/utils/flyer/__tests__/flyerAeDirectoryDisplayName.test.ts \
+  shared/constants/__tests__/flyerBadgeGuideCopy.test.ts \
   shared/utils/__tests__/normalizeFlyerName.test.ts \
   shared/utils/__tests__/formatFlyerFileSize.test.ts \
   shared/utils/__tests__/sanitizeFlyerOriginalFileName.test.ts \
@@ -113,6 +206,7 @@ npm run test -- \
   shared/constants/__tests__/flyerPdfPreview.test.ts \
   shared/utils/__tests__/flyerUpload.test.ts \
   shared/utils/__tests__/flyerPrint.test.ts \
+  shared/constants/__tests__/flyerPrintPreviewCopy.test.ts \
   shared/utils/__tests__/buildFlyerImagePrintHtml.test.ts \
   shared/utils/__tests__/flyerFileUrl.test.ts \
   shared/constants/__tests__/flyerUploadCopy.test.ts \

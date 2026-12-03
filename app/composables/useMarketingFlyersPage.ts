@@ -1,7 +1,8 @@
 import { readFlyerFileAsDataUrl } from '~/utils/readFlyerFileAsDataUrl'
 import type { TenantEmailTemplateCategoryRow } from '~/composables/useTenantMarketingApi'
 import type { TenantFlyerRow } from '~/composables/useFlyerApi'
-import { openFlyerForPrint } from '~~/shared/utils/flyerPrint'
+import { buildFlyerPrintFileUrl } from '~~/shared/utils/flyerFileUrl'
+import { flyerHasAeInfo } from '~~/shared/utils/flyerAePrintNeeds'
 import {
   EMAIL_TEMPLATE_CATEGORIES_MANAGE_PATH,
   FLYER_CATEGORY_QUERY_KEY,
@@ -37,7 +38,7 @@ export function useMarketingFlyersPage() {
   const toast = useAppToast()
   const flyerApi = useFlyerApi()
   const marketingApi = useTenantMarketingApi()
-  const { canReadFlyers, canAddFlyers, canDeleteFlyers } = useMarketingFlyersPermissions()
+  const { canReadFlyers, canAddFlyers, canEditFlyers, canDeleteFlyers } = useMarketingFlyersPermissions()
 
   const pending = ref(true)
   const uploadPending = ref(false)
@@ -56,6 +57,14 @@ export function useMarketingFlyersPage() {
 
   const flyers = ref<TenantFlyerRow[]>([])
   const categories = ref<TenantEmailTemplateCategoryRow[]>([])
+  const {
+    aeEditorOpen,
+    aeEditorFlyer,
+    aeEditorBase,
+    openAeEditor,
+    closeAeEditor,
+    onAeVersionChanged
+  } = useFlyerAeEditorLauncher(flyers, canEditFlyers)
 
   const flyerName = ref('')
   const selectedCategoryId = ref('')
@@ -256,22 +265,15 @@ export function useMarketingFlyersPage() {
     previewFlyer.value = null
   }
 
-  function printFlyer(row: {
-    id: string
-    imageUrl: string
-    name?: string
-    contentType?: string
-  }) {
-    const ok = openFlyerForPrint({
-      flyerId: row.id,
-      url: row.imageUrl,
-      name: row.name,
-      contentType: row.contentType
-    })
-    if (!ok) {
-      toast.error('Could not open the print dialog. Allow pop-ups and try again.')
-    }
-  }
+  /** Preview shows the stamped copy when AE info is placed, so it matches what prints. */
+  const previewFileUrl = computed(() => {
+    const row = previewFlyer.value
+    return row && flyerHasAeInfo(row) ? buildFlyerPrintFileUrl(row.id) : undefined
+  })
+  /** The stamped copy is a PDF even for image flyers. */
+  const previewFileIsPdf = computed(() => Boolean(previewFileUrl.value))
+
+  const { printFlyer, printPreview } = useFlyerPrintLauncher()
 
   function requestDeleteFlyer(row: { id: string; name: string }) {
     if (!canDeleteFlyers.value || deleteConfirmLoading.value) return
@@ -314,6 +316,7 @@ export function useMarketingFlyersPage() {
   return {
     canReadFlyers,
     canAddFlyers,
+    canEditFlyers,
     canDeleteFlyers,
     pending,
     uploadPending,
@@ -322,6 +325,14 @@ export function useMarketingFlyersPage() {
     addModalOpen,
     previewOpen,
     previewFlyer,
+    previewFileUrl,
+    previewFileIsPdf,
+    aeEditorOpen,
+    aeEditorFlyer,
+    aeEditorBase,
+    openAeEditor,
+    closeAeEditor,
+    onAeVersionChanged,
     loadError,
     formError,
     flyers,
@@ -349,6 +360,7 @@ export function useMarketingFlyersPage() {
     openFlyerPreview,
     closeFlyerPreview,
     printFlyer,
+    printPreview,
     flyerToDelete,
     deleteModalMessage,
     deleteConfirmLoading,

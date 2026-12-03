@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_CONTACT_OWNER_EMAILS_IN_SESSION } from "@server/constants/contactOwnerScope.constants";
+import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
 import { normalizeHandoffCrmAppUrl } from "./normalizeHandoffCrmAppUrl";
+import { parseHandoffAes } from "./parseHandoffAes";
 
 const DEFAULT_HANDOFF_ISS = "marketing-tenant";
 const DEFAULT_HANDOFF_AUD = "new-marketing";
@@ -55,6 +57,8 @@ export type HandoffParseResult = {
   crmAppUrl?: string;
   allowedOwnerEmails?: string[];
   tenantWideContacts?: true;
+  /** AEs the CRM says this user may print flyers for (`aes` claim). */
+  aes?: FlyerAeDirectoryEntry[];
 };
 
 export function parseMarketingHandoffToken(token: string): HandoffParseResult {
@@ -136,6 +140,8 @@ export function parseMarketingHandoffToken(token: string): HandoffParseResult {
     permissions = [...set];
   }
 
+  const aes = parseHandoffAes(payload.aes);
+
   return {
     apiKey,
     marketingTenantId: sub,
@@ -143,6 +149,7 @@ export function parseMarketingHandoffToken(token: string): HandoffParseResult {
     ...(permissions ? { permissions } : {}),
     ...(tenantWideContacts ? { tenantWideContacts } : {}),
     ...(allowedOwnerEmails ? { allowedOwnerEmails } : {}),
+    ...(aes.length ? { aes } : {}),
   };
 }
 
