@@ -10,7 +10,12 @@ import type {
 } from '@server/types/tenant/campaignStatusRule.model'
 import { marketingAudienceOwnerEmailsFromAuth } from '@server/utils/auth/marketingAudienceFromAuth'
 import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilter'
-import { statusRuleCampaignBlockReason } from '~~/shared/campaignStatusRules'
+import {
+  findStatusRuleConflict,
+  statusRuleCampaignBlockReason,
+  type StatusRuleConflictCandidate
+} from '~~/shared/campaignStatusRules'
+import { loadEnabledStatusRules } from '@server/utils/campaignStatusRules/statusRuleLoader'
 
 /**
  * Rules a session may see/change: tenant-wide sessions see all; an owner-scoped session (a loan
@@ -117,6 +122,20 @@ export async function prepareEnrollCampaign(
   if (!campaign) throw createError({ statusCode: 404, message: 'Campaign not found' })
   const blocked = statusRuleCampaignBlockReason(campaign)
   if (blocked) throw createError({ statusCode: 400, message: blocked })
+}
+
+/**
+ * Refuses a rule that could never do anything next to another running rule (see
+ * `findStatusRuleConflict`), with a message that names the other rule. Only checked for a rule that
+ * is, or is being turned, ON: a paused rule does nothing, so it can be saved freely.
+ */
+export async function assertNoStatusRuleConflict(
+  conn: Connection,
+  candidate: StatusRuleConflictCandidate
+): Promise<void> {
+  if (!candidate.enabled) return
+  const conflict = findStatusRuleConflict(candidate, await loadEnabledStatusRules(conn))
+  if (conflict) throw createError({ statusCode: 409, message: conflict.message })
 }
 
 /** Keeps only campaign ids the caller can see (used for an exclude rule's "selected" scope). */

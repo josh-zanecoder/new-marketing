@@ -231,6 +231,108 @@ export function findExcludingRule<T extends StatusRuleLite>(
   return null
 }
 
+function ownerScopesOverlap(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined
+): boolean {
+  const clean = (list: readonly string[] | undefined) =>
+    (list ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean)
+  const x = clean(a)
+  const y = clean(b)
+  // An empty owner scope means "every contact", which overlaps with any other scope.
+  if (!x.length || !y.length) return true
+  return x.some((email) => y.includes(email))
+}
+
+/**
+ * True when EVERY status the `covered` tokens stand for is also stood for by the `by` tokens.
+ * A group covers its own statuses; a specific status never covers a whole group. So an exclude
+ * rule on one specific status only carves a piece out of an enroll rule on its group, while an
+ * exclude rule on the whole group (or the same status) leaves that enroll rule nothing to add.
+ */
+export function statusTokensFullyCovered(
+  covered: readonly string[],
+  by: readonly string[]
+): boolean {
+  let any = false
+  for (const token of covered) {
+    const parsed = parseStatusRuleToken(token)
+    if (!parsed) continue
+    any = true
+    if (parsed.type === 'category') {
+      const sameGroup = by.some((t) => {
+        const p = parseStatusRuleToken(t)
+        return p?.type === 'category' && p.key === parsed.key
+      })
+      if (!sameGroup) return false
+    } else if (!loanStatusKeyMatchesStatusRuleTokens(parsed.key, by)) {
+      return false
+    }
+  }
+  return any
+}
+
+export type StatusRuleConflictCandidate = StatusRuleLite & { name?: string }
+export type StatusRuleConflict = { ruleId: string; ruleName: string; message: string }
+
+/**
+ * A rule that contradicts another enabled rule, so it must not be saved. An enroll rule and a
+ * remove rule contradict when the remove rule covers ALL of the enroll rule's statuses and
+ * reaches its campaign: either it lists that campaign, or it is set to "every campaign". (The
+ * engine keeps an enroll rule's own campaign out of an "every campaign" remove rule, so such a
+ * pair silently does nothing: the remove rule says "every campaign" but removes nobody from it.)
+ * Not conflicts: a remove rule on ONE specific status only carves that status out of a
+ * group-wide enroll rule, and rules about other statuses, campaigns or loan officers.
+ * A paused candidate never conflicts (it does nothing).
+ */
+export function findStatusRuleConflict(
+  candidate: StatusRuleConflictCandidate,
+  others: ReadonlyArray<StatusRuleConflictCandidate & { name: string }>
+): StatusRuleConflict | null {
+  if (!candidate.enabled) return null
+  const rivals = others.filter((o) => o.enabled && o.id !== candidate.id)
+
+  if (candidate.kind === 'enroll' && candidate.campaignId) {
+    const campaignId = String(candidate.campaignId)
+    for (const other of rivals) {
+      if (other.kind !== 'exclude') continue
+      const everyCampaign = other.campaignScope !== 'selected'
+      if (!everyCampaign && !(other.campaignIds ?? []).map(String).includes(campaignId)) continue
+      if (!ownerScopesOverlap(candidate.contactOwnerEmails, other.contactOwnerEmails)) continue
+      if (!statusTokensFullyCovered(candidate.statuses, other.statuses)) continue
+      return {
+        ruleId: other.id,
+        ruleName: other.name,
+        message: everyCampaign
+          ? `This conflicts with the remove rule "${other.name}", which keeps the same contacts out of every campaign. Change that remove rule to "Only the ones I choose" (without this campaign) first.`
+          : `This rule would never add anyone: the remove rule "${other.name}" keeps these contacts out of this campaign. Pick another campaign, or change that remove rule first.`
+      }
+    }
+  }
+
+  if (candidate.kind === 'exclude') {
+    const everyCampaign = candidate.campaignScope !== 'selected'
+    const blocked = new Set((candidate.campaignIds ?? []).map(String))
+    if (everyCampaign || blocked.size) {
+      for (const other of rivals) {
+        if (other.kind !== 'enroll' || !other.campaignId) continue
+        if (!everyCampaign && !blocked.has(String(other.campaignId))) continue
+        if (!ownerScopesOverlap(candidate.contactOwnerEmails, other.contactOwnerEmails)) continue
+        if (!statusTokensFullyCovered(other.statuses, candidate.statuses)) continue
+        return {
+          ruleId: other.id,
+          ruleName: other.name,
+          message: everyCampaign
+            ? `This conflicts with the enroll rule "${other.name}", which adds the same contacts to a campaign. Choose "Only the ones I choose" and leave that campaign out, or change the enroll rule first.`
+            : `This rule would stop the enroll rule "${other.name}" from adding anyone to its campaign. Leave that campaign out of your choices, or change the enroll rule first.`
+        }
+      }
+    }
+  }
+
+  return null
+}
+
 /**
  * Whether a contact counts as having ENTERED an enroll rule's status: it changed to that status
  * after the rule was turned on (or the rule explicitly includes people already in the status).

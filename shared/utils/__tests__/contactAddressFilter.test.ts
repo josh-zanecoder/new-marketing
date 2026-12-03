@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   contactAddressFilterOptions,
   contactAddressValues,
-  contactMatchesAddressFilter
+  contactMatchesAddressFilter,
+  contactAddressTextMatches
 } from '../contactAddressFilter'
 
 const rows = [
@@ -20,6 +21,34 @@ describe('contactAddressValues', () => {
 
   it('ignores blanks and whitespace', () => {
     expect(contactAddressValues({ address: { zip: '   ' } }, 'zip')).toEqual([])
+  })
+})
+
+describe('contactAddressTextMatches (City and Address)', () => {
+  const row = {
+    address: { street: '12 Oak Lane', city: 'Dallas', state: 'TX', zip: '75001' },
+    loanPropertyAddress: { street: '99 Pine Road', city: 'Plano', state: 'TX', zip: '75024' }
+  }
+
+  it('matches city on the contact address or the loan property address, any case', () => {
+    expect(contactAddressTextMatches(row, 'city', 'dallas')).toBe(true)
+    expect(contactAddressTextMatches(row, 'city', 'PLANO')).toBe(true)
+    expect(contactAddressTextMatches(row, 'city', 'Austin')).toBe(false)
+  })
+
+  it('matches part of a street, so a partial address finds the contact', () => {
+    expect(contactAddressTextMatches(row, 'street', 'oak')).toBe(true)
+    expect(contactAddressTextMatches(row, 'street', '99 pine')).toBe(true)
+    expect(contactAddressTextMatches(row, 'street', 'Elm')).toBe(false)
+  })
+
+  it('empty or spaces-only text lets every row through', () => {
+    expect(contactAddressTextMatches({}, 'street', '')).toBe(true)
+    expect(contactAddressTextMatches(row, 'city', '   ')).toBe(true)
+  })
+
+  it('a contact with no address never matches a typed value', () => {
+    expect(contactAddressTextMatches({ address: null }, 'city', 'Dallas')).toBe(false)
   })
 })
 

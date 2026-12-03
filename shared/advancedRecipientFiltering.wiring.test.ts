@@ -170,7 +170,7 @@ describe('Contacts page: State and ZIP dropdowns', () => {
   it('the list is narrowed by both dropdowns and the page resets when they change', () => {
     expect(page).toContain("contactMatchesAddressFilter(row, 'state', stateFilter.value)")
     expect(page).toContain("contactMatchesAddressFilter(row, 'zip', zipFilter.value)")
-    expect(page).toMatch(/loanStatusFilter, stateFilter, zipFilter\]/)
+    expect(page).toMatch(/loanStatusFilter, stateFilter, cityFilter, zipFilter, addressFilter\]/)
   })
 })
 
@@ -189,6 +189,15 @@ describe('Contacts page: filter bar and the Advanced Recipient Filtering permiss
   it('a tenant without the permission is never filtered by a leftover State / ZIP value', () => {
     expect(page).toContain("allowTenantAdvancedRecipientFiltering.value && stateFilter.value !== 'all'")
     expect(page).toContain("allowTenantAdvancedRecipientFiltering.value && zipFilter.value !== 'all'")
+    // City and Address are typed filters, gated the same way, in broad-to-narrow order.
+    expect(page).toContain("contactAddressTextMatches(row, 'city', cityFilter.value)")
+    expect(page).toContain("contactAddressTextMatches(row, 'street', addressFilter.value)")
+    expect(page).toContain('id="contacts-city-filter"')
+    expect(page).toContain('id="contacts-address-filter"')
+    const order = ['contacts-state-filter', 'contacts-city-filter', 'contacts-zip-filter', 'contacts-address-filter']
+      .map((id) => page.indexOf(`id="${id}"`))
+    expect(order.every((at) => at >= 0)).toBe(true)
+    expect(order.every((at, n) => n === 0 || at > order[n - 1]!)).toBe(true)
   })
 
   it('shows how many filters are active and can clear them all', () => {
@@ -664,5 +673,23 @@ describe('Add contact types permission (superadmin gate, tenant create)', () => 
     expect(page).toContain('@keydown.enter.prevent="submitNewContactType"')
     expect(page).toContain('if (!allowTenantAddContactType.value || newContactTypeSaving.value) return')
     expect(page).toContain('marketingApi.createContactType(name)')
+  })
+})
+
+describe('Contacts page: auto-refresh every minute and when the tab comes back', () => {
+  const page = read('app/pages/tenant/contacts/index.vue')
+  it('re-reads the list on a 60 second timer and on visibility change, and cleans both up', () => {
+    expect(page).toContain('const CONTACTS_AUTO_REFRESH_MS = 60_000')
+    expect(page).toContain('setInterval(() => void autoRefreshContacts(), CONTACTS_AUTO_REFRESH_MS)')
+    expect(page).toContain("document.addEventListener('visibilitychange', onContactsVisibilityChange)")
+    expect(page).toContain('clearInterval(contactsAutoRefreshTimer)')
+    expect(page).toContain("document.removeEventListener('visibilitychange', onContactsVisibilityChange)")
+  })
+  it('never refreshes while a form, detail, save or first load is in progress', () => {
+    const guard = page.slice(page.indexOf('function canAutoRefreshContactsNow'), page.indexOf('async function autoRefreshContacts'))
+    expect(guard).toContain("document.visibilityState !== 'visible'")
+    expect(guard).toContain('pending.value')
+    expect(guard).toContain('addContactOpen.value || viewContactOpen.value || contactFormLoading.value')
+    expect(guard).toContain('addContactSubmitting.value || newContactTypeSaving.value')
   })
 })

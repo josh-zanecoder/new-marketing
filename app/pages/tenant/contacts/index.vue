@@ -154,6 +154,23 @@
         >
           <template #icon><TenantCampaignFilterIcon name="pin" class="h-4 w-4" /></template>
         </TenantFilterSelect>
+        <!-- Order: broad to narrow (state, city, ZIP, then street address). -->
+        <div class="relative min-w-0 max-w-full">
+          <label class="sr-only" for="contacts-city-filter">City</label>
+          <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+            <TenantCampaignFilterIcon name="pin" class="h-4 w-4" />
+          </span>
+          <input
+            id="contacts-city-filter"
+            v-model="cityFilter"
+            type="search"
+            autocomplete="off"
+            placeholder="City"
+            class="h-9 w-36 max-w-full rounded-full pl-9 pr-3.5 text-sm font-medium placeholder:font-medium placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+            :class="cityFilter.trim() ? 'bg-primary-50 text-primary-700 placeholder:text-primary-700' : 'bg-slate-100/80 text-slate-700'"
+            data-testid="contacts-city-filter"
+          >
+        </div>
         <TenantFilterSelect
           id="contacts-zip-filter"
           v-model="zipFilter"
@@ -164,6 +181,22 @@
         >
           <template #icon><TenantCampaignFilterIcon name="hash" class="h-4 w-4" /></template>
         </TenantFilterSelect>
+        <div class="relative min-w-0 max-w-full">
+          <label class="sr-only" for="contacts-address-filter">Street address</label>
+          <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+            <TenantCampaignFilterIcon name="pin" class="h-4 w-4" />
+          </span>
+          <input
+            id="contacts-address-filter"
+            v-model="addressFilter"
+            type="search"
+            autocomplete="off"
+            placeholder="Address"
+            class="h-9 w-44 max-w-full rounded-full pl-9 pr-3.5 text-sm font-medium placeholder:font-medium placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+            :class="addressFilter.trim() ? 'bg-primary-50 text-primary-700 placeholder:text-primary-700' : 'bg-slate-100/80 text-slate-700'"
+            data-testid="contacts-address-filter"
+          >
+        </div>
       </template>
       <button
         v-if="activeFilterCount"
@@ -394,7 +427,7 @@
               :title="loanStatusTitle(row)"
             >
               <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="loanStatusDotClass(row.loanStatusCategory)" />
-              <span class="truncate">{{ row.loanStatus }}</span>
+              <span class="truncate">{{ lendingQbStatusDisplayLabel(row.loanStatus) }}</span>
             </span>
             <span v-else-if="allowTenantAdvancedRecipientFiltering && row.applicationNumber" class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">Loan application</span>
             <span v-else class="text-xs text-slate-400">—</span>
@@ -579,7 +612,7 @@
                     v-if="row.loanStatusCategoryLabel"
                     class="max-w-full truncate pl-1 text-[10px] font-medium leading-tight text-slate-400"
                   >
-                    {{ row.loanStatus }}
+                    {{ lendingQbStatusDisplayLabel(row.loanStatus) }}
                   </span>
                 </div>
                 <span
@@ -1416,6 +1449,7 @@ import { brokerRoleLabels } from '~~/shared/utils/recipientFilterContactField'
 import { activeContactFilterCount } from '~~/shared/utils/contactFilterState'
 import {
   contactAddressFilterOptions,
+  contactAddressTextMatches,
   contactMatchesAddressFilter
 } from '~~/shared/utils/contactAddressFilter'
 import {
@@ -1424,6 +1458,7 @@ import {
   contactMatchesLoanStatusFilter,
   sortContactsByLoanStatus
 } from '~~/shared/utils/contactLoanStatusFilter'
+import { lendingQbStatusDisplayLabel } from '~~/shared/lendingQbStatusCategories'
 import { contactTypeKeyBadgeClass } from '~~/shared/utils/contactTypeBadgeClass'
 import { contactTypeKeyFromLabel } from '~~/shared/utils/contactTypeKey'
 import { normalizeContactCounty, formatContactAddress, formatLoanPropertyAddress } from '~~/shared/utils/contactAddress'
@@ -1901,6 +1936,17 @@ function serverAuthHeaders(): { headers?: HeadersInit } {
 const pending = ref(true)
 const loadError = ref('')
 const data = ref<TenantContactsListPayload | null>(null)
+
+/**
+ * Auto-refresh: re-reads the list every minute while the tab is open, and again when the tab
+ * comes back into view. Skipped while loading, while a contact form or detail is open, and while a
+ * save is running, so nothing the user is looking at or typing gets replaced.
+ */
+const CONTACTS_AUTO_REFRESH_MS = 60_000
+const CONTACTS_AUTO_REFRESH_MIN_GAP_MS = 10_000
+let lastContactsLoadAt = 0
+let contactsAutoRefreshInFlight = false
+let contactsAutoRefreshTimer: ReturnType<typeof setInterval> | null = null
 const searchQuery = ref('')
 /** `'all'`, `'__none__'` (no types), or lowercase contact type key. */
 const contactTypeFilter = ref('all')
@@ -1913,6 +1959,9 @@ const loanStatusFilter = ref('all')
 /** `'all'` or one state / ZIP value from the contacts (address or loan property address). */
 const stateFilter = ref('all')
 const zipFilter = ref('all')
+/** Typed text (blank = no filter): city and street, matched anywhere in the contact or loan address. */
+const cityFilter = ref('')
+const addressFilter = ref('')
 
 const showLoanStatusColumn = computed(() => data.value?.lendingQbEnabled === true)
 /** Loan number + address columns are part of Advanced Recipient Filtering (LendingQB tenants only for loan number). */
@@ -1931,7 +1980,9 @@ const activeFilterCount = computed(() =>
     loanStatusFilter.value,
     brokerRoleFilter.value,
     ownerFilter.value,
-    ...(allowTenantAdvancedRecipientFiltering.value ? [stateFilter.value, zipFilter.value] : [])
+    ...(allowTenantAdvancedRecipientFiltering.value
+      ? [stateFilter.value, cityFilter.value, zipFilter.value, addressFilter.value]
+      : [])
   ])
 )
 
@@ -1942,7 +1993,9 @@ function clearFilters() {
   brokerRoleFilter.value = 'all'
   ownerFilter.value = 'all'
   stateFilter.value = 'all'
+  cityFilter.value = ''
   zipFilter.value = 'all'
+  addressFilter.value = ''
 }
 
 /** Advanced Recipient Filtering only: adds the "Loan application" option (no status, has application number). */
@@ -2146,8 +2199,14 @@ const filteredContacts = computed(() => {
   if (allowTenantAdvancedRecipientFiltering.value && stateFilter.value !== 'all') {
     list = list.filter((row) => contactMatchesAddressFilter(row, 'state', stateFilter.value))
   }
+  if (allowTenantAdvancedRecipientFiltering.value && cityFilter.value.trim()) {
+    list = list.filter((row) => contactAddressTextMatches(row, 'city', cityFilter.value))
+  }
   if (allowTenantAdvancedRecipientFiltering.value && zipFilter.value !== 'all') {
     list = list.filter((row) => contactMatchesAddressFilter(row, 'zip', zipFilter.value))
+  }
+  if (allowTenantAdvancedRecipientFiltering.value && addressFilter.value.trim()) {
+    list = list.filter((row) => contactAddressTextMatches(row, 'street', addressFilter.value))
   }
   if (subscriptionFilter.value === 'subscribed') {
     list = list.filter((row) => !row.is_unsubscribe)
@@ -2244,7 +2303,7 @@ const paginationMeta = computed(() => {
   return { from, to, total }
 })
 
-watch([searchQuery, contactTypeFilter, subscriptionFilter, brokerRoleFilter, ownerFilter, loanStatusFilter, stateFilter, zipFilter], () => {
+watch([searchQuery, contactTypeFilter, subscriptionFilter, brokerRoleFilter, ownerFilter, loanStatusFilter, stateFilter, cityFilter, zipFilter, addressFilter], () => {
   currentPage.value = 1
 })
 
@@ -2607,6 +2666,7 @@ async function fetchContactsPayload(): Promise<TenantContactsListPayload> {
 }
 
 function applyContactsPayload(res: TenantContactsListPayload) {
+  lastContactsLoadAt = Date.now()
   data.value = normalizeContactsPayload(res)
   useNuxtApp().payload.data[CONTACTS_CACHE_KEY] = data.value
   if (
@@ -2656,10 +2716,36 @@ async function load(options?: { force?: boolean }) {
   }
 }
 
+function canAutoRefreshContactsNow(): boolean {
+  if (!import.meta.client) return false
+  if (document.visibilityState !== 'visible') return false
+  if (pending.value || contactsAutoRefreshInFlight) return false
+  if (addContactOpen.value || viewContactOpen.value || contactFormLoading.value) return false
+  if (addContactSubmitting.value || newContactTypeSaving.value) return false
+  return true
+}
+
+async function autoRefreshContacts() {
+  if (!canAutoRefreshContactsNow()) return
+  if (Date.now() - lastContactsLoadAt < CONTACTS_AUTO_REFRESH_MIN_GAP_MS) return
+  contactsAutoRefreshInFlight = true
+  try {
+    await refreshContactsSilently()
+  } finally {
+    contactsAutoRefreshInFlight = false
+  }
+}
+
+function onContactsVisibilityChange() {
+  if (document.visibilityState === 'visible') void autoRefreshContacts()
+}
+
 onMounted(() => {
   void load().then(() => {
     void openContactFromRouteQuery()
   })
+  document.addEventListener('visibilitychange', onContactsVisibilityChange)
+  contactsAutoRefreshTimer = setInterval(() => void autoRefreshContacts(), CONTACTS_AUTO_REFRESH_MS)
 })
 
 async function openContactFromRouteQuery() {
@@ -2690,6 +2776,11 @@ watch(
 onBeforeUnmount(() => {
   notifyParentMarketingOverlay(false)
   clearGoogleAutocompleteListener()
+  if (contactsAutoRefreshTimer) {
+    clearInterval(contactsAutoRefreshTimer)
+    contactsAutoRefreshTimer = null
+  }
+  if (import.meta.client) document.removeEventListener('visibilitychange', onContactsVisibilityChange)
   if (contactModalEscListener) {
     window.removeEventListener('keydown', contactModalEscListener)
     contactModalEscListener = null

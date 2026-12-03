@@ -19,8 +19,7 @@ export type StatusRuleRow = {
   campaignName: string
   campaignStatus: string
   /** People currently listed on the campaign this rule feeds. */
-  enrolledCount: number
-}
+  enrolledCount: number}
 
 export type StatusRuleStatusOption = {
   value: string

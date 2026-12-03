@@ -24,6 +24,6 @@ describe('Status Automation: people already in the status are enrolled by defaul
   })
 
   it('still offers the safe choice of only reacting to changes from now on', () => {
-    expect(page).toContain('Only people whose status changes from now on')
+    expect(page).toContain('Only contacts whose status changes from now on')
   })
 })

@@ -17,6 +17,26 @@ describe('status-based campaign rules wiring', () => {
     }
   })
 
+  it('creating, editing and turning on a rule refuses a contradicting enroll/remove pair', () => {
+    expect(read('server/api/v1/tenant/status-rules/index.post.ts')).toContain('assertNoStatusRuleConflict')
+    const patch = read('server/api/v1/tenant/status-rules/[id].patch.ts')
+    expect(patch.match(/assertNoStatusRuleConflict\(/g)?.length).toBe(2)
+    expect(read('server/utils/campaignStatusRules/statusRuleApi.ts')).toContain('findStatusRuleConflict')
+    const page = read('app/pages/tenant/status-rules/index.vue')
+    // The modal checks live and blocks Save, before anything reaches the server.
+    expect(page).toContain('findStatusRuleConflict')
+    expect(page).toContain('status-rule-conflict')
+    expect(page).toContain('missing.length > 0 || !!formConflict')
+  })
+
+  it('deleting a rule asks in the app modal, not the browser confirm box', () => {
+    const page = read('app/pages/tenant/status-rules/index.vue')
+    expect(page).not.toContain('window.confirm')
+    expect(page).toContain('<ClientConfirmationModal')
+    expect(page).toContain('@click="askRemove(row)"')
+    expect(page).toContain('@confirm="confirmRemove"')
+  })
+
   it('the engine only runs while the feature is on (and not for other tenants)', () => {
     const svc = read('server/services/campaignStatusRules.service.ts')
     expect(svc).toContain('isStatusCampaignRulesActiveForConnection')

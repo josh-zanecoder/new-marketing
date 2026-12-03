@@ -7,7 +7,9 @@ import type {
   CampaignStatusRuleModel
 } from '@server/types/tenant/campaignStatusRule.model'
 import { requireTenantStatusCampaignRules } from '@server/utils/requireTenantStatusCampaignRules'
+import { toEngineStatusRule } from '@server/utils/campaignStatusRules/statusRuleLoader'
 import {
+  assertNoStatusRuleConflict,
   prepareEnrollCampaign,
   runRuleAfterSave,
   statusRuleToResponse,
@@ -47,6 +49,7 @@ export default defineEventHandler(async (event) => {
     if (enabled && existing.enabled !== true) {
       set.enabledAt = new Date()
       if (existing.kind === 'enroll') await prepareEnrollCampaign(conn, String(existing.campaignId), auth)
+      await assertNoStatusRuleConflict(conn, { ...toEngineStatusRule(existing), enabled: true })
     }
   } else {
     const parsed = parseStatusRuleInput({ ...body, kind: existing.kind })
@@ -67,6 +70,26 @@ export default defineEventHandler(async (event) => {
       }
     }
     enabled = input.enabled
+    // A rename of a rule that is already running must never be refused; check again only when the
+    // rule is switched on or what it matches / which campaigns it touches changed.
+    const sameIds = (a: readonly string[] | undefined, b: readonly string[]) =>
+      [...new Set((a ?? []).map(String))].sort().join(',') === [...new Set(b)].sort().join(',')
+    const targetChanged =
+      edit.restartClock ||
+      (existing.campaignScope === 'selected' ? 'selected' : 'all') !== input.campaignScope ||
+      !sameIds(existing.campaignIds, campaignIds)
+    if (enabled && targetChanged) {
+      await assertNoStatusRuleConflict(conn, {
+        id,
+        kind: input.kind,
+        enabled,
+        statuses: input.statuses,
+        campaignId: input.campaignId,
+        campaignScope: input.campaignScope,
+        campaignIds,
+        contactOwnerEmails: (existing.contactOwnerEmails ?? []).map(String)
+      })
+    }
     Object.assign(set, {
       name: input.name,
       statuses: input.statuses,

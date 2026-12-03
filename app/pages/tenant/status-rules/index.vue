@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { canonicalLendingQbStatusKey } from '~~/shared/lendingQbStatusCategories'
-import { STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES } from '~~/shared/campaignStatusRules'
+import {
+  findStatusRuleConflict,
+  STATUS_RULE_ENROLLABLE_CAMPAIGN_STATUSES
+} from '~~/shared/campaignStatusRules'
 import {
   isGroupPartiallySelected,
   isStatusSelected,
@@ -128,14 +131,36 @@ async function toggle(row: StatusRuleRow) {
   }
 }
 
-async function remove(row: StatusRuleRow) {
-  if (!window.confirm(`Delete the rule "${row.name}"? People already added to a campaign stay there.`)) return
+/** The rule waiting for the user to confirm its deletion (null = modal closed). */
+const ruleToDelete = ref<StatusRuleRow | null>(null)
+const deleting = ref(false)
+const deleteMessage = computed(
+  () =>
+    `"${ruleToDelete.value?.name ?? ''}" will stop running. People already added to a campaign stay there, and emails already sent stay sent.`
+)
+
+function askRemove(row: StatusRuleRow) {
+  ruleToDelete.value = row
+}
+
+function cancelRemove() {
+  if (deleting.value) return
+  ruleToDelete.value = null
+}
+
+async function confirmRemove() {
+  const row = ruleToDelete.value
+  if (!row || deleting.value) return
+  deleting.value = true
   try {
     await api.remove(row.id)
+    ruleToDelete.value = null
     toast.success('Rule deleted')
     await load()
   } catch (e) {
     toast.error(errorMessage(e, 'Could not delete the rule'))
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -272,6 +297,29 @@ const missing = computed(() => {
   return list
 })
 
+/**
+ * Live check while the form is open: the rule being built contradicts a running rule (for example
+ * "remove from every campaign" for a status an enroll rule already fills). Shown in the modal and
+ * blocks saving; the server checks again on save. A paused rule never conflicts.
+ */
+const formConflict = computed(() => {
+  if (!modalOpen.value || !form.enabled || !form.statuses.length) return ''
+  if (form.kind === 'enroll' && !form.campaignId) return ''
+  const hit = findStatusRuleConflict(
+    {
+      id: editingId.value ?? '',
+      kind: form.kind,
+      enabled: true,
+      statuses: form.statuses,
+      campaignId: form.campaignId,
+      campaignScope: form.campaignScope,
+      campaignIds: form.campaignIds
+    },
+    rules.value
+  )
+  return hit?.message ?? ''
+})
+
 function autoName(): string {
   const first = selectedLabels.value[0] ?? 'Status'
   const more = selectedLabels.value.length > 1 ? ` +${selectedLabels.value.length - 1}` : ''
@@ -285,6 +333,10 @@ async function save() {
   formError.value = ''
   if (missing.value.length) {
     formError.value = `Please ${missing.value.join(' and ')}.`
+    return
+  }
+  if (formConflict.value) {
+    formError.value = formConflict.value
     return
   }
   const body: StatusRuleBody = {
@@ -682,7 +734,7 @@ const sections = computed(() => [
                   class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
                   title="Delete rule (people already added stay in the campaign)"
                   aria-label="Delete rule"
-                  @click="remove(row)"
+                  @click="askRemove(row)"
                 >
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path
@@ -758,6 +810,17 @@ const sections = computed(() => [
 
         <!-- Body: two columns on wide screens so nothing needs scrolling -->
         <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <p
+            v-if="formConflict"
+            data-testid="status-rule-conflict"
+            class="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800"
+            role="alert"
+          >
+            <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" />
+            </svg>
+            <span><strong class="font-semibold">Conflict.</strong> {{ formConflict }}</span>
+          </p>
           <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
             <!-- Step 1: status -->
             <section class="rounded-xl border border-zinc-200 p-3.5">
@@ -932,8 +995,10 @@ const sections = computed(() => [
                   </label>
                 </div>
                 <p class="mt-2 text-xs text-zinc-500">
-                  Tip: a specific status (like In Underwriting) still removes people from a campaign fed by a
-                  broad group (like Active Borrowers).
+                  If an Auto Enroll rule already fills a campaign for the same status, you can't use "All
+                  campaigns": choose the campaigns yourself and leave that one out. A specific status (like
+                  In Underwriting) can still be taken out of a campaign fed by a broad group (like Active
+                  Borrowers).
                 </p>
               </section>
 
@@ -970,7 +1035,7 @@ const sections = computed(() => [
                   >
                     <input v-model="form.includeExisting" type="radio" :value="false" class="mt-1">
                     <span>
-                      <span class="font-medium text-zinc-900">Only people whose status changes from now on</span>
+                      <span class="font-medium text-zinc-900">Only contacts whose status changes from now on</span>
                       <span class="block text-xs text-zinc-500">Nobody already in the status is added.</span>
                     </span>
                   </label>
@@ -1031,6 +1096,7 @@ const sections = computed(() => [
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-zinc-500">
               <template v-if="missing.length">To save, {{ missing.join(' and ') }}.</template>
+              <template v-else-if="formConflict">Fix the conflict above to save.</template>
             </p>
             <div class="flex gap-2">
               <button
@@ -1044,7 +1110,7 @@ const sections = computed(() => [
               <button
                 type="button"
                 class="inline-flex h-10 items-center gap-2 rounded-lg bg-primary-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-60"
-                :disabled="saving || missing.length > 0"
+                :disabled="saving || missing.length > 0 || !!formConflict"
                 @click="save"
               >
                 <svg v-if="!saving" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1064,6 +1130,18 @@ const sections = computed(() => [
         </footer>
       </div>
     </div>
+
+    <!-- Delete confirmation -->
+    <ClientConfirmationModal
+      :open="!!ruleToDelete"
+      title="Delete this rule?"
+      :message="deleteMessage"
+      confirm-text="Delete rule"
+      variant="danger"
+      :confirm-loading="deleting"
+      @confirm="confirmRemove"
+      @cancel="cancelRemove"
+    />
   </div>
   <TenantStatusRulesSkeleton
     v-else-if="!flagLoaded"

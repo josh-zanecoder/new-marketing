@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   findExcludingRule,
+  findStatusRuleConflict,
+  statusTokensFullyCovered,
   isContactEligibleForEnrollRule,
   loanStatusKeyMatchesStatusRuleTokens,
   loanStatusKeysForStatusRuleTokens,
@@ -219,5 +221,107 @@ describe('statusRuleCampaignBlockReason (which campaigns a rule may add people t
     expect(
       statusRuleCampaignBlockReason({ status: 'Draft', recipientsType: 'list', recipientsListId: 'l1' })
     ).toMatch(/recipient list/)
+  })
+})
+
+describe('findStatusRuleConflict (rules that could never work together)', () => {
+  const ACTIVE = 'category:active_borrowers'
+  const enroll = (over: Partial<StatusRuleLite> & { name?: string } = {}) => ({
+    id: 'enroll1',
+    name: 'Active to Campaign 1',
+    kind: 'enroll' as const,
+    enabled: true,
+    statuses: [ACTIVE],
+    campaignId: ID_A,
+    ...over
+  })
+  const exclude = (over: Partial<StatusRuleLite> & { name?: string } = {}) => ({
+    id: 'exclude1',
+    name: 'Stop active borrowers',
+    kind: 'exclude' as const,
+    enabled: true,
+    statuses: [ACTIVE],
+    campaignScope: 'selected' as const,
+    campaignIds: [ID_A],
+    ...over
+  })
+
+  it('refuses an enroll rule whose campaign a "selected campaigns" remove rule fully covers', () => {
+    const hit = findStatusRuleConflict(enroll({ id: 'new' }), [exclude()])
+    expect(hit?.ruleName).toBe('Stop active borrowers')
+    expect(hit?.message).toMatch(/never add anyone/)
+  })
+
+  it('refuses the same contradiction from the remove-rule side', () => {
+    const hit = findStatusRuleConflict(exclude({ id: 'new' }), [enroll()])
+    expect(hit?.ruleName).toBe('Active to Campaign 1')
+    expect(hit?.message).toMatch(/from adding anyone/)
+  })
+
+  it('treats a specific status inside the covered group as covered', () => {
+    expect(
+      findStatusRuleConflict(enroll({ id: 'new', statuses: ['status:in underwriting'] }), [exclude()])
+    ).not.toBeNull()
+  })
+
+  it('refuses an "All campaigns" remove rule for the same status as an enroll rule, both ways', () => {
+    const all = { campaignScope: 'all' as const, campaignIds: [] }
+    expect(findStatusRuleConflict(enroll({ id: 'new' }), [exclude(all)])?.message).toMatch(/every campaign/)
+    expect(findStatusRuleConflict(exclude({ id: 'new', ...all }), [enroll()])?.message).toMatch(/Only the ones I choose/)
+  })
+
+  it('allows an "All campaigns" remove rule for other statuses than the enroll rule', () => {
+    const all = { campaignScope: 'all' as const, campaignIds: [] }
+    expect(
+      findStatusRuleConflict(exclude({ id: 'new', ...all, statuses: ['category:new_active_leads'] }), [enroll()])
+    ).toBeNull()
+  })
+
+  it('flags both rules of an existing contradicting pair', () => {
+    const a = enroll()
+    const x = exclude({ campaignScope: 'all', campaignIds: [] })
+    expect(findStatusRuleConflict(a, [a, x])).not.toBeNull()
+    expect(findStatusRuleConflict(x, [a, x])).not.toBeNull()
+  })
+
+  it('allows a remove rule that only carves one specific status out of a group-wide enroll rule', () => {
+    expect(
+      findStatusRuleConflict(exclude({ id: 'new', statuses: ['status:in underwriting'] }), [enroll()])
+    ).toBeNull()
+  })
+
+  it('allows a remove rule that lists other campaigns, or other statuses', () => {
+    expect(findStatusRuleConflict(exclude({ id: 'new', campaignIds: [ID_B] }), [enroll()])).toBeNull()
+    expect(
+      findStatusRuleConflict(exclude({ id: 'new', statuses: ['category:new_active_leads'] }), [enroll()])
+    ).toBeNull()
+  })
+
+  it('ignores paused rules, and a paused candidate', () => {
+    expect(findStatusRuleConflict(enroll({ id: 'new' }), [exclude({ enabled: false })])).toBeNull()
+    expect(findStatusRuleConflict(enroll({ id: 'new', enabled: false }), [exclude()])).toBeNull()
+  })
+
+  it('does not compare a rule with itself when it is edited', () => {
+    expect(findStatusRuleConflict(exclude(), [exclude()])).toBeNull()
+  })
+
+  it('only conflicts when the two rules look at the same loan officers', () => {
+    const mine = ['lo1@example.com']
+    const theirs = ['lo2@example.com']
+    expect(
+      findStatusRuleConflict(enroll({ id: 'new', contactOwnerEmails: mine }), [exclude({ contactOwnerEmails: theirs })])
+    ).toBeNull()
+    expect(
+      findStatusRuleConflict(enroll({ id: 'new', contactOwnerEmails: mine }), [exclude({ contactOwnerEmails: [] })])
+    ).not.toBeNull()
+  })
+})
+
+describe('statusTokensFullyCovered', () => {
+  it('a group covers its statuses, a status never covers a group', () => {
+    expect(statusTokensFullyCovered(['status:in underwriting'], ['category:active_borrowers'])).toBe(true)
+    expect(statusTokensFullyCovered(['category:active_borrowers'], ['status:in underwriting'])).toBe(false)
+    expect(statusTokensFullyCovered([], ['category:active_borrowers'])).toBe(false)
   })
 })

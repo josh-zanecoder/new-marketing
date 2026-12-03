@@ -42,6 +42,30 @@ export function contactAddressFilterOptions(
   return [...byKey.values()].sort((a, b) => a.localeCompare(b))
 }
 
+export type ContactAddressTextKey = 'city' | 'street'
+
+export type ContactAddressTextRow = {
+  address?: Partial<Record<ContactAddressTextKey, string | null>> | null
+  loanPropertyAddress?: Partial<Record<ContactAddressTextKey, string | null>> | null
+}
+
+/**
+ * City and Address are typed, not picked: a street is unique per contact, so a dropdown would list
+ * almost every contact. True when the text appears (any case) in the contact address or the loan
+ * property address. Empty text lets every row through.
+ */
+export function contactAddressTextMatches(
+  row: ContactAddressTextRow,
+  key: ContactAddressTextKey,
+  query: string
+): boolean {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  return [row.address, row.loanPropertyAddress].some((source) =>
+    String(source?.[key] ?? '').trim().toLowerCase().includes(needle)
+  )
+}
+
 /** True when the row passes the dropdown. `'all'` (or empty) lets every row through. */
 export function contactMatchesAddressFilter(
   row: ContactAddressFilterRow,

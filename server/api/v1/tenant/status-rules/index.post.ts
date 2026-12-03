@@ -7,6 +7,7 @@ import type {
 } from '@server/types/tenant/campaignStatusRule.model'
 import { requireTenantStatusCampaignRules } from '@server/utils/requireTenantStatusCampaignRules'
 import {
+  assertNoStatusRuleConflict,
   prepareEnrollCampaign,
   runRuleAfterSave,
   statusRuleContactOwnerScope,
@@ -35,6 +36,18 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const contactOwnerEmails = statusRuleContactOwnerScope(auth)
+  await assertNoStatusRuleConflict(conn, {
+    id: '',
+    kind: input.kind,
+    enabled: input.enabled,
+    statuses: input.statuses,
+    campaignId: input.campaignId,
+    campaignScope: input.campaignScope,
+    campaignIds,
+    contactOwnerEmails
+  })
+
   const me = tenantCreatedByFromAuth(auth)
   const doc = await (CampaignStatusRule as CampaignStatusRuleModel).create({
     name: input.name,
@@ -46,7 +59,7 @@ export default defineEventHandler(async (event) => {
     campaignIds,
     includeExisting: input.includeExisting,
     enabledAt: input.enabled ? new Date() : null,
-    contactOwnerEmails: statusRuleContactOwnerScope(auth),
+    contactOwnerEmails,
     createdBy: me,
     updatedBy: me
   })
