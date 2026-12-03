@@ -22,6 +22,7 @@ export interface RecipientPreviewRow {
   state?: string
   address?: string
   loanNumber?: string
+  applicationNumber?: string
   loanFiles?: TenantContactLoanFile[]
 }
 
@@ -281,6 +282,9 @@ function place(row: RecipientPreviewRow): string {
                 <span class="block truncate text-xs text-slate-500">{{ c.email }}</span>
                 <span v-if="c.loanNumber || c.loanFiles?.length" class="block text-xs text-slate-500">
                   <TenantContactLoanNumber :loan-number="c.loanNumber" :loan-files="c.loanFiles" />
+                </span>
+                <span v-if="c.applicationNumber" class="block truncate text-xs text-slate-500">
+                  {{ c.applicationNumber }}
                 </span>
                 <span v-if="c.address" class="block truncate text-xs text-slate-400">{{ c.address }}</span>
               </span>

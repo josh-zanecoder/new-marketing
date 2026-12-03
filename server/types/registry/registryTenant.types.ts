@@ -62,6 +62,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantImages?: unknown
   /**
+   * When true, tenant marketing may create new contact types from the Add contact form.
+   * Missing/false → only superadmin-managed contact types.
+   */
+  allowTenantAddContactType?: unknown
+  /**
    * When true, retail/tenant marketing may use Marketing Flyers.
    * Missing/false → Marketing Flyers stay hidden.
    */
@@ -192,6 +197,11 @@ export interface TenantAdminRow {
    * Default false hides the Images page.
    */
   allowTenantImages: boolean
+  /**
+   * When true, tenant marketing may create new contact types from the Add contact form.
+   * Default false keeps contact types superadmin-managed.
+   */
+  allowTenantAddContactType: boolean
   /**
    * When true, retail/tenant marketing may use Marketing Flyers.
    * Default false hides the Marketing Flyers page.

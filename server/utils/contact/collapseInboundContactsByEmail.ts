@@ -468,7 +468,7 @@ export function isDuplicateKeyError(err: unknown): boolean {
 }
 
 const COLLAPSE_SELECT =
-  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt loanPropertyAddress loanNumber loanFiles'
+  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt loanPropertyAddress loanNumber applicationNumber loanFiles'
 
 /** One find -> plan -> write pass. Throws on a write error (the caller decides about retrying). */
 async function collapseOnce(params: {

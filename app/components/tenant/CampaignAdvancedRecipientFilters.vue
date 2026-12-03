@@ -50,6 +50,7 @@ interface PreviewContact {
   state: string
   address?: string
   loanNumber?: string
+  applicationNumber?: string
   loanFiles?: TenantContactLoanFile[]
 }
 
@@ -62,7 +63,8 @@ const emit = defineEmits<{
   update: [payload: CampaignAdvancedRecipientFiltersPayload]
 }>()
 
-const rl = useRecipientListForm({ mode: 'create' })
+// "All types" is the default contact type here; the classic recipient list pages don't get it.
+const rl = useRecipientListForm({ mode: 'create', allowAllTypes: true })
 const marketingApi = useTenantMarketingApi()
 
 const initials = recipientInitials
@@ -311,7 +313,7 @@ function statusChoiceLabel(value: string): string {
     const child = group.children?.find((item) => item.value === value)
     if (child) return child.label
   }
-  return value.replace(/^(category|loanstatus):/, '')
+  return value.replace(/^(category|loanstatus|special):/, '')
 }
 
 /** The filter card starts open. Closing it only hides the fields. */
@@ -1455,6 +1457,9 @@ onBeforeUnmount(() => {
                 <span class="block truncate text-xs text-slate-500">{{ c.email }}</span>
                 <span v-if="c.loanNumber || c.loanFiles?.length" class="block text-xs text-slate-500">
                   <TenantContactLoanNumber :loan-number="c.loanNumber" :loan-files="c.loanFiles" />
+                </span>
+                <span v-if="c.applicationNumber" class="block truncate text-xs text-slate-500">
+                  {{ c.applicationNumber }}
                 </span>
                 <span v-if="c.address" class="block truncate text-xs text-slate-400">{{ c.address }}</span>
               </span>

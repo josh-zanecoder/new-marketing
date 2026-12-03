@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LOAN_STATUS_FILTER_LOAN_APPLICATION,
   LOAN_STATUS_FILTER_NONE,
   buildLoanStatusFilterOptions,
   contactMatchesLoanStatusFilter,
-  flatLoanStatusFilterOptions
+  flatLoanStatusFilterOptions,
+  sortContactsByLoanStatus
 } from '../contactLoanStatusFilter'
 
 const rows = [
@@ -129,5 +131,75 @@ describe('flatLoanStatusFilterOptions (tenants without Advanced Recipient Filter
       LOAN_STATUS_FILTER_NONE
     ])
     expect(options.every((o) => Object.keys(o).sort().join() === 'label,value')).toBe(true)
+  })
+})
+
+describe('sortContactsByLoanStatus', () => {
+  it('orders rows by loan status category, with Loan application second to last and No loan status last', () => {
+    const input = [
+      { id: 'none-1', loanStatus: '', loanStatusCategory: null, applicationNumber: '' },
+      { id: 'app-1', loanStatus: '', loanStatusCategory: null, applicationNumber: 'APP000001' },
+      { id: 'hold', loanStatus: 'On Hold', loanStatusCategory: 'on_hold' },
+      { id: 'unmapped', loanStatus: 'Loan Document Check', loanStatusCategory: null },
+      { id: 'inactive', loanStatus: 'Dead', loanStatusCategory: 'inactive_leads' },
+      { id: 'past', loanStatus: 'Funded', loanStatusCategory: 'past_clients' },
+      { id: 'active-1', loanStatus: 'Loan Open', loanStatusCategory: 'active_borrowers' },
+      { id: 'lead-1', loanStatus: 'Lead New', loanStatusCategory: 'new_active_leads' },
+      { id: 'none-2', loanStatus: '', loanStatusCategory: null, applicationNumber: '' },
+      { id: 'active-2', loanStatus: 'Processing', loanStatusCategory: 'active_borrowers' },
+      { id: 'app-2', loanStatus: '', loanStatusCategory: null, applicationNumber: 'APP000002' },
+      { id: 'lead-2', loanStatus: 'Pre-Qual', loanStatusCategory: 'new_active_leads' }
+    ]
+    const sorted = sortContactsByLoanStatus(input)
+    expect(sorted.map((r) => r.id)).toEqual([
+      'lead-1',
+      'lead-2',
+      'active-1',
+      'active-2',
+      'past',
+      'inactive',
+      'hold',
+      'unmapped',
+      'app-1',
+      'app-2',
+      'none-1',
+      'none-2'
+    ])
+  })
+})
+
+describe('Loan application option (Advanced Recipient Filtering, loanApplication: true)', () => {
+  const mode = { loanApplication: true }
+  const withApp = { loanStatus: '', loanStatusCategory: null, applicationNumber: 'APP000001' }
+  const blankApp = { loanStatus: '', loanStatusCategory: null, applicationNumber: '' }
+  const data = [withApp, blankApp, { loanStatus: 'Processing', loanStatusCategory: 'active_borrowers', applicationNumber: 'APP000009' }]
+
+  it('adds Loan application between the groups and No loan status', () => {
+    const values = buildLoanStatusFilterOptions(data, mode).map((o) => o.value)
+    expect(values.slice(-2)).toEqual([LOAN_STATUS_FILTER_LOAN_APPLICATION, LOAN_STATUS_FILTER_NONE])
+  })
+
+  it('counts application-only contacts as Loan application and not as No loan status', () => {
+    const options = buildLoanStatusFilterOptions(data, mode)
+    expect(options.find((o) => o.value === LOAN_STATUS_FILTER_LOAN_APPLICATION)!.count).toBe(1)
+    expect(options.find((o) => o.value === LOAN_STATUS_FILTER_NONE)!.count).toBe(1)
+  })
+
+  it('Loan application matches only contacts with no status and an application number', () => {
+    expect(contactMatchesLoanStatusFilter(withApp, LOAN_STATUS_FILTER_LOAN_APPLICATION, mode)).toBe(true)
+    expect(contactMatchesLoanStatusFilter(blankApp, LOAN_STATUS_FILTER_LOAN_APPLICATION, mode)).toBe(false)
+    expect(contactMatchesLoanStatusFilter(data[2]!, LOAN_STATUS_FILTER_LOAN_APPLICATION, mode)).toBe(false)
+  })
+
+  it('No loan status excludes application-number contacts when the mode is on', () => {
+    expect(contactMatchesLoanStatusFilter(blankApp, LOAN_STATUS_FILTER_NONE, mode)).toBe(true)
+    expect(contactMatchesLoanStatusFilter(withApp, LOAN_STATUS_FILTER_NONE, mode)).toBe(false)
+  })
+
+  it('without the mode the list and matching are unchanged (other tenants)', () => {
+    expect(buildLoanStatusFilterOptions(data).map((o) => o.value)).not.toContain(LOAN_STATUS_FILTER_LOAN_APPLICATION)
+    expect(contactMatchesLoanStatusFilter(withApp, LOAN_STATUS_FILTER_NONE)).toBe(true)
+    expect(flatLoanStatusFilterOptions().map((o) => o.value)).not.toContain(LOAN_STATUS_FILTER_LOAN_APPLICATION)
+    expect(flatLoanStatusFilterOptions(mode).map((o) => o.value)).toContain(LOAN_STATUS_FILTER_LOAN_APPLICATION)
   })
 })

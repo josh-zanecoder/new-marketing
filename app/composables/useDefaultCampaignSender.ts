@@ -32,6 +32,7 @@ export type TenantMeCampaignSender = {
   allowTenantLoRecipientLists?: boolean
   allowTenantTemplateApproval?: boolean
   allowTenantImages?: boolean
+  allowTenantAddContactType?: boolean
   allowTenantMarketingFlyers?: boolean
   allowTenantStatusCampaignRules?: boolean
   allowTenantInsertImage?: boolean
@@ -76,6 +77,8 @@ export function useDefaultCampaignSender() {
   const allowTenantTemplateApproval = ref(false)
   /** Superadmin gate; false hides the Images library. */
   const allowTenantImages = ref(false)
+  /** Superadmin gate; false hides "Add new type" in the Add contact form. */
+  const allowTenantAddContactType = ref(false)
   /** Superadmin gate; false hides Marketing Flyers. */
   const allowTenantMarketingFlyers = ref(false)
   /** Superadmin gate; false hides Status Automation (status-based campaign rules). */
@@ -155,6 +158,7 @@ export function useDefaultCampaignSender() {
       allowTenantLoRecipientLists.value = me?.allowTenantLoRecipientLists === true
       allowTenantTemplateApproval.value = me?.allowTenantTemplateApproval === true
       allowTenantImages.value = me?.allowTenantImages === true
+      allowTenantAddContactType.value = me?.allowTenantAddContactType === true
       allowTenantMarketingFlyers.value = me?.allowTenantMarketingFlyers === true
       allowTenantStatusCampaignRules.value = me?.allowTenantStatusCampaignRules === true
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
@@ -202,6 +206,7 @@ export function useDefaultCampaignSender() {
       allowTenantLoRecipientLists.value = false
       allowTenantTemplateApproval.value = false
       allowTenantImages.value = false
+      allowTenantAddContactType.value = false
       allowTenantMarketingFlyers.value = false
       allowTenantStatusCampaignRules.value = false
       allowTenantInsertImage.value = false
@@ -231,6 +236,7 @@ export function useDefaultCampaignSender() {
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
     allowTenantImages,
+    allowTenantAddContactType,
     allowTenantMarketingFlyers,
     allowTenantStatusCampaignRules,
     allowTenantInsertImage,

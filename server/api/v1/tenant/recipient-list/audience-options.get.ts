@@ -6,6 +6,13 @@ import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilt
 import { withMarketableContactFilter } from '@server/utils/contact/marketableContact'
 import { isLendingQbStatusEnabledForDb } from '@server/utils/recipient/lendingQbStatusFeature'
 import {
+  AUDIENCE_STATUS_LOAN_APPLICATION,
+  AUDIENCE_STATUS_NO_LOAN_STATUS,
+  HAS_APPLICATION_NUMBER_CLAUSE,
+  NO_APPLICATION_NUMBER_CLAUSE,
+  NO_LOAN_STATUS_CLAUSE
+} from '@server/utils/recipient/audienceStatusScope'
+import {
   MARKETING_STATUS_CATEGORIES,
   marketingStatusCategoryOf,
   type MarketingStatusCategoryKey
@@ -57,7 +64,7 @@ export default defineEventHandler(async (event) => {
       unknown
     >
 
-  const [candidates, statusRows, loanRows] = await Promise.all([
+  const [candidates, statusRows, loanRows, loanApplicationCount, noLoanStatusCount] = await Promise.all([
     listAudienceLoanOfficers(
       LoanOfficerDirectory as unknown as Parameters<typeof listAudienceLoanOfficers>[0],
       Contact as unknown as Parameters<typeof listAudienceLoanOfficers>[1],
@@ -80,7 +87,17 @@ export default defineEventHandler(async (event) => {
           { $sort: { n: -1, _id: 1 } },
           { $limit: MAX_STATUS_OPTIONS }
         ])
-      : Promise.resolve([] as Array<{ _id: string; label: string; n: number }>)
+      : Promise.resolve([] as Array<{ _id: string; label: string; n: number }>),
+    lendingQb
+      ? Contact.countDocuments(
+          scoped({ $and: [NO_LOAN_STATUS_CLAUSE, HAS_APPLICATION_NUMBER_CLAUSE] })
+        )
+      : Promise.resolve(0),
+    lendingQb
+      ? Contact.countDocuments(
+          scoped({ $and: [NO_LOAN_STATUS_CLAUSE, NO_APPLICATION_NUMBER_CLAUSE] })
+        )
+      : Promise.resolve(0)
   ])
 
   const categoryCounts = new Map<string, number>()
@@ -128,12 +145,28 @@ export default defineEventHandler(async (event) => {
   return {
     loanOfficers: candidates.map((c) => ({ email: c.email, name: c.name })),
     source: lendingQb ? 'lendingqb' : 'borrower-status',
-    statuses: MARKETING_STATUS_CATEGORIES.map((category) => ({
-      value: category.token,
-      label: category.label,
-      count: categoryCounts.get(category.key) ?? 0,
-      ...(lendingQb ? { children: childrenOf(category.key) } : {})
-    })),
+    statuses: [
+      ...MARKETING_STATUS_CATEGORIES.map((category) => ({
+        value: category.token,
+        label: category.label,
+        count: categoryCounts.get(category.key) ?? 0,
+        ...(lendingQb ? { children: childrenOf(category.key) } : {})
+      })),
+      ...(lendingQb
+        ? [
+            {
+              value: AUDIENCE_STATUS_LOAN_APPLICATION,
+              label: 'Loan application',
+              count: loanApplicationCount
+            },
+            {
+              value: AUDIENCE_STATUS_NO_LOAN_STATUS,
+              label: 'No loan status',
+              count: noLoanStatusCount
+            }
+          ]
+        : [])
+    ],
     ...(lendingQb ? { unmappedLoanStatuses } : {})
   }
 })

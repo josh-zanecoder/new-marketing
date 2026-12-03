@@ -26,6 +26,30 @@ import {
 } from '~~/shared/lendingQbStatusCategories'
 import { isLendingQbStatusEnabledForConnection } from '@server/utils/recipient/lendingQbStatusFeature'
 
+export const AUDIENCE_STATUS_LOAN_APPLICATION = 'special:loan_application' as const
+export const AUDIENCE_STATUS_NO_LOAN_STATUS = 'special:no_loan_status' as const
+
+/** Contacts with no synced LendingQB loan status. */
+export const NO_LOAN_STATUS_CLAUSE: Record<string, unknown> = {
+  $or: [
+    { loanStatusKey: { $exists: false } },
+    { loanStatusKey: null },
+    { loanStatusKey: '' }
+  ]
+}
+
+export const HAS_APPLICATION_NUMBER_CLAUSE: Record<string, unknown> = {
+  applicationNumber: { $type: 'string', $ne: '' }
+}
+
+export const NO_APPLICATION_NUMBER_CLAUSE: Record<string, unknown> = {
+  $or: [
+    { applicationNumber: { $exists: false } },
+    { applicationNumber: null },
+    { applicationNumber: '' }
+  ]
+}
+
 export type AudienceStatusScopeOptions = {
   /** Tenant has the LendingQB loan-status integration enabled. */
   lendingQb?: boolean
@@ -54,7 +78,16 @@ export function audienceStatusClause(
   const plain: RegExp[] = []
   const categories: MarketingStatusCategoryKey[] = []
   const loanStatusKeys = new Set<string>()
+  const specialBranches: Record<string, unknown>[] = []
   for (const s of uniq) {
+    if (s === AUDIENCE_STATUS_LOAN_APPLICATION) {
+      specialBranches.push({ $and: [NO_LOAN_STATUS_CLAUSE, HAS_APPLICATION_NUMBER_CLAUSE] })
+      continue
+    }
+    if (s === AUDIENCE_STATUS_NO_LOAN_STATUS) {
+      specialBranches.push({ $and: [NO_LOAN_STATUS_CLAUSE, NO_APPLICATION_NUMBER_CLAUSE] })
+      continue
+    }
     // `loanstatus:<status>` = one specific LendingQB status (matched on the synced loanStatusKey).
     const canonical = lendingQbCanonicalFromToken(s)
     if (canonical) {
@@ -72,12 +105,15 @@ export function audienceStatusClause(
     }
   }
 
-  if (!categories.length && !loanStatusKeys.size) return { status: { $in: plain } }
+  if (!categories.length && !loanStatusKeys.size && !specialBranches.length) {
+    return { status: { $in: plain } }
+  }
 
   const branches: Record<string, unknown>[] = []
   if (plain.length) branches.push({ status: { $in: plain } })
   for (const category of categories) branches.push(lendingQbCategoryClause(category))
   if (loanStatusKeys.size) branches.push({ loanStatusKey: { $in: [...loanStatusKeys] } })
+  branches.push(...specialBranches)
   return { $or: branches }
 }
 

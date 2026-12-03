@@ -43,6 +43,7 @@ import {
   upsertContactsFromSyncSnapshot
 } from './handlers/inboundContacts'
 import { getTenantConnectionForInboundEvent } from './tenantConnection'
+import { shouldProcessSyncType } from '../utils/recipient/tenantReconcileGate'
 import { replaceLoanOfficerDirectoryFromSync } from '@server/utils/campaign/replaceLoanOfficerDirectory'
 import {
   deleteMarketingEmailTemplateFromDeletedEvent,
@@ -243,6 +244,17 @@ async function handleMarketingSyncRequested(
   const chunkCount = evt.payload.chunkCount ?? 1
   const syncId = evt.payload.syncId ?? ''
   const topic = kafkaTopic || ''
+  if (!(await shouldProcessSyncType(syncType, evt.dBname))) {
+    logger.info('Kafka inbound marketing.sync.requested ignored (feature not enabled for tenant)', {
+      tenantId: evt.tenantId,
+      dBname: evt.dBname,
+      syncType,
+      syncId,
+      chunkIndex,
+      chunkCount
+    })
+    return
+  }
   if (syncMode === 'delta' && chunkIndex === 1) {
     logger.info('Kafka inbound marketing.sync.delta started', {
       tenantId: evt.tenantId,

@@ -5,6 +5,7 @@ import { mergeTenantOwnerEmailScopeFilter } from '@server/utils/contactOwnerFilt
 import { withMarketableContactFilter } from '@server/utils/contact/marketableContact'
 import { formatPersonDisplayName } from '~~/shared/formatPersonDisplayName'
 import { parseAudienceKey } from '@server/utils/recipient/recipientListAudience'
+import { isAllTypesAudience } from '~~/shared/recipientAudience'
 import {
   PREVIEW_VALID_EMAIL_REGEX,
   previewSearchClause
@@ -29,7 +30,8 @@ export default defineEventHandler(async (event) => {
 
   const base = mergeTenantOwnerEmailScopeFilter(
     withMarketableContactFilter({
-      ...(audience ? { contactType: audience } : {}),
+      // "All types" (and no audience) adds no contact type limit.
+      ...(audience && !isAllTypesAudience(audience) ? { contactType: audience } : {}),
       email: { $regex: PREVIEW_VALID_EMAIL_REGEX, $options: 'i' }
     }),
     auth

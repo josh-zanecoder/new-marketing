@@ -2,6 +2,8 @@ import type { Connection } from 'mongoose'
 import mongoose from 'mongoose'
 import { getRegistryConnection } from '@server/lib/mongoose'
 import { countSendableContacts } from '@server/utils/recipient/sendableContactCount'
+import { isAdvancedRecipientFilteringEnabledForConnection } from '@server/utils/recipient/advancedRecipientFilteringFeature'
+import { AUDIENCE_ALL_TYPES } from '~~/shared/recipientAudience'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import {
   isRegisteredTenantAuthContext,
@@ -127,6 +129,14 @@ async function buildRecipientListFormMetadata(params: {
       })
     })
   )
+
+  // Advanced Recipient Filtering tenants get an "All types" choice; its count has no type limit.
+  // Other tenants never see this key, so their payload is unchanged.
+  if (await isAdvancedRecipientFilteringEnabledForConnection(params.tenantConn)) {
+    contactCounts[AUDIENCE_ALL_TYPES] = await countSendableContacts(Contact, {
+      ...contactFilter
+    })
+  }
 
   const valueOptionsByFilterId = await recipientFilterContactValueOptions({
     tenantConn: params.tenantConn,

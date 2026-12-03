@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { audienceStatusClause, withAudienceStatusScope } from '../audienceStatusScope'
+import {
+  AUDIENCE_STATUS_LOAN_APPLICATION,
+  AUDIENCE_STATUS_NO_LOAN_STATUS,
+  audienceStatusClause,
+  withAudienceStatusScope
+} from '../audienceStatusScope'
 import { normalizeLoanOfficerEmails } from '../recipientListService'
 
 describe('withAudienceStatusScope', () => {
@@ -150,5 +155,35 @@ describe('audienceStatusClause with a specific LendingQB status (loanstatus:)', 
     }
     expect(out.$and[0]).toBe(base)
     expect(out.$and[1]).toHaveProperty('$or')
+  })
+
+  it('matches contacts with no loan status and an application number for special:loan_application', () => {
+    const clause = audienceStatusClause([AUDIENCE_STATUS_LOAN_APPLICATION], { lendingQb: true }) as {
+      $or: Array<{ $and: Array<Record<string, unknown>> }>
+    }
+    expect(clause.$or).toHaveLength(1)
+    expect(clause.$or[0]!.$and).toEqual([
+      { $or: [{ loanStatusKey: { $exists: false } }, { loanStatusKey: null }, { loanStatusKey: '' }] },
+      { applicationNumber: { $type: 'string', $ne: '' } }
+    ])
+  })
+
+  it('matches contacts with neither loan status nor application number for special:no_loan_status', () => {
+    const clause = audienceStatusClause([AUDIENCE_STATUS_NO_LOAN_STATUS], { lendingQb: true }) as {
+      $or: Array<{ $and: Array<Record<string, unknown>> }>
+    }
+    expect(clause.$or).toHaveLength(1)
+    expect(clause.$or[0]!.$and).toEqual([
+      { $or: [{ loanStatusKey: { $exists: false } }, { loanStatusKey: null }, { loanStatusKey: '' }] },
+      { $or: [{ applicationNumber: { $exists: false } }, { applicationNumber: null }, { applicationNumber: '' }] }
+    ])
+  })
+
+  it('combines special tokens with LendingQB categories as an OR', () => {
+    const clause = audienceStatusClause(
+      ['category:active_borrowers', AUDIENCE_STATUS_LOAN_APPLICATION, AUDIENCE_STATUS_NO_LOAN_STATUS],
+      { lendingQb: true }
+    ) as { $or: Array<Record<string, unknown>> }
+    expect(clause.$or).toHaveLength(3)
   })
 })

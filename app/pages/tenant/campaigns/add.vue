@@ -777,7 +777,7 @@ class="font-semibold text-primary-600 cursor-pointer" :disabled="contactsCatalog
           type="button"
           class="inline-flex w-full min-w-0 items-center justify-center rounded-xl border border-emerald-200/90 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 shadow-sm shadow-emerald-900/[0.06] ring-1 ring-emerald-100/80 transition-colors hover:bg-emerald-100/90 disabled:opacity-50 sm:order-4 sm:w-auto sm:px-6 sm:text-[15px]"
           :disabled="wizardSendBusy || templateApprovalBlocksSend"
-          @click.prevent="handleSendFromWizard"
+          @click.prevent="handleSendClick"
         >
           {{
             isSaving
@@ -870,7 +870,7 @@ class="font-semibold text-primary-600 cursor-pointer" :disabled="contactsCatalog
               type="button"
               class="w-full rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-colors hover:bg-primary-700 disabled:opacity-50 sm:order-2 sm:w-auto"
               :disabled="wizardSendBusy"
-              @click="confirmScheduleFromWizard"
+              @click="handleScheduleClick"
             >
               {{ wizardSendBusy ? 'Saving…' : 'Schedule' }}
             </button>
@@ -886,6 +886,28 @@ class="font-semibold text-primary-600 cursor-pointer" :disabled="contactsCatalog
         </div>
       </div>
     </Teleport>
+
+    <!-- Advanced Recipient Filtering: last look at recipients, sender and email before Send / Schedule. -->
+    <!-- Declared after the schedule dialog so it opens on top of it. -->
+    <TenantCampaignSendConfirmModal
+      v-if="allowTenantAdvancedRecipientFiltering"
+      :open="sendConfirmOpen"
+      :mode="sendConfirmMode"
+      :campaign-name="form.name"
+      :audience-label="sendConfirmAudienceLabel"
+      :load="loadConfirmRecipientsPage"
+      :sender-name="form.senderName"
+      :sender-email="form.senderEmail"
+      :sender-name-per-contact="resolvedSenderModeForSave() === 'contact_owner'"
+      :subject="form.subject"
+      :preview-text="form.previewText"
+      :html="designPreviewHtml"
+      :scheduled-label="sendConfirmScheduledLabel"
+      :busy="wizardSendBusy"
+      :error="scheduleError"
+      @confirm="onSendConfirmed"
+      @cancel="sendConfirmOpen = false"
+    />
 
     <ClientTestEmailModal
       :open="testEmailModalOpen"
@@ -2542,6 +2564,83 @@ async function confirmScheduleFromWizard() {
     scheduleSubmitting.value = false
     isSaving.value = false
   }
+}
+
+/* ---- Confirmation before Send / Schedule (Advanced Recipient Filtering only) ---- */
+const sendConfirmOpen = ref(false)
+const sendConfirmMode = ref<'send' | 'schedule'>('send')
+
+const sendConfirmAudienceLabel = computed(() => {
+  if (form.value.recipientsMode === 'filters') return 'Filtered audience'
+  return form.value.recipientsMode === 'list' ? 'Recipient list' : 'Selected recipients'
+})
+
+const sendConfirmScheduledLabel = computed(() => {
+  const when = new Date(scheduleLocal.value)
+  if (Number.isNaN(when.getTime())) return ''
+  return when.toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })
+})
+
+/** Recipients shown in the confirmation: the live filter result, or the picked list / contacts. */
+async function loadConfirmRecipientsPage(args: { page: number, limit: number, search: string }) {
+  if (form.value.recipientsMode === 'filters') {
+    const body = advancedRecipientFilters.value.body
+    if (!body) return { total: 0, contacts: [] }
+    const res = await marketingApi.previewRecipientFilters({
+      ...body,
+      page: args.page,
+      limit: args.limit,
+      search: args.search
+    })
+    return { total: res.total, contacts: res.contacts }
+  }
+  return loadSelectedRecipientsPage(args)
+}
+
+/** Same checks as the real send / schedule, run before the confirmation opens. */
+function openSendConfirm(mode: 'send' | 'schedule'): boolean {
+  if (!campaignFormComplete.value) return false
+  saveError.value = null
+  if (!form.value.name.trim()) {
+    saveError.value = 'Campaign name is required'
+    return false
+  }
+  applyStoredOrSelectedTemplate()
+  if (!campaignDesignIsReady()) {
+    saveError.value = mode === 'send'
+      ? 'Complete the email design before sending.'
+      : 'Complete the email design before scheduling.'
+    return false
+  }
+  if (!recipientsReadyForSchedule()) {
+    saveError.value = mode === 'send' ? 'Add recipients before sending.' : 'Add recipients before scheduling.'
+    return false
+  }
+  sendConfirmMode.value = mode
+  sendConfirmOpen.value = true
+  return true
+}
+
+function handleSendClick() {
+  if (!allowTenantAdvancedRecipientFiltering.value) return void handleSendFromWizard()
+  openSendConfirm('send')
+}
+
+function handleScheduleClick() {
+  if (!allowTenantAdvancedRecipientFiltering.value) return void confirmScheduleFromWizard()
+  scheduleError.value = ''
+  if (Number.isNaN(new Date(scheduleLocal.value).getTime())) {
+    scheduleError.value = 'Pick a valid date and time.'
+    return
+  }
+  openSendConfirm('schedule')
+}
+
+async function onSendConfirmed() {
+  const mode = sendConfirmMode.value
+  sendConfirmOpen.value = false
+  if (mode === 'schedule') await confirmScheduleFromWizard()
+  else await handleSendFromWizard()
 }
 
 async function handleSendFromWizard() {

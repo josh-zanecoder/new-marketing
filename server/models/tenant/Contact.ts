@@ -54,6 +54,8 @@ export const contactSchema = new mongoose.Schema(
     loanPropertyAddress: { type: addressSchema, default: undefined },
     /** Loan number (Retail Origination `LoanFile.meridianLoanNumber`) of the loan behind `loanStatus`. */
     loanNumber: { type: String, trim: true },
+    /** Retail loan application number (`APP…`). Shown when there is no loan status yet. */
+    applicationNumber: { type: String, trim: true },
     /** Every loan file of this borrower, newest first. `loanNumber` above is the newest one. */
     loanFiles: {
       type: [

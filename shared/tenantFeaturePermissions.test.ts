@@ -10,6 +10,7 @@ describe('tenant feature permissions', () => {
     expect(groups.map((group) => group.key)).toEqual([
       'campaigns',
       'recipient-lists',
+      'contacts',
       'email-templates',
       'images',
       'email-builder',
@@ -19,6 +20,9 @@ describe('tenant feature permissions', () => {
     expect(
       groups.find((group) => group.key === 'flyers')?.permissions.map((permission) => permission.key)
     ).toEqual(['allowTenantMarketingFlyers'])
+    expect(
+      groups.find((group) => group.key === 'contacts')?.permissions.map((permission) => permission.key)
+    ).toEqual(['allowTenantAddContactType'])
     expect(
       groups.find((group) => group.key === 'integrations')?.permissions.map((permission) => permission.key)
     ).toEqual(['allowTenantLendingQbStatus'])
@@ -60,6 +64,7 @@ describe('tenant feature permissions', () => {
       allowTenantEditSender: true,
       allowTenantAdvancedRecipientFiltering: true,
       allowTenantLoRecipientLists: false,
+      allowTenantAddContactType: false,
       allowTenantTemplateApproval: false,
       allowTenantImages: false,
       allowTenantInsertImage: false,

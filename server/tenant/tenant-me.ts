@@ -18,6 +18,7 @@ import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipie
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import {
   canRoleUseStatusCampaignRules,
   parseAllowTenantStatusCampaignRules
@@ -135,6 +136,8 @@ export async function buildTenantMeResponse(event: H3Event) {
     ),
     /** When false/omitted, the Images library stays hidden. */
     allowTenantImages: parseAllowTenantImages(registryDoc?.allowTenantImages),
+    /** When false/omitted, tenants can only pick the contact types set up for them. */
+    allowTenantAddContactType: parseAllowTenantAddContactType(registryDoc?.allowTenantAddContactType),
     /** When false/omitted, Marketing Flyers stay hidden. */
     allowTenantMarketingFlyers: parseAllowTenantMarketingFlyers(
       registryDoc?.allowTenantMarketingFlyers

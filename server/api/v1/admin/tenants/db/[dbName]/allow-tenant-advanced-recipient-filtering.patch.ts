@@ -3,6 +3,7 @@ import { isAdminAuthContext } from '@server/tenant/registry-auth'
 import type { RegistryTenantDoc } from '@server/types/registry/registryTenant.types'
 import { parseAllowTenantAdvancedRecipientFiltering } from '~~/shared/allowTenantAdvancedRecipientFiltering'
 import { toTenantAdminRow } from '@server/utils/registry/tenantAdminRow'
+import { invalidateAdvancedRecipientFilteringFeatureCache } from '@server/utils/recipient/advancedRecipientFilteringFeature'
 
 /**
  * Superadmin-only: toggle Advanced Recipient Filtering for Marketing Campaigns.
@@ -45,6 +46,7 @@ export default defineEventHandler(async (event) => {
     { dbName },
     { $set: { allowTenantAdvancedRecipientFiltering } }
   )
+  invalidateAdvancedRecipientFilteringFeatureCache(dbName)
 
   const doc = await registryConn.collection('clients').findOne({ dbName })
   const tenant = doc ? toTenantAdminRow(doc as RegistryTenantDoc) : null

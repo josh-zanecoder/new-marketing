@@ -16,6 +16,7 @@ import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipie
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
@@ -79,6 +80,10 @@ export function parseRegistryAllowTenantTemplateApproval(doc: RegistryTenantDoc)
 
 export function parseRegistryAllowTenantImages(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantImages(doc.allowTenantImages)
+}
+
+export function parseRegistryAllowTenantAddContactType(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantAddContactType(doc.allowTenantAddContactType)
 }
 
 export function parseRegistryAllowTenantMarketingFlyers(doc: RegistryTenantDoc): boolean {
@@ -406,6 +411,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantLoRecipientLists = parseRegistryAllowTenantLoRecipientLists(doc)
   const allowTenantTemplateApproval = parseRegistryAllowTenantTemplateApproval(doc)
   const allowTenantImages = parseRegistryAllowTenantImages(doc)
+  const allowTenantAddContactType = parseRegistryAllowTenantAddContactType(doc)
   const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
   const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
@@ -441,6 +447,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
     allowTenantImages,
+    allowTenantAddContactType,
     allowTenantMarketingFlyers,
     allowTenantStatusCampaignRules,
     allowTenantInsertImage,

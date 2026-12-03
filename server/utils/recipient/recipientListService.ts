@@ -217,7 +217,9 @@ export async function loadWritePayload(
   requireTenantAuth(auth)
   const name = assertName(body)
   const filterMode = assertFilterMode(body?.filterMode)
-  const audience = await assertRecipientListAudience(tenantConn, body?.audience)
+  const audience = await assertRecipientListAudience(tenantConn, body?.audience, {
+    allowAllTypes: opts?.allowAdvancedAudience === true
+  })
   const {
     filters,
     criterionGroups,

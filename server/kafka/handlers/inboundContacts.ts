@@ -31,6 +31,10 @@ import {
 import type { InboundContactCollection } from '@server/utils/contact/collapseInboundContactsByEmail'
 import { collapseInboundContactsForTenant } from '@server/utils/contact/collapseInboundContactsForTenant'
 import { KAFKA_INBOUND_CONTACT_SOURCE } from '@server/utils/contact/inboundContactSource'
+import {
+  promoteAudienceOwner,
+  shouldPromoteAudienceOwner
+} from '@server/utils/contact/audienceOwnerMetadata'
 
 function readContactProfileFromInboundPayload(
   payload: Record<string, unknown>
@@ -220,8 +224,12 @@ export async function createContactFromCreatedEvent(contactEvent: ContactEventEn
   })
   if (!tenantConn) return
   const email = String(contactEvent.payload.email || '').toLowerCase()
-  const payloadMetadata =
+  const rawPayloadMetadata =
     (contactEvent.payload as unknown as { metadata?: Record<string, unknown> }).metadata ?? {}
+  // Advanced Recipient Filtering tenants only (see audienceOwnerMetadata.ts).
+  const payloadMetadata = (await shouldPromoteAudienceOwner(tenantConn, [rawPayloadMetadata]))
+    ? promoteAudienceOwner(rawPayloadMetadata)
+    : rawPayloadMetadata
   const status = readStatusFromPayloadAndMetadata(
     contactEvent.payload as unknown as Record<string, unknown>,
     payloadMetadata
@@ -280,8 +288,12 @@ export async function updateContactFromUpdatedEvent(contactEvent: ContactEventEn
   })
   if (!tenantConn) return
   const email = String(contactEvent.payload.email || '').toLowerCase()
-  const payloadMetadata =
+  const rawPayloadMetadataU =
     (contactEvent.payload as unknown as { metadata?: Record<string, unknown> }).metadata ?? {}
+  // Advanced Recipient Filtering tenants only (see audienceOwnerMetadata.ts).
+  const payloadMetadata = (await shouldPromoteAudienceOwner(tenantConn, [rawPayloadMetadataU]))
+    ? promoteAudienceOwner(rawPayloadMetadataU)
+    : rawPayloadMetadataU
   const status = readStatusFromPayloadAndMetadata(
     contactEvent.payload as unknown as Record<string, unknown>,
     payloadMetadata
@@ -415,6 +427,13 @@ async function upsertContactSyncSlice(
 ): Promise<number> {
   if (!tenantConn || contacts.length === 0) return 0
 
+  // Advanced Recipient Filtering tenants only: looked up once per slice, and only when it carries a
+  // corrected owner.
+  const promoteOwner = await shouldPromoteAudienceOwner(
+    tenantConn,
+    contacts.map((c) => c.metadata)
+  )
+
   const rows = contacts
     .map((c) => {
       const externalId = String(c.externalId || '').trim()
@@ -422,7 +441,8 @@ async function upsertContactSyncSlice(
 
       if (!externalId || !email) return null
 
-      const payloadMetadata = c.metadata ?? {}
+      const rawMetadata = c.metadata ?? {}
+      const payloadMetadata = promoteOwner ? promoteAudienceOwner(rawMetadata) : rawMetadata
       const ownerFields = readOwnerFieldsFromMetadata(payloadMetadata)
 
       const status = readStatusFromPayloadAndMetadata(

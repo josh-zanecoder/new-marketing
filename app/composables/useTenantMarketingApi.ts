@@ -243,6 +243,7 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
         state: string
         address?: string
         loanNumber?: string
+        applicationNumber?: string
         loanFiles?: TenantContactLoanFile[]
       }[]
     }>(
@@ -349,6 +350,14 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
       '/api/v1/tenant/contacts',
       tenantFetchInit({ method: 'POST', body, timeout: 30000 })
     )
+  }
+
+  /** Needs the superadmin "Add contact types" permission; the server rejects it otherwise. */
+  async function createContactType(label: string) {
+    return $fetch<{
+      ok: boolean
+      contactType: { key: string; label: string; sortOrder: number; enabled: boolean }
+    }>('/api/v1/tenant/contact-types', tenantFetchInit({ method: 'POST', body: { label }, timeout: 30000 }))
   }
 
   async function updateContact(
@@ -809,6 +818,7 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
     restoreRecipientListMember,
     fetchDynamicVariables,
     createContact,
+    createContactType,
     updateContact,
     fetchEmailTemplates,
     fetchEmailTemplateById,

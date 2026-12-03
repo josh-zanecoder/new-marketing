@@ -3,6 +3,7 @@ import {
   LAST_RESORT_CONTACT_TYPE_KEY,
   resolveDefaultContactTypeKey
 } from '@server/utils/contact/resolveDefaultContactTypeKey'
+import { isAllTypesAudience } from '~~/shared/recipientAudience'
 import { MARKETABLE_CONTACT_BASE } from './marketableContact'
 
 /** Normalize inbound values to unique lowercase keys (order preserved). */
@@ -51,8 +52,12 @@ export async function applyContactTypeFieldsToSetDoc(
   delete set.contactKind
 }
 
-/** Recipient list audience: `contactType` array must include the audience key. */
+/**
+ * Recipient list audience: `contactType` array must include the audience key.
+ * The Advanced Recipient Filtering "All types" audience adds no contact type limit.
+ */
 export function audienceBaseQuery(audience: string): FilterQuery<Record<string, unknown>> {
+  if (isAllTypesAudience(audience)) return { ...MARKETABLE_CONTACT_BASE }
   return {
     ...MARKETABLE_CONTACT_BASE,
     contactType: audience

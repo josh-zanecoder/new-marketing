@@ -61,6 +61,8 @@ export interface TenantContactListRow {
   }
   /** Loan number of the loan file behind `loanStatus` (Retail Origination). */
   loanNumber?: string
+  /** Retail loan application number (`APP…`). Shown as "Loan application" when there is no loan status. */
+  applicationNumber?: string
   /** Every loan file of the contact, the one behind `loanStatus` first. */
   loanFiles?: TenantContactLoanFile[]
   /** Present when contact is a partner with retail type / subtype keys. */

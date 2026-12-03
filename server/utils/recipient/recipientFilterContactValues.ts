@@ -4,6 +4,7 @@
  */
 import type { Connection } from 'mongoose'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
+import { isAllTypesAudience } from '~~/shared/recipientAudience'
 import {
   distinctBrokerRoleLabels,
   recipientFilterContactFieldPath
@@ -65,7 +66,10 @@ export async function recipientFilterContactValueOptions(params: {
   await Promise.all(
     [...groups.values()].map(async (group) => {
       const query: Record<string, unknown> = { ...params.contactFilter }
-      if (group.contactType) query.contactType = group.contactType
+      // "All types" offers the values held by every contact, whatever their type.
+      if (group.contactType && !isAllTypesAudience(group.contactType)) {
+        query.contactType = group.contactType
+      }
 
       const loanPath = LOAN_PROPERTY_BY_CONTACT_PATH[group.fieldPath]
       const [raw, loanRaw] = await Promise.all([

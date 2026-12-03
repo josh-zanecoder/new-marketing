@@ -1,5 +1,6 @@
 import type { Connection } from 'mongoose'
 import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
+import { AUDIENCE_ALL_TYPES, isAllTypesAudience } from '~~/shared/recipientAudience'
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -25,7 +26,9 @@ export function recipientFilterContactTypeMatch(audience: string) {
 
 export async function assertRecipientListAudience(
   tenantConn: Connection,
-  raw: unknown
+  raw: unknown,
+  /** `allowAllTypes` is passed only by routes already gated on Advanced Recipient Filtering. */
+  opts?: { allowAllTypes?: boolean }
 ): Promise<string> {
   const key = parseAudienceKey(raw)
   if (!key) {
@@ -35,6 +38,8 @@ export async function assertRecipientListAudience(
         'Invalid audience: use a lowercase contact type key (letters, numbers, hyphens, underscores).'
     })
   }
+
+  if (opts?.allowAllTypes === true && isAllTypesAudience(key)) return AUDIENCE_ALL_TYPES
 
   const { ContactType, RecipientFilter } = getTenantClientModels(tenantConn)
 

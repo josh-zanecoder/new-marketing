@@ -73,7 +73,7 @@ export function planDuplicateMerge(docs: InboundContactExisting[]): DuplicateMer
 }
 
 const MERGE_SELECT =
-  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt loanPropertyAddress loanNumber loanFiles'
+  '_id email externalId createdAt updatedAt isUnsubscribe firstName lastName phone company loanStatus loanStatusKey loanStatusUpdatedAt loanPropertyAddress loanNumber applicationNumber loanFiles'
 
 const FIND_CHUNK = 500
 const WRITE_CHUNK = 1000

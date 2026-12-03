@@ -27,8 +27,13 @@ const campaignStore = useCampaignStore()
 const { sendingCampaignId, sendError, sendStatus } = storeToRefs(campaignStore)
 const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()
-const { sessionUser, allowTenantCtaClickTracking, loaded: tenantMeLoaded, loadDefaultCampaignSender } =
-  useDefaultCampaignSender()
+const {
+  sessionUser,
+  allowTenantCtaClickTracking,
+  allowTenantAdvancedRecipientFiltering,
+  loaded: tenantMeLoaded,
+  loadDefaultCampaignSender
+} = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
 const {
   canSendDraft,
@@ -215,6 +220,67 @@ async function handleSend() {
   const { poll } = await campaignStore.sendCampaign(c)
   if (!poll) return
   startSendStatusPolling(c.id, onSendPollingComplete)
+}
+
+/* ---- Confirmation before Send / Schedule (Advanced Recipient Filtering only) ---- */
+const sendConfirmOpen = ref(false)
+const sendConfirmMode = ref<'send' | 'schedule'>('send')
+
+const sendConfirmScheduledLabel = computed(() => {
+  const when = new Date(scheduleLocal.value)
+  if (Number.isNaN(when.getTime())) return ''
+  return when.toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })
+})
+
+/** Recipients of the saved campaign (filter-built audiences are their live list membership). */
+async function loadConfirmRecipientsPage(args: { page: number, limit: number, search: string }) {
+  const all = (campaign.value?.recipients ?? [])
+    .map((r, index) => ({
+      id: r.contactId || `${r.email}-${index}`,
+      name: r.name?.trim() || r.email,
+      email: r.email
+    }))
+    .filter((r) => !!r.email)
+  const q = args.search.toLowerCase()
+  const matched = q
+    ? all.filter((r) => r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q))
+    : all
+  const from = (args.page - 1) * args.limit
+  return { total: matched.length, contacts: matched.slice(from, from + args.limit) }
+}
+
+function handleSendClick() {
+  if (!allowTenantAdvancedRecipientFiltering.value) return void handleSend()
+  const c = campaignForSend.value
+  if (!c || !canSendNow(c)) return
+  sendConfirmMode.value = 'send'
+  sendConfirmOpen.value = true
+}
+
+function handleScheduleClick() {
+  if (!allowTenantAdvancedRecipientFiltering.value) return void confirmSchedule()
+  const c = campaignForSend.value
+  if (!c) return
+  const isReschedule = scheduleModalMode.value === 'reschedule'
+  if (isReschedule ? !canRescheduleScheduled(c) : !canScheduleDraft(c)) return
+  scheduleError.value = ''
+  const validated = validateCampaignScheduleWhen(new Date(scheduleLocal.value))
+  if (!validated.ok) {
+    scheduleError.value =
+      validated.message === CAMPAIGN_SCHEDULE_ERROR_INVALID
+        ? CAMPAIGN_SCHEDULE_ERROR_INVALID
+        : validated.message
+    return
+  }
+  sendConfirmMode.value = 'schedule'
+  sendConfirmOpen.value = true
+}
+
+async function onSendConfirmed() {
+  const mode = sendConfirmMode.value
+  sendConfirmOpen.value = false
+  if (mode === 'schedule') await confirmSchedule()
+  else await handleSend()
 }
 
 async function handleStopSend() {
@@ -887,7 +953,7 @@ watch([tenantMeLoaded, allowTenantCtaClickTracking], () => {
               type="button"
               class="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-colors hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[15px]"
               :disabled="!!sendingCampaignId || scheduleBusy"
-              @click="handleSend"
+              @click="handleSendClick"
             >
               <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
@@ -899,7 +965,7 @@ watch([tenantMeLoaded, allowTenantCtaClickTracking], () => {
               type="button"
               class="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-colors hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[15px]"
               :disabled="!!sendingCampaignId || scheduleBusy"
-              @click="handleSend"
+              @click="handleSendClick"
             >
               <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
@@ -1340,7 +1406,7 @@ watch([tenantMeLoaded, allowTenantCtaClickTracking], () => {
               type="button"
               class="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-colors hover:bg-primary-700 disabled:opacity-50"
               :disabled="scheduleBusy"
-              @click="confirmSchedule"
+              @click="handleScheduleClick"
             >
               {{ scheduleModalConfirmLabel }}
             </button>
@@ -1348,6 +1414,28 @@ watch([tenantMeLoaded, allowTenantCtaClickTracking], () => {
         </div>
       </div>
     </Teleport>
+
+    <!-- Advanced Recipient Filtering: last look at recipients, sender and email before Send / Schedule. -->
+    <!-- Declared after the schedule dialog so it opens on top of it. -->
+    <TenantCampaignSendConfirmModal
+      v-if="allowTenantAdvancedRecipientFiltering && campaign"
+      :open="sendConfirmOpen"
+      :mode="sendConfirmMode"
+      :campaign-name="campaign.name"
+      :audience-label="campaign.liveListAudience ? 'Filtered audience' : 'Recipients'"
+      :load="loadConfirmRecipientsPage"
+      :sender-name="senderOverviewLabel"
+      :sender-email="campaign.sender?.email ?? ''"
+      :sender-name-per-contact="campaign.senderMode !== 'selected'"
+      :subject="previewSubject"
+      :preview-text="previewPreviewText"
+      :html="previewHtml"
+      :scheduled-label="sendConfirmScheduledLabel"
+      :busy="scheduleBusy || !!sendingCampaignId"
+      :error="scheduleError"
+      @confirm="onSendConfirmed"
+      @cancel="sendConfirmOpen = false"
+    />
 
     <ClientTestEmailModal
       :open="testEmailModalOpen"

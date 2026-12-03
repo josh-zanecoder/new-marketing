@@ -120,6 +120,7 @@ export default defineEventHandler(async (event) => {
         county: doc.address?.county ?? ''
       },
       loanNumber: doc.loanNumber ?? '',
+      applicationNumber: doc.applicationNumber ?? '',
       loanFiles: loanFileSummaries(doc, (raw) => lendingQbStatusDisplayLabel(raw) || raw),
       loanPropertyAddress: {
         street: doc.loanPropertyAddress?.street ?? '',

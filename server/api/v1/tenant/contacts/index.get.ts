@@ -29,6 +29,7 @@ type ContactDoc = {
   loanStatusKey?: string
   loanStatusUpdatedAt?: Date
   loanNumber?: string
+  applicationNumber?: string
   loanFiles?: unknown
   loanPropertyAddress?: {
     street?: string
@@ -158,6 +159,7 @@ export default defineEventHandler(async (event) => {
       zip: c.loanPropertyAddress?.zip ?? ''
     },
     loanNumber: c.loanNumber ?? '',
+    applicationNumber: c.applicationNumber ?? '',
     loanFiles: loanFileSummaries(c, (raw) => lendingQbStatusDisplayLabel(raw) || raw),
     is_unsubscribe: c.isUnsubscribe === true,
     createdAt: c.createdAt?.toISOString?.() ?? null,

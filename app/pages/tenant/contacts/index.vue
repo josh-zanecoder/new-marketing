@@ -333,9 +333,10 @@
               >
                 {{ contactAddressLine(row) }}
               </p>
-              <p v-if="showLoanNumberColumn && (row.loanNumber || row.loanFiles?.length)" class="mt-0.5 text-xs text-slate-500">
-                <TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" />
-              </p>
+              <div v-if="showLoanNumberColumn && (row.loanNumber || row.loanFiles?.length || row.applicationNumber)" class="mt-0.5 flex flex-col gap-0.5 text-xs text-slate-500">
+                <TenantContactLoanNumber v-if="row.loanNumber || row.loanFiles?.length" :loan-number="row.loanNumber" :loan-files="row.loanFiles" />
+                <span v-if="row.applicationNumber" class="truncate text-[11px] text-slate-500" data-testid="contact-application-number">App #{{ row.applicationNumber }}</span>
+              </div>
               <p v-if="row.company" class="mt-1 truncate text-xs text-slate-500" :title="row.company">
                 {{ row.company }}
               </p>
@@ -395,6 +396,7 @@
               <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="loanStatusDotClass(row.loanStatusCategory)" />
               <span class="truncate">{{ row.loanStatus }}</span>
             </span>
+            <span v-else-if="allowTenantAdvancedRecipientFiltering && row.applicationNumber" class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">Loan application</span>
             <span v-else class="text-xs text-slate-400">—</span>
           </div>
 
@@ -472,6 +474,14 @@
                 data-testid="contacts-loan-number-header"
               >
                 Loan number
+              </th>
+              <th
+                v-if="showApplicationColumn"
+                scope="col"
+                class="min-w-[9rem] whitespace-nowrap border-b border-slate-100 bg-slate-50 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                data-testid="contacts-application-header"
+              >
+                Loan application
               </th>
               <th
                 v-if="showAddressColumn"
@@ -572,10 +582,22 @@
                     {{ row.loanStatus }}
                   </span>
                 </div>
+                <span
+                  v-else-if="allowTenantAdvancedRecipientFiltering && row.applicationNumber"
+                  class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold leading-tight text-slate-600 ring-1 ring-inset ring-slate-200"
+                  data-testid="contacts-loan-application-badge"
+                >Loan application</span>
                 <span v-else class="text-slate-400">—</span>
               </td>
               <td v-if="showLoanNumberColumn" class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600" data-testid="contacts-loan-number-cell">
-                <TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" empty-text="—" />
+                <div class="flex flex-col items-start gap-0.5">
+                  <TenantContactLoanNumber v-if="row.loanNumber || row.loanFiles?.length" :loan-number="row.loanNumber" :loan-files="row.loanFiles" />
+                  <span v-if="!row.loanNumber && !row.loanFiles?.length" class="text-slate-400">—</span>
+                </div>
+              </td>
+              <td v-if="showApplicationColumn" class="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-slate-600" data-testid="contacts-application-cell">
+                <span v-if="row.applicationNumber" class="text-xs font-medium text-slate-700" data-testid="contact-application-number">{{ row.applicationNumber }}</span>
+                <span v-else class="text-slate-400">—</span>
               </td>
               <td v-if="showAddressColumn" class="max-w-[16rem] truncate border-b border-slate-100 px-3 py-3 text-slate-600" data-testid="contacts-address-cell" :title="contactAddressLine(row) || undefined">
                 {{ contactAddressLine(row) || '—' }}
@@ -814,12 +836,14 @@
                           {{ viewContactDetail.loanStatus }}
                         </span>
                       </dd>
+                      <dd v-else-if="allowTenantAdvancedRecipientFiltering && viewContactDetail.applicationNumber" class="mt-1 text-sm font-medium text-slate-600">Loan application</dd>
                       <dd v-else class="mt-1 text-sm text-slate-400">—</dd>
                     </div>
-                    <div v-if="showLoanNumberColumn && (viewContactDetail.loanNumber || viewContactDetail.loanFiles?.length)">
+                    <div v-if="showLoanNumberColumn && (viewContactDetail.loanNumber || viewContactDetail.loanFiles?.length || viewContactDetail.applicationNumber)">
                       <dt class="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-400">Loan number</dt>
-                      <dd class="mt-1 text-sm font-medium text-slate-900">
-                        <TenantContactLoanNumber :loan-number="viewContactDetail.loanNumber" :loan-files="viewContactDetail.loanFiles" />
+                      <dd class="mt-1 flex flex-col gap-0.5 text-sm font-medium text-slate-900">
+                        <TenantContactLoanNumber v-if="viewContactDetail.loanNumber || viewContactDetail.loanFiles?.length" :loan-number="viewContactDetail.loanNumber" :loan-files="viewContactDetail.loanFiles" />
+                        <span v-if="viewContactDetail.applicationNumber" class="text-xs font-medium text-slate-500">App #{{ viewContactDetail.applicationNumber }}</span>
                       </dd>
                     </div>
                     <div v-if="showLoanStatusColumn && viewContactDetail.loanStatusUpdatedAt">
@@ -1161,7 +1185,7 @@
               >
             </div>
             <div class="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:gap-4">
-              <div :class="addContactTypeOptions.length ? '' : 'min-[480px]:col-span-2'">
+              <div :class="addContactTypeOptions.length || allowTenantAddContactType ? '' : 'min-[480px]:col-span-2'">
                 <label class="block text-sm font-medium text-slate-700" for="add-contact-channel">Channel</label>
                 <input
                   id="add-contact-channel"
@@ -1172,9 +1196,10 @@
                   :class="ADD_CONTACT_INPUT_CLASS"
                 >
               </div>
-              <div v-if="addContactTypeOptions.length">
-                <label class="block text-sm font-medium text-slate-700" for="add-contact-type">Contact type <span class="text-red-600">*</span></label>
+              <div v-if="addContactTypeOptions.length || allowTenantAddContactType">
+                <label class="block text-sm font-medium text-slate-700" for="add-contact-type">Contact type <span v-if="addContactTypeOptions.length" class="text-red-600">*</span></label>
                 <select
+                  v-if="addContactTypeOptions.length"
                   id="add-contact-type"
                   v-model="addContactForm.contactType"
                   required
@@ -1188,6 +1213,54 @@
                     {{ opt.label }}
                   </option>
                 </select>
+                <!-- "Add contact types" permission: the tenant can create a type without leaving the form. -->
+                <div v-if="allowTenantAddContactType" class="mt-2" data-testid="add-contact-type-new">
+                  <button
+                    v-if="!addingContactType"
+                    type="button"
+                    class="text-sm font-semibold text-primary-600 hover:text-primary-700 focus:outline-none focus-visible:underline"
+                    data-testid="add-contact-type-open"
+                    @click="openNewContactType"
+                  >
+                    + Add new type
+                  </button>
+                  <div v-else class="space-y-2">
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="add-contact-type-new-name"
+                        v-model="newContactTypeName"
+                        type="text"
+                        maxlength="60"
+                        autocomplete="off"
+                        placeholder="e.g. Realtor"
+                        aria-label="New contact type name"
+                        :disabled="newContactTypeSaving"
+                        class="min-w-0 flex-1 rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
+                        data-testid="add-contact-type-name"
+                        @keydown.enter.prevent="submitNewContactType"
+                        @keydown.esc.stop.prevent="cancelNewContactType"
+                      >
+                      <button
+                        type="button"
+                        class="rounded-xl bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        :disabled="newContactTypeSaving || !newContactTypeName.trim()"
+                        data-testid="add-contact-type-save"
+                        @click="submitNewContactType"
+                      >
+                        {{ newContactTypeSaving ? 'Adding…' : 'Add' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                        :disabled="newContactTypeSaving"
+                        @click="cancelNewContactType"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <p v-if="newContactTypeError" class="text-sm text-red-600" role="alert">{{ newContactTypeError }}</p>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:gap-4">
@@ -1348,9 +1421,11 @@ import {
 import {
   buildLoanStatusFilterOptions,
   flatLoanStatusFilterOptions,
-  contactMatchesLoanStatusFilter
+  contactMatchesLoanStatusFilter,
+  sortContactsByLoanStatus
 } from '~~/shared/utils/contactLoanStatusFilter'
 import { contactTypeKeyBadgeClass } from '~~/shared/utils/contactTypeBadgeClass'
+import { contactTypeKeyFromLabel } from '~~/shared/utils/contactTypeKey'
 import { normalizeContactCounty, formatContactAddress, formatLoanPropertyAddress } from '~~/shared/utils/contactAddress'
 import { formatUsPhoneInput, formatUsPhoneNumber, isUsPhoneInputKeyAllowed } from '~~/shared/utils/usNumberFormatter'
 import { notifyParentMarketingOverlay } from '~/composables/useMarketingEmbed'
@@ -1369,7 +1444,7 @@ function typeKeyBadgeClass(kind: string): string {
 
 const PAGE_SIZE = 25
 
-const { allowTenantAdvancedRecipientFiltering, loadDefaultCampaignSender } = useDefaultCampaignSender()
+const { allowTenantAdvancedRecipientFiltering, allowTenantAddContactType, loadDefaultCampaignSender } = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
 const route = useRoute()
 const marketingApi = useTenantMarketingApi()
@@ -1635,7 +1710,69 @@ function showContactFormError(message: string) {
   }
 }
 
+/** "Add new type" (superadmin "Add contact types" permission): inline create inside the contact form. */
+const addingContactType = ref(false)
+const newContactTypeName = ref('')
+const newContactTypeSaving = ref(false)
+const newContactTypeError = ref('')
+
+function openNewContactType() {
+  newContactTypeName.value = ''
+  newContactTypeError.value = ''
+  addingContactType.value = true
+  void nextTick(() => document.getElementById('add-contact-type-new-name')?.focus())
+}
+
+function cancelNewContactType() {
+  if (newContactTypeSaving.value) return
+  addingContactType.value = false
+  newContactTypeName.value = ''
+  newContactTypeError.value = ''
+}
+
+async function submitNewContactType() {
+  if (!allowTenantAddContactType.value || newContactTypeSaving.value) return
+  const name = newContactTypeName.value.trim().replace(/\s+/g, ' ')
+  if (!name) {
+    newContactTypeError.value = 'Enter a contact type name.'
+    return
+  }
+  const key = contactTypeKeyFromLabel(name)
+  if (!key) {
+    newContactTypeError.value = 'Use letters or numbers in the name.'
+    return
+  }
+  // Already one of the tenant's types: just pick it instead of creating a duplicate.
+  const existing = addContactTypeOptions.value.find((o) => o.key.toLowerCase() === key)
+  if (existing) {
+    addContactForm.value.contactType = existing.key
+    cancelNewContactType()
+    return
+  }
+  newContactTypeSaving.value = true
+  newContactTypeError.value = ''
+  try {
+    const { contactType } = await marketingApi.createContactType(name)
+    if (data.value) {
+      data.value = {
+        ...data.value,
+        contactTypes: [...(data.value.contactTypes ?? []), contactType]
+      }
+      useNuxtApp().payload.data[CONTACTS_CACHE_KEY] = data.value
+    }
+    addContactForm.value.contactType = contactType.key
+    newContactTypeSaving.value = false
+    cancelNewContactType()
+    toast.success(`Contact type "${contactType.label}" added.`)
+  } catch (e: unknown) {
+    newContactTypeError.value = extractContactFormErrorMessage(e, 'Failed to add contact type')
+  } finally {
+    newContactTypeSaving.value = false
+  }
+}
+
 function openAddContactModal() {
+  cancelNewContactType()
   contactFormMode.value = 'add'
   editingContactId.value = ''
   contactFormLoading.value = false
@@ -1649,6 +1786,7 @@ function openAddContactModal() {
 }
 
 async function openEditContactModal(contactId: string) {
+  cancelNewContactType()
   contactFormMode.value = 'edit'
   editingContactId.value = contactId
   contactFormLoading.value = true
@@ -1690,6 +1828,7 @@ async function openEditContactModal(contactId: string) {
 
 function closeContactFormModal() {
   if (addContactSubmitting.value || contactFormLoading.value) return
+  cancelNewContactType()
   clearGoogleAutocompleteListener()
   addContactOpen.value = false
   editingContactId.value = ''
@@ -1781,6 +1920,8 @@ const showLoanNumberColumn = computed(
   () => showLoanStatusColumn.value && allowTenantAdvancedRecipientFiltering.value
 )
 const showAddressColumn = computed(() => allowTenantAdvancedRecipientFiltering.value)
+/** Loan application number column. Part of Advanced Recipient Filtering only (not LendingQB). */
+const showApplicationColumn = computed(() => allowTenantAdvancedRecipientFiltering.value)
 
 /** Dropdown filters narrowing the list now (State / ZIP only count where the tenant has them). */
 const activeFilterCount = computed(() =>
@@ -1804,11 +1945,13 @@ function clearFilters() {
   zipFilter.value = 'all'
 }
 
+/** Advanced Recipient Filtering only: adds the "Loan application" option (no status, has application number). */
+const loanStatusFilterMode = computed(() => ({ loanApplication: allowTenantAdvancedRecipientFiltering.value }))
 const loanStatusFilterOptions = computed(() =>
-  buildLoanStatusFilterOptions(data.value?.contacts ?? [])
+  buildLoanStatusFilterOptions(data.value?.contacts ?? [], loanStatusFilterMode.value)
 )
 /** Classic tenants: the plain group list, no nested statuses or counts. */
-const loanStatusFilterClassicOptions = flatLoanStatusFilterOptions()
+const loanStatusFilterClassicOptions = computed(() => flatLoanStatusFilterOptions(loanStatusFilterMode.value))
 
 function loanStatusBadgeClass(category: string | null | undefined): string {
   switch (category) {
@@ -1890,7 +2033,8 @@ const ownerFilterOptions = computed(() => {
       .filter(Boolean)
   )].sort((a, b) => a.localeCompare(b))
   return [
-    { value: 'all', label: 'All owners' },
+    // Advanced Recipient Filtering tenants see the loan officer wording; everyone else is unchanged.
+    { value: 'all', label: allowTenantAdvancedRecipientFiltering.value ? 'All LO' : 'All owners' },
     ...emails.map((email) => ({ value: email, label: email }))
   ]
 })
@@ -2022,11 +2166,12 @@ const filteredContacts = computed(() => {
   }
   if (showLoanStatusColumn.value && loanStatusFilter.value !== 'all') {
     const target = loanStatusFilter.value
-    list = list.filter((row) => contactMatchesLoanStatusFilter(row, target))
+    list = list.filter((row) => contactMatchesLoanStatusFilter(row, target, loanStatusFilterMode.value))
   }
   const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return list
-  return list.filter((row) => {
+  const matched = !q
+    ? list
+    : list.filter((row) => {
     const blob = [
       row.firstName,
       row.lastName,
@@ -2041,6 +2186,7 @@ const filteredContacts = computed(() => {
       ...(showLoanNumberColumn.value
         ? [row.loanNumber, ...(row.loanFiles ?? []).map((file) => file.loanNumber)]
         : []),
+      ...(showApplicationColumn.value ? [row.applicationNumber] : []),
       row.primaryTypeLabel,
       ...(row.contactType ?? []),
       ...(row.contactTypeLabels ?? []),
@@ -2060,6 +2206,9 @@ const filteredContacts = computed(() => {
       .toLowerCase()
     return blob.includes(q)
   })
+  return allowTenantAdvancedRecipientFiltering.value && showLoanStatusColumn.value
+    ? sortContactsByLoanStatus(matched)
+    : matched
 })
 
 const noMatchesHint = computed(() => {

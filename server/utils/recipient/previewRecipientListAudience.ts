@@ -44,6 +44,8 @@ export type RecipientListAudiencePreviewContact = {
   address: string
   /** Loan number of the loan file behind the status. Empty when unknown. */
   loanNumber: string
+  /** Retail loan application number (`APP…`), when the contact has an application. */
+  applicationNumber: string
   /** Every loan file of the contact (the one behind the status first). */
   loanFiles: LoanFileSummary[]
 }
@@ -55,11 +57,14 @@ export type RecipientListAudiencePreview = {
   contacts: RecipientListAudiencePreviewContact[]
 }
 
-/** LendingQB tenants show the loan status the filter uses. Everyone else keeps the borrower status. */
+/** LendingQB tenants show the loan status the filter uses (or Loan application / No loan status). */
 function previewStatusLabel(doc: ContactLean, lendingQb: boolean): string {
   const borrowerStatus = String(doc.status ?? '').trim()
   if (!lendingQb) return borrowerStatus
-  return lendingQbStatusDisplayLabel(doc.loanStatus) || borrowerStatus
+  const loanStatus = lendingQbStatusDisplayLabel(doc.loanStatus)
+  if (loanStatus) return loanStatus
+  const applicationNumber = String((doc as { applicationNumber?: string }).applicationNumber ?? '').trim()
+  return applicationNumber ? 'Loan application' : 'No loan status'
 }
 
 const DEFAULT_SAMPLE = 25
@@ -160,6 +165,7 @@ export async function previewRecipientListAudience(params: {
         loanStatus: 1,
         loanStatusUpdatedAt: 1,
         loanNumber: 1,
+        applicationNumber: 1,
         loanFiles: 1,
         'loanPropertyAddress.street': 1,
         'loanPropertyAddress.city': 1,
@@ -193,6 +199,7 @@ export async function previewRecipientListAudience(params: {
       state: String(property?.state ?? '').trim(),
       address: formatLoanPropertyAddress(property),
       loanNumber: String((doc as { loanNumber?: string }).loanNumber ?? '').trim(),
+      applicationNumber: String((doc as { applicationNumber?: string }).applicationNumber ?? '').trim(),
       loanFiles: loanFileSummaries(
         doc as Parameters<typeof loanFileSummaries>[0],
         (raw) => lendingQbStatusDisplayLabel(raw) || raw

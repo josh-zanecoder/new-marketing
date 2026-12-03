@@ -17,6 +17,8 @@ export type InboundLoanStatusFields = {
   loanPropertyAddress?: InboundLoanPropertyAddress
   /** Loan number of the loan file the status belongs to. */
   loanNumber?: string
+  /** Loan application number (`APP…`) from Retail. Stored even without a loan status. */
+  applicationNumber?: string
   /** Every loan file the event reports (merged with the stored ones when written). */
   loanFiles?: LoanFileEntry[]
   /**
@@ -50,14 +52,24 @@ function parseDate(value: unknown): Date | null {
  * Returns `{}` when the event carries none (so the stored loan status is left untouched).
  * `fallbackAt` (the event `occurredAt`) is used when the CRM did not send `loanStatusUpdatedAt`.
  */
+/**
+ * Retail's loan application number (`LoanApplication.loanNumber`, e.g. `APP…`) for this borrower.
+ * Shown when the borrower has an application but no LendingQB loan status yet.
+ */
+export function readInboundApplicationNumber(payload: Record<string, unknown>): string {
+  return typeof payload.applicationNumber === 'string' ? payload.applicationNumber.trim() : ''
+}
+
 export function readInboundLoanStatusFields(
   payload: Record<string, unknown>,
   fallbackAt: unknown
 ): InboundLoanStatusFields {
+  const applicationNumber = readInboundApplicationNumber(payload)
+  const applicationFields: InboundLoanStatusFields = applicationNumber ? { applicationNumber } : {}
   const raw = typeof payload.loanStatus === 'string' ? payload.loanStatus.trim() : ''
-  if (!raw) return {}
+  if (!raw) return applicationFields
   const key = normalizeLendingQbStatus(raw)
-  if (!key) return {}
+  if (!key) return applicationFields
   const at = parseDate(payload.loanStatusUpdatedAt) ?? parseDate(fallbackAt) ?? new Date()
   const loanPropertyAddress = readLoanPropertyAddress(payload.loanPropertyAddress)
   const loanNumber = typeof payload.loanNumber === 'string' ? payload.loanNumber.trim() : ''
@@ -68,6 +80,7 @@ export function readInboundLoanStatusFields(
       : []),
   ])
   return {
+    ...applicationFields,
     loanStatus: raw,
     loanStatusKey: key,
     loanStatusUpdatedAt: at,

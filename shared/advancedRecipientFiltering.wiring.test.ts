@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -267,8 +267,10 @@ describe('Contacts loan status filter: groups open to their specific statuses', 
   const select = read('app/components/tenant/FilterSelect.vue')
 
   it('the Contacts page builds nested options and filters with the shared matcher', () => {
-    expect(page).toContain('buildLoanStatusFilterOptions(data.value?.contacts ?? [])')
-    expect(page).toContain('contactMatchesLoanStatusFilter(row, target)')
+    expect(page).toContain('buildLoanStatusFilterOptions(data.value?.contacts ?? [], loanStatusFilterMode.value)')
+    expect(page).toContain('contactMatchesLoanStatusFilter(row, target, loanStatusFilterMode.value)')
+    // Loan application option is gated on Advanced Recipient Filtering
+    expect(page).toContain('const loanStatusFilterMode = computed(() => ({ loanApplication: allowTenantAdvancedRecipientFiltering.value }))')
     // the old group-only comparison is gone
     expect(page).not.toContain('row.loanStatusCategory === target')
   })
@@ -373,7 +375,7 @@ describe('Contacts filter redesign is only for Advanced Recipient Filtering tena
   it('classic tenants get the plain loan status list without the nested statuses', () => {
     const classic = page.slice(page.indexOf('data-testid="contacts-filter-classic"'))
     expect(classic).toContain(':options="loanStatusFilterClassicOptions"')
-    expect(page).toContain('const loanStatusFilterClassicOptions = flatLoanStatusFilterOptions()')
+    expect(page).toContain('const loanStatusFilterClassicOptions = computed(() => flatLoanStatusFilterOptions(loanStatusFilterMode.value))')
   })
 
   it('the pill bar keeps the nested statuses', () => {
@@ -473,7 +475,7 @@ describe('Contacts page: loan number column with the "+N" hover list', () => {
     expect(cell).toBeLessThan(page.indexOf('contactAddressLine(row) || undefined'))
     expect(page.slice(page.lastIndexOf('<th', header), header)).toContain('v-if="showLoanNumberColumn"')
     expect(page.slice(page.lastIndexOf('<td', cell), cell)).toContain('v-if="showLoanNumberColumn"')
-    expect(page).toContain('<TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" empty-text="—" />')
+    expect(page).toContain('<TenantContactLoanNumber v-if="row.loanNumber || row.loanFiles?.length" :loan-number="row.loanNumber" :loan-files="row.loanFiles" />')
   })
 
   it('loan number and address columns are wired to Advanced Recipient Filtering', () => {
@@ -484,14 +486,25 @@ describe('Contacts page: loan number column with the "+N" hover list', () => {
     const td = page.indexOf('data-testid="contacts-address-cell"')
     expect(page.slice(page.lastIndexOf('<th', th), th)).toContain('v-if="showAddressColumn"')
     expect(page.slice(page.lastIndexOf('<td', td), td)).toContain('v-if="showAddressColumn"')
-    expect(page).toContain('v-if="showLoanNumberColumn && (row.loanNumber || row.loanFiles?.length)"')
+    expect(page).toContain('v-if="showLoanNumberColumn && (row.loanNumber || row.loanFiles?.length || row.applicationNumber)"')
     expect(page).toContain('v-if="showAddressColumn && contactAddressLine(row)"')
     expect(page).toContain("allowTenantAdvancedRecipientFiltering ? 'min-w-[94rem]' : 'min-w-[86rem]'")
   })
 
   it('also shows it on the small-screen card and in the contact details', () => {
-    expect(page).toContain('<TenantContactLoanNumber :loan-number="row.loanNumber" :loan-files="row.loanFiles" />')
+    expect(page).toContain(':loan-number="row.loanNumber" :loan-files="row.loanFiles" />')
     expect(page).toContain(':loan-number="viewContactDetail.loanNumber" :loan-files="viewContactDetail.loanFiles"')
+  })
+
+  it('shows a Loan application column gated only by Advanced Recipient Filtering', () => {
+    expect(page).toContain('const showApplicationColumn = computed(() => allowTenantAdvancedRecipientFiltering.value)')
+    const header = page.indexOf('data-testid="contacts-application-header"')
+    const cell = page.indexOf('data-testid="contacts-application-cell"')
+    expect(page.slice(page.lastIndexOf('<th', header), header)).toContain('v-if="showApplicationColumn"')
+    expect(page.slice(page.lastIndexOf('<td', cell), cell)).toContain('v-if="showApplicationColumn"')
+    expect(page).toContain('allowTenantAdvancedRecipientFiltering && row.applicationNumber')
+    expect(page).toContain('allowTenantAdvancedRecipientFiltering.value && showLoanStatusColumn.value')
+    expect(page).toContain('sortContactsByLoanStatus(matched)')
   })
 
   it('the search matches the loan number and every other loan file number', () => {
@@ -503,5 +516,153 @@ describe('Contacts page: loan number column with the "+N" hover list', () => {
     expect(component).toContain('@focus="show"')
     expect(component).toContain('role="tooltip"')
     expect(component).toContain('data-testid="contact-loan-more"')
+  })
+})
+
+describe('Campaign Send / Schedule confirmation (Advanced Recipient Filtering only)', () => {
+  const modal = read('app/components/tenant/CampaignSendConfirmModal.vue')
+  const pages = {
+    add: read('app/pages/tenant/campaigns/add.vue'),
+    edit: read('app/pages/tenant/campaigns/edit/[id].vue'),
+    detail: read('app/pages/tenant/campaigns/[id].vue')
+  }
+
+  it('the confirmation shows recipients, the sender, and the email (subject, inbox line, design)', () => {
+    expect(modal).toContain('data-testid="confirm-recipients"')
+    expect(modal).toContain('data-testid="confirm-total"')
+    expect(modal).toContain('View all recipients')
+    expect(modal).toContain('data-testid="confirm-sender"')
+    expect(modal).toContain('data-testid="confirm-email"')
+    expect(modal).toContain('Inbox preview line')
+    expect(modal).toContain(':srcdoc="srcdoc"')
+    expect(modal).toContain('data-testid="confirm-when"')
+    expect(modal).toContain('lg:grid-cols-2')
+    expect(modal.indexOf('data-testid="confirm-email"')).toBeLessThan(modal.indexOf('data-testid="confirm-sender"'))
+    expect(modal.indexOf('data-testid="confirm-sender"')).toBeLessThan(modal.indexOf('data-testid="confirm-recipients"'))
+  })
+
+  it('only the Confirm button emits confirm, and it is blocked with no recipients, design, or sender', () => {
+    expect(modal.match(/emit\('confirm'\)/g)).toHaveLength(1)
+    expect(modal).toContain('data-testid="confirm-submit"')
+    expect(modal).toContain('!hasRecipients.value || !hasHtml.value || !props.senderEmail?.trim()')
+    expect(modal).toContain('Nothing is sent until you confirm.')
+  })
+
+  for (const [name, page] of Object.entries(pages)) {
+    it(`${name}: Send and Schedule open the confirmation instead of acting immediately`, () => {
+      expect(page, name).toMatch(/@click(\.prevent)?="handleSendClick"/)
+      expect(page, name).toContain('@click="handleScheduleClick"')
+      expect(page, name).not.toMatch(/@click(\.prevent)?="(handleSendFromWizard|handleSend)"/)
+      expect(page, name).not.toContain('@click="confirmSchedule"')
+      expect(page, name).not.toContain('@click="confirmScheduleFromWizard"')
+      expect(page, name).toContain('<TenantCampaignSendConfirmModal')
+      expect(page, name).toContain('@confirm="onSendConfirmed"')
+    })
+
+    it(`${name}: other tenants keep the old direct Send / Schedule`, () => {
+      expect(page, name).toMatch(/if \(!allowTenantAdvancedRecipientFiltering\.value\) return void handleSend/)
+      expect(page, name).toMatch(/if \(!allowTenantAdvancedRecipientFiltering\.value\) return void confirmSchedule/)
+      const tag = page.slice(page.indexOf('<TenantCampaignSendConfirmModal'))
+      expect(tag.slice(0, 200), name).toContain('v-if="allowTenantAdvancedRecipientFiltering')
+    })
+
+    it(`${name}: the real send / schedule only runs from the confirmation`, () => {
+      const confirmed = page.slice(page.indexOf('async function onSendConfirmed()'))
+      expect(confirmed.slice(0, 400), name).toContain('sendConfirmOpen.value = false')
+      expect(confirmed.slice(0, 400), name).toMatch(/confirmSchedule(FromWizard)?\(\)/)
+    })
+  }
+
+  it('create and edit show the live filter result in the confirmation', () => {
+    for (const page of [pages.add, pages.edit]) {
+      const loader = page.slice(page.indexOf('async function loadConfirmRecipientsPage'))
+      expect(loader.slice(0, 500)).toContain('marketingApi.previewRecipientFilters')
+      expect(loader.slice(0, 500)).toContain('advancedRecipientFilters.value.body')
+    }
+  })
+
+  it('is declared after the schedule dialog so it opens on top of it', () => {
+    for (const page of Object.values(pages)) {
+      expect(page.indexOf('<TenantCampaignSendConfirmModal')).toBeGreaterThan(page.indexOf('aria-labelledby="'
+        + (page === pages.detail ? 'schedule-send-title' : 'wizard-schedule-title') + '"'))
+    }
+  })
+})
+
+describe('Campaign filters: "All types" is the default contact type (Advanced Recipient Filtering only)', () => {
+  const composable = read('app/composables/useRecipientListForm.ts')
+  const component = read('app/components/tenant/CampaignAdvancedRecipientFilters.vue')
+
+  it('only the campaign filter component turns "All types" on', () => {
+    expect(component).toContain("useRecipientListForm({ mode: 'create', allowAllTypes: true })")
+    // The classic recipient list pages must not opt in.
+    for (const file of readdirSync(resolve(root, 'app/pages/tenant/recipient-list'), { recursive: true })) {
+      const rel = `app/pages/tenant/recipient-list/${String(file)}`
+      if (!rel.endsWith('.vue')) continue
+      expect(read(rel)).not.toContain('allowAllTypes')
+    }
+  })
+
+  it('puts "All types" first, so it is the default, and never lists it twice', () => {
+    expect(composable).toContain("options.mode === 'create' && options.allowAllTypes === true")
+    expect(composable).toContain('[withCount(AUDIENCE_ALL_TYPES, AUDIENCE_ALL_TYPES_LABEL), ...typeOptions]')
+    expect(composable).toContain('seen.delete(AUDIENCE_ALL_TYPES)')
+    expect(composable).toContain('form.audience = opts[0]?.value')
+  })
+
+  it('the server accepts it only on Advanced Recipient Filtering routes and adds no type limit', () => {
+    const audience = read('server/utils/recipient/recipientListAudience.ts')
+    expect(audience).toContain('opts?.allowAllTypes === true && isAllTypesAudience(key)')
+    expect(read('server/utils/recipient/recipientListService.ts')).toContain(
+      'allowAllTypes: opts?.allowAdvancedAudience === true'
+    )
+    expect(read('server/utils/contact/contactTypeWrite.ts')).toContain(
+      'if (isAllTypesAudience(audience)) return { ...MARKETABLE_CONTACT_BASE }'
+    )
+  })
+
+  it('the "All types" count is only added for Advanced Recipient Filtering tenants', () => {
+    const route = read('server/api/v1/tenant/recipient-list/index.get.ts')
+    const gate = route.indexOf('isAdvancedRecipientFilteringEnabledForConnection(params.tenantConn)')
+    expect(gate).toBeGreaterThan(-1)
+    expect(route.indexOf('contactCounts[AUDIENCE_ALL_TYPES]')).toBeGreaterThan(gate)
+  })
+})
+
+describe('Add contact types permission (superadmin gate, tenant create)', () => {
+  it('is a superadmin permission with its own PATCH route, off by default', () => {
+    const perms = read('shared/tenantFeaturePermissions.ts')
+    expect(perms).toContain("key: 'allowTenantAddContactType'")
+    expect(perms).toContain("patchPath: 'allow-tenant-add-contact-type'")
+    expect(perms).toContain('allowTenantAddContactType: false')
+    const patch = read('server/api/v1/admin/tenants/db/[dbName]/allow-tenant-add-contact-type.patch.ts')
+    expect(patch).toContain('isAdminAuthContext(auth)')
+    expect(patch).toContain("typeof body?.allowTenantAddContactType !== 'boolean'")
+  })
+
+  it('is reported to the tenant and to the superadmin tenant row', () => {
+    expect(read('server/tenant/tenant-me.ts')).toContain('allowTenantAddContactType: parseAllowTenantAddContactType(')
+    expect(read('server/utils/registry/tenantAdminRow.ts')).toContain('allowTenantAddContactType,')
+    expect(read('app/composables/useDefaultCampaignSender.ts')).toContain(
+      'allowTenantAddContactType.value = me?.allowTenantAddContactType === true'
+    )
+  })
+
+  it('the tenant create route is blocked unless the permission is on, and never edits existing types', () => {
+    const route = read('server/api/v1/tenant/contact-types/index.post.ts')
+    expect(route.indexOf('await requireTenantAddContactType(event)')).toBeGreaterThan(-1)
+    expect(route.indexOf('await requireTenantAddContactType(event)')).toBeLessThan(route.indexOf('ContactType.create'))
+    expect(route).toContain('status' + 'Code: 409')
+    expect(route).not.toContain('updateOne')
+    expect(route).not.toContain('deleteOne')
+    expect(read('server/utils/requireTenantAddContactType.ts')).toContain('status' + 'Code: 403')
+  })
+
+  it('"Add new type" shows only with the permission, and Enter does not submit the contact form', () => {
+    const page = read('app/pages/tenant/contacts/index.vue')
+    expect(page).toContain('v-if="allowTenantAddContactType" class="mt-2" data-testid="add-contact-type-new"')
+    expect(page).toContain('@keydown.enter.prevent="submitNewContactType"')
+    expect(page).toContain('if (!allowTenantAddContactType.value || newContactTypeSaving.value) return')
+    expect(page).toContain('marketingApi.createContactType(name)')
   })
 })

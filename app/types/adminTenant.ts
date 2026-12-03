@@ -52,6 +52,11 @@ export interface AdminTenantRow {
    */
   allowTenantImages: boolean
   /**
+   * When true, tenant marketing may create new contact types from the Add contact form.
+   * Default false keeps contact types superadmin-managed.
+   */
+  allowTenantAddContactType: boolean
+  /**
    * When true, retail/tenant marketing may use Marketing Flyers.
    * Default false hides the Marketing Flyers page.
    */

@@ -6,6 +6,7 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantEditSender',
   'allowTenantAdvancedRecipientFiltering',
   'allowTenantLoRecipientLists',
+  'allowTenantAddContactType',
   'allowTenantTemplateApproval',
   'allowTenantImages',
   'allowTenantInsertImage',
@@ -75,6 +76,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'recipient-lists',
     groupLabel: 'Recipient lists',
     patchPath: 'allow-tenant-lo-recipient-lists'
+  },
+  {
+    key: 'allowTenantAddContactType',
+    code: 'contacts:add-contact-type',
+    label: 'Add contact types',
+    description:
+      'Tenant can create new contact types (for example Realtor or Past client) from the Add contact form and use them right away. Types you set up are unchanged. When off, the tenant can only pick the types already set up for them.',
+    group: 'contacts',
+    groupLabel: 'Contacts',
+    patchPath: 'allow-tenant-add-contact-type'
   },
   {
     key: 'allowTenantTemplateApproval',
@@ -203,6 +214,7 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantEditSender: false,
     allowTenantAdvancedRecipientFiltering: false,
     allowTenantLoRecipientLists: false,
+    allowTenantAddContactType: false,
     allowTenantTemplateApproval: false,
     allowTenantImages: false,
     allowTenantInsertImage: false,

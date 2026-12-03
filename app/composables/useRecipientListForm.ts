@@ -8,6 +8,11 @@ import {
 } from '~/utils/recipientFilterDisplay'
 import { recipientFilterPropertyValueTokens } from '~~/shared/utils/recipientFilterPropertyValue'
 import { isBuiltinFilterId } from '~~/shared/campaignBuiltinFilters'
+import {
+  AUDIENCE_ALL_TYPES,
+  AUDIENCE_ALL_TYPES_LABEL,
+  isAllTypesAudience
+} from '~~/shared/recipientAudience'
 
 export interface RegistryFilterRow {
   id: string
@@ -76,7 +81,14 @@ export interface ListDetailForEdit {
 }
 
 export type UseRecipientListFormOptions =
-  | { mode: 'create' }
+  | {
+      mode: 'create'
+      /**
+       * Advanced Recipient Filtering (campaign filters): offer "All types" as the first, default
+       * contact type. Left off, the classic recipient-list pages keep their type list unchanged.
+       */
+      allowAllTypes?: boolean
+    }
   | { mode: 'edit'; listId: MaybeRefOrGetter<string> }
 
 export type RecipientListFormSharedReturn = {
@@ -171,7 +183,10 @@ const PROPERTY_TYPE_LABELS: Record<string, string> = {
 const CHOOSE_FIELD_LABEL = 'Choose a field…'
 const CHOOSE_VALUE_LABEL = 'Choose a value…'
 
-export function useRecipientListForm(options: { mode: 'create' }): RecipientListFormCreateReturn
+export function useRecipientListForm(options: {
+  mode: 'create'
+  allowAllTypes?: boolean
+}): RecipientListFormCreateReturn
 export function useRecipientListForm(options: {
   mode: 'edit'
   listId: MaybeRefOrGetter<string>
@@ -220,6 +235,8 @@ export function useRecipientListForm(options: UseRecipientListFormOptions): Reci
       labelByKey.set(k, t.label.trim() || k)
       orderByKey.set(k, t.sortOrder ?? 0)
     }
+    // "All types" is added explicitly below (and only when allowed); never as a plain contact type.
+    seen.delete(AUDIENCE_ALL_TYPES)
     const keys = [...seen]
     keys.sort((a, b) => {
       const oa = orderByKey.has(a) ? orderByKey.get(a)! : 9999
@@ -228,17 +245,24 @@ export function useRecipientListForm(options: UseRecipientListFormOptions): Reci
       return a.localeCompare(b)
     })
     const counts = d.contactCounts
-    return keys.map((value) => {
-      const baseLabel =
-        labelByKey.get(value) ??
-        value.charAt(0).toUpperCase() + value.slice(1)
+    const withCount = (value: string, baseLabel: string): { value: string; label: string } => {
       const n = counts[value as keyof typeof counts]
       const label =
         typeof n === 'number' && Number.isFinite(n)
           ? `${baseLabel} (${n.toLocaleString()})`
           : baseLabel
       return { value, label }
-    })
+    }
+    const typeOptions = keys.map((value) =>
+      withCount(
+        value,
+        labelByKey.get(value) ?? value.charAt(0).toUpperCase() + value.slice(1)
+      )
+    )
+    // First entry doubles as the default audience (see the watcher below).
+    return options.mode === 'create' && options.allowAllTypes === true
+      ? [withCount(AUDIENCE_ALL_TYPES, AUDIENCE_ALL_TYPES_LABEL), ...typeOptions]
+      : typeOptions
   })
 
   const audienceFieldSelectOptions = computed((): FilterSelectOption[] => {
@@ -420,7 +444,9 @@ export function useRecipientListForm(options: UseRecipientListFormOptions): Reci
   const filterPreview = computed(() => {
     const key = form.audience.trim().toLowerCase()
     const named = (data.value?.contactTypes ?? []).find((t) => t.key.trim().toLowerCase() === key)
-    const audienceLabel = named?.label.trim() || (key ? key.charAt(0).toUpperCase() + key.slice(1) : 'contacts')
+    const audienceLabel = isAllTypesAudience(key)
+      ? AUDIENCE_ALL_TYPES_LABEL
+      : named?.label.trim() || (key ? key.charAt(0).toUpperCase() + key.slice(1) : 'contacts')
     const groups = form.filterGroups
     if (!groups.length) return { audienceLabel, empty: true, parts: [] as RecipientListPreviewPart[] }
     const parts: RecipientListPreviewPart[] = []
