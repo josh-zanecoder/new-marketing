@@ -269,6 +269,7 @@ watch(
       :flyer-label="printPreview.subtitle.value ? `${printPreview.target.value?.title ?? ''} · ${printPreview.subtitle.value}` : (printPreview.target.value?.title ?? '')"
       :print-url="printPreview.target.value?.url ?? ''"
       :file-name="printPreview.target.value?.fileName ?? ''"
+      auto-print
       @close="printPreview.closePreview()"
     />
 
