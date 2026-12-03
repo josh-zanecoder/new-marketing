@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { Download, FileText, Printer, X } from 'lucide-vue-next'
+import { Download, FileText, X } from 'lucide-vue-next'
 import {
   FLYER_PRINT_PREVIEW_CLOSE,
   FLYER_PRINT_PREVIEW_DOWNLOAD,
   FLYER_PRINT_PREVIEW_IFRAME_TITLE,
-  FLYER_PRINT_PREVIEW_PRINT,
   FLYER_PRINT_PREVIEW_TITLE
 } from '~~/shared/constants/flyerPrintPreviewCopy'
 
@@ -15,11 +14,14 @@ const props = defineProps<{
   /** Same-origin URL of the PDF copy that prints (stamped when it has AE info). */
   printUrl: string
   fileName: string
+  /** Print as soon as the viewer loads (the only way this modal opens today). */
+  autoPrint?: boolean
 }>()
 
 const emit = defineEmits<{ close: [] }>()
 
 const frame = ref<HTMLIFrameElement | null>(null)
+const printedForUrl = ref('')
 
 /** Print the PDF inside the viewer (same-origin); new-tab fallback if the frame refuses. */
 function printInFrame() {
@@ -30,6 +32,13 @@ function printInFrame() {
   } catch {
     window.open(props.printUrl, '_blank')
   }
+}
+
+/** Auto-print once the PDF has loaded in the viewer. */
+function onFrameLoad() {
+  if (!props.autoPrint || printedForUrl.value === props.printUrl) return
+  printedForUrl.value = props.printUrl
+  printInFrame()
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -61,7 +70,7 @@ onUnmounted(() => {
       @click.self="emit('close')"
     >
       <div
-        class="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200/60"
+        class="relative flex max-h-[92vh] w-[calc(100vw-2rem)] max-w-[100rem] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200/60"
       >
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
           <div class="flex min-w-0 items-center gap-2.5">
@@ -83,14 +92,6 @@ onUnmounted(() => {
             </div>
           </div>
           <div class="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-zinc-700"
-              @click="printInFrame"
-            >
-              <Printer class="h-3.5 w-3.5" aria-hidden="true" />
-              {{ FLYER_PRINT_PREVIEW_PRINT }}
-            </button>
             <a
               :href="printUrl"
               :download="fileName"
@@ -115,7 +116,8 @@ onUnmounted(() => {
             ref="frame"
             :src="printUrl"
             :title="FLYER_PRINT_PREVIEW_IFRAME_TITLE"
-            class="h-[min(72vh,44rem)] w-full bg-slate-900"
+            class="h-[min(84vh,56rem)] w-full bg-slate-900"
+            @load="onFrameLoad"
           />
         </div>
       </div>
