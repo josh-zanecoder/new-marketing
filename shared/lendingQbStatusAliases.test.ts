@@ -63,10 +63,10 @@ describe('standard statuses per group', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  it('has the five groups with 5, 13, 5, 4 and 2 statuses', () => {
+  it('has the five groups with 5, 17, 8, 4 and 2 statuses', () => {
     expect(LENDINGQB_STANDARD_STATUSES.new_active_leads).toHaveLength(5)
-    expect(LENDINGQB_STANDARD_STATUSES.active_borrowers).toHaveLength(13)
-    expect(LENDINGQB_STANDARD_STATUSES.past_clients).toHaveLength(5)
+    expect(LENDINGQB_STANDARD_STATUSES.active_borrowers).toHaveLength(17)
+    expect(LENDINGQB_STANDARD_STATUSES.past_clients).toHaveLength(8)
     expect(LENDINGQB_STANDARD_STATUSES.inactive_leads).toHaveLength(4)
     expect(LENDINGQB_STANDARD_STATUSES.on_hold).toHaveLength(2)
   })

@@ -98,11 +98,52 @@ describe('lendingQbCategoryOf (unmapped / unclear)', () => {
   })
 
   it('does not guess for unknown statuses or empty input', () => {
-    expect(lendingQbCategoryOf('Loan Docs')).toBeNull()
+    expect(lendingQbCategoryOf('Loan Web Consumer')).toBeNull()
+    expect(lendingQbCategoryOf('Loan Other')).toBeNull()
     expect(lendingQbCategoryOf('Lead Declined')).toBeNull()
     expect(lendingQbCategoryOf('')).toBeNull()
     expect(lendingQbCategoryOf(null)).toBeNull()
   })
+})
+
+describe('lendingQbCategoryOf (File Movement milestones)', () => {
+  const cases: Array<[string, string[]]> = [
+    [
+      'active_borrowers',
+      [
+        'Loan Document Check',
+        'Document Check',
+        'Loan Document Check Failed',
+        'Document Check Failed',
+        'Loan Docs Ordered',
+        'Docs Ordered',
+        'Loan Docs Drawn',
+        'Docs Drawn',
+        'Loan Docs'
+      ]
+    ],
+    [
+      'past_clients',
+      [
+        'Loan Ready For Sale',
+        'Ready For Sale',
+        'Loan Clear To Purchase',
+        'Clear to Purchase',
+        'Loan Investor Conditions',
+        'Investor Conditions',
+        'Loan Investor Conditions Sent',
+        'Investor Conditions Sent'
+      ]
+    ]
+  ]
+
+  for (const [category, statuses] of cases) {
+    for (const status of statuses) {
+      it(`${status} -> ${category}`, () => {
+        expect(lendingQbCategoryOf(status)).toBe(category)
+      })
+    }
+  }
 })
 
 describe('lendingQbStatusKeysForCategory', () => {

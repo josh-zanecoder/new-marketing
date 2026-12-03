@@ -140,7 +140,7 @@ describe('sortContactsByLoanStatus', () => {
       { id: 'none-1', loanStatus: '', loanStatusCategory: null, applicationNumber: '' },
       { id: 'app-1', loanStatus: '', loanStatusCategory: null, applicationNumber: 'APP000001' },
       { id: 'hold', loanStatus: 'On Hold', loanStatusCategory: 'on_hold' },
-      { id: 'unmapped', loanStatus: 'Loan Document Check', loanStatusCategory: null },
+      { id: 'unmapped', loanStatus: 'Loan Other', loanStatusCategory: null },
       { id: 'inactive', loanStatus: 'Dead', loanStatusCategory: 'inactive_leads' },
       { id: 'past', loanStatus: 'Funded', loanStatusCategory: 'past_clients' },
       { id: 'active-1', loanStatus: 'Loan Open', loanStatusCategory: 'active_borrowers' },
