@@ -10,6 +10,12 @@ export type MarketingSidebarNavItem = {
   requiresTemplateApprover?: boolean
   /** When true, only show if superadmin Images toggle is ON. */
   requiresTenantImages?: boolean
+  /** When true, only show if superadmin Beefree toggle is ON. */
+  requiresTenantBeefree?: boolean
+  /** When true, only show if superadmin Grapes editor toggle is ON (always shown in local dev). */
+  requiresTenantGrapesBuilder?: boolean
+  /** When true, only show if superadmin Template builder toggle is ON. */
+  requiresTenantTemplateBuilder?: boolean
   /** When set, CRM handoff users need this permission to see the item. */
   requiredPermission?: string
 }
@@ -63,6 +69,22 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
     requiresTemplateApprover: true,
     iconPath:
       'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  },
+  {
+    to: '/tenant/grapes-builder',
+    label: 'Email builder',
+    requiresTenantGrapesBuilder: true,
+    requiredPermission: 'marketing:email-templates:read',
+    iconPath:
+      'M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5A1.5 1.5 0 0021.75 18V6A1.5 1.5 0 0020.25 4.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z',
+  },
+  {
+    to: '/tenant/template-builder',
+    label: 'Template builder',
+    requiresTenantTemplateBuilder: true,
+    requiredPermission: 'marketing:email-templates:read',
+    iconPath:
+      'M4 5a1 1 0 011-1h14a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h6a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM16 14v6M13 17h6',
   },
   {
     to: "/tenant/images",

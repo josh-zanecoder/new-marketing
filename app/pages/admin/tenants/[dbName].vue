@@ -1350,6 +1350,7 @@ interface TenantDetail {
   apiKeyPrefix: string | null
   createdAt: string
   crmAppUrl: string | null
+  grapesBuilderUrl?: string | null
   kafkaOutboundTopic: string | null
   defaultCampaignSenderEmail: string | null
   defaultCampaignSenderName: string | null
@@ -1358,8 +1359,12 @@ interface TenantDetail {
   allowTenantTemplateApproval?: boolean
   allowTenantImages?: boolean
   allowTenantInsertImage?: boolean
+  allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
+  allowTenantBeefreeBuilder?: boolean
   allowTenantTemplateBuilder?: boolean
+  allowTenantEditText?: boolean
+  allowTenantResizeImage?: boolean
   campaignFromAddressMode?: 'default' | 'contact_owner'
   brevoApiKeyConfigured?: boolean
   brevoApiKeyPrefix?: string | null

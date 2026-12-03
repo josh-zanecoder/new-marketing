@@ -16,13 +16,20 @@ describe('tenant feature permissions', () => {
     ])
     expect(
       groups.find((group) => group.key === 'email-builder')?.permissions.map((permission) => permission.key)
-    ).toEqual(['allowTenantGrapesBuilder', 'allowTenantTemplateBuilder'])
+    ).toEqual([
+      'allowTenantGrapesBuilder',
+      'allowTenantBeefreeBuilder',
+      'allowTenantTemplateBuilder',
+      'allowTenantEditText',
+      'allowTenantResizeImage'
+    ])
     expect(
       groups.find((group) => group.key === 'email-templates')?.permissions.map((permission) => permission.key)
     ).toEqual(['allowTenantTemplateApproval'])
     expect(groups.find((group) => group.key === 'images')?.permissions.map((permission) => permission.key)).toEqual([
       'allowTenantImages',
-      'allowTenantInsertImage'
+      'allowTenantInsertImage',
+      'allowTenantReplaceImage'
     ])
   })
 
@@ -38,8 +45,12 @@ describe('tenant feature permissions', () => {
       allowTenantTemplateApproval: false,
       allowTenantImages: false,
       allowTenantInsertImage: false,
+      allowTenantReplaceImage: false,
       allowTenantGrapesBuilder: false,
-      allowTenantTemplateBuilder: false
+      allowTenantBeefreeBuilder: false,
+      allowTenantTemplateBuilder: false,
+      allowTenantEditText: false,
+      allowTenantResizeImage: false
     })
   })
 })

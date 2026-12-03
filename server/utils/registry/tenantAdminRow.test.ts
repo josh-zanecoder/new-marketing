@@ -131,7 +131,11 @@ describe('toTenantAdminRow', () => {
       createdAt: '2026-01-01T00:00:00.000Z'
     })
     expect(row?.allowTenantGrapesBuilder).toBe(false)
+    expect(row?.grapesBuilderUrl).toBe(null)
+    expect(row?.allowTenantBeefreeBuilder).toBe(false)
     expect(row?.allowTenantTemplateBuilder).toBe(false)
+    expect(row?.allowTenantEditText).toBe(false)
+    expect(row?.allowTenantResizeImage).toBe(false)
   })
 
   it('reads email builder flags from the registry doc', () => {
@@ -140,10 +144,18 @@ describe('toTenantAdminRow', () => {
       dbName: 'acme_db',
       createdAt: '2026-01-01T00:00:00.000Z',
       allowTenantGrapesBuilder: true,
-      allowTenantTemplateBuilder: true
+      grapesBuilderUrl: 'https://grapes.example.com/',
+      allowTenantBeefreeBuilder: true,
+      allowTenantTemplateBuilder: true,
+      allowTenantEditText: true,
+      allowTenantResizeImage: true
     })
     expect(row?.allowTenantGrapesBuilder).toBe(true)
+    expect(row?.grapesBuilderUrl).toBe('https://grapes.example.com')
+    expect(row?.allowTenantBeefreeBuilder).toBe(true)
     expect(row?.allowTenantTemplateBuilder).toBe(true)
+    expect(row?.allowTenantEditText).toBe(true)
+    expect(row?.allowTenantResizeImage).toBe(true)
   })
 
   it('reads allowTenantInsertImage true from the registry doc', () => {
@@ -154,6 +166,18 @@ describe('toTenantAdminRow', () => {
       allowTenantInsertImage: true
     })
     expect(row?.allowTenantInsertImage).toBe(true)
+  })
+
+  it('keeps Replace images on for insert/builder tenants until a value is stored', () => {
+    const base = { name: 'Acme', dbName: 'acme_db', createdAt: '2026-01-01T00:00:00.000Z' }
+    expect(toTenantAdminRow(base)?.allowTenantReplaceImage).toBe(false)
+    expect(toTenantAdminRow({ ...base, allowTenantInsertImage: true })?.allowTenantReplaceImage).toBe(true)
+    expect(toTenantAdminRow({ ...base, allowTenantTemplateBuilder: true })?.allowTenantReplaceImage).toBe(true)
+    expect(
+      toTenantAdminRow({ ...base, allowTenantInsertImage: true, allowTenantReplaceImage: false })
+        ?.allowTenantReplaceImage
+    ).toBe(false)
+    expect(toTenantAdminRow({ ...base, allowTenantReplaceImage: true })?.allowTenantReplaceImage).toBe(true)
   })
 
   it('reads contact_owner From address mode from the registry doc', () => {

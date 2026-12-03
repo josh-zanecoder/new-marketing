@@ -8,8 +8,12 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantTemplateApproval',
   'allowTenantImages',
   'allowTenantInsertImage',
+  'allowTenantReplaceImage',
   'allowTenantGrapesBuilder',
-  'allowTenantTemplateBuilder'
+  'allowTenantBeefreeBuilder',
+  'allowTenantTemplateBuilder',
+  'allowTenantEditText',
+  'allowTenantResizeImage'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -70,10 +74,19 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     key: 'allowTenantInsertImage',
     code: 'images:insert',
     label: 'Insert image',
-    description: 'Tenant can insert and replace images in email templates.',
+    description: 'Tenant can insert new images into email templates.',
     group: 'images',
     groupLabel: 'Images',
     patchPath: 'allow-tenant-insert-image'
+  },
+  {
+    key: 'allowTenantReplaceImage',
+    code: 'images:replace',
+    label: 'Replace images',
+    description: 'Tenant can replace images already in email templates, in the HTML editor and the template builder.',
+    group: 'images',
+    groupLabel: 'Images',
+    patchPath: 'allow-tenant-replace-image'
   },
   {
     key: 'allowTenantGrapesBuilder',
@@ -85,6 +98,15 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-grapes-builder'
   },
   {
+    key: 'allowTenantBeefreeBuilder',
+    code: 'email-builder:beefree',
+    label: 'Beefree editor',
+    description: 'Tenant can open the Beefree email builder.',
+    group: 'email-builder',
+    groupLabel: 'Email builder',
+    patchPath: 'allow-tenant-beefree-builder'
+  },
+  {
     key: 'allowTenantTemplateBuilder',
     code: 'email-builder:template',
     label: 'Template builder',
@@ -92,6 +114,24 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-template-builder'
+  },
+  {
+    key: 'allowTenantEditText',
+    code: 'email-builder:edit-text',
+    label: 'Edit text',
+    description: 'Tenant can change the words in the visual template builder.',
+    group: 'email-builder',
+    groupLabel: 'Email builder',
+    patchPath: 'allow-tenant-edit-text'
+  },
+  {
+    key: 'allowTenantResizeImage',
+    code: 'email-builder:resize',
+    label: 'Resize photos',
+    description: 'Tenant can resize photos in the visual template builder.',
+    group: 'email-builder',
+    groupLabel: 'Email builder',
+    patchPath: 'allow-tenant-resize-image'
   }
 ]
 
@@ -108,8 +148,12 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantTemplateApproval: false,
     allowTenantImages: false,
     allowTenantInsertImage: false,
+    allowTenantReplaceImage: false,
     allowTenantGrapesBuilder: false,
-    allowTenantTemplateBuilder: false
+    allowTenantBeefreeBuilder: false,
+    allowTenantTemplateBuilder: false,
+    allowTenantEditText: false,
+    allowTenantResizeImage: false
   }
 }
 

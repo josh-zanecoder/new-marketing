@@ -30,8 +30,13 @@ export type TenantMeCampaignSender = {
   allowTenantTemplateApproval?: boolean
   allowTenantImages?: boolean
   allowTenantInsertImage?: boolean
+  allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
+  grapesBuilderUrl?: string | null
+  allowTenantBeefreeBuilder?: boolean
   allowTenantTemplateBuilder?: boolean
+  allowTenantEditText?: boolean
+  allowTenantResizeImage?: boolean
   audienceAccess?: MarketingAudienceAccess
   canSelectAnyLoanOfficer?: boolean
   sessionUser?: TenantMeSessionUser
@@ -60,12 +65,22 @@ export function useDefaultCampaignSender() {
   const allowTenantTemplateApproval = ref(false)
   /** Superadmin gate; false hides the Images library. */
   const allowTenantImages = ref(false)
-  /** Superadmin gate; false hides email template Insert image and Replace. */
+  /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
+  /** Superadmin gate; false hides Replace on images already in a template. */
+  const allowTenantReplaceImage = ref(false)
   /** Superadmin gate; false hides the GrapesJS email editor. */
   const allowTenantGrapesBuilder = ref(false)
+  /** Optional Grapes iframe origin; empty → in-app `/grapes-builder/`. */
+  const grapesBuilderUrl = ref('')
+  /** Superadmin gate; false hides the Beefree email builder. */
+  const allowTenantBeefreeBuilder = ref(false)
   /** Superadmin gate; false hides the template image builder. */
   const allowTenantTemplateBuilder = ref(false)
+  /** Superadmin gate; false keeps template words read-only. */
+  const allowTenantEditText = ref(false)
+  /** Superadmin gate; false hides photo resize handles. */
+  const allowTenantResizeImage = ref(false)
   const sessionUser = ref<TenantMeSessionUser | null>(null)
   const audienceAccess = ref<MarketingAudienceAccess>('owner_scope')
   const loaded = ref(false)
@@ -122,8 +137,14 @@ export function useDefaultCampaignSender() {
       allowTenantTemplateApproval.value = me?.allowTenantTemplateApproval === true
       allowTenantImages.value = me?.allowTenantImages === true
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
+      allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
+      grapesBuilderUrl.value =
+        typeof me?.grapesBuilderUrl === 'string' ? me.grapesBuilderUrl.trim() : ''
+      allowTenantBeefreeBuilder.value = me?.allowTenantBeefreeBuilder === true
       allowTenantTemplateBuilder.value = me?.allowTenantTemplateBuilder === true
+      allowTenantEditText.value = me?.allowTenantEditText === true
+      allowTenantResizeImage.value = me?.allowTenantResizeImage === true
       sessionUser.value =
         me?.sessionUser && typeof me.sessionUser === 'object' ? me.sessionUser : null
 
@@ -158,8 +179,13 @@ export function useDefaultCampaignSender() {
       allowTenantTemplateApproval.value = false
       allowTenantImages.value = false
       allowTenantInsertImage.value = false
+      allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
+      grapesBuilderUrl.value = ''
+      allowTenantBeefreeBuilder.value = false
       allowTenantTemplateBuilder.value = false
+      allowTenantEditText.value = false
+      allowTenantResizeImage.value = false
       sessionUser.value = null
       audienceAccess.value = 'owner_scope'
       defaultSenderName.value = DEFAULT_CAMPAIGN_SENDER_NAME
@@ -177,8 +203,13 @@ export function useDefaultCampaignSender() {
     allowTenantTemplateApproval,
     allowTenantImages,
     allowTenantInsertImage,
+    allowTenantReplaceImage,
     allowTenantGrapesBuilder,
+    grapesBuilderUrl,
+    allowTenantBeefreeBuilder,
     allowTenantTemplateBuilder,
+    allowTenantEditText,
+    allowTenantResizeImage,
     sessionUser,
     audienceAccess,
     canSelectAnyLoanOfficer,

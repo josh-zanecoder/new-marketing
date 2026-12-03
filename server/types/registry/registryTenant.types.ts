@@ -46,20 +46,45 @@ export interface RegistryTenantDoc {
    */
   allowTenantImages?: unknown
   /**
-   * When true, retail/tenant marketing may insert or replace images in email templates.
+   * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
   allowTenantInsertImage?: unknown
+  /**
+   * When true, the tenant may replace images already in email templates.
+   * Missing → follows Insert image / template builder (pre-split behaviour) until a value is stored.
+   */
+  allowTenantReplaceImage?: unknown
   /**
    * When true, the tenant may open the GrapesJS email editor.
    * Missing/false → Grapes stays hidden.
    */
   allowTenantGrapesBuilder?: unknown
   /**
+   * Origin for the isolated Grapes email builder iframe (e.g. https://grapes.example.com).
+   * Missing/empty → tenant uses env `NUXT_PUBLIC_GRAPES_BUILDER_URL`.
+   */
+  grapesBuilderUrl?: unknown
+  /**
+   * When true, the tenant may open the Beefree email builder.
+   * Missing/false → Beefree stays hidden.
+   */
+  allowTenantBeefreeBuilder?: unknown
+  /**
    * When true, the tenant may open the template builder and replace images.
    * Missing/false → the template builder stays hidden.
    */
   allowTenantTemplateBuilder?: unknown
+  /**
+   * When true, the tenant may change words in the visual template builder.
+   * Missing/false → text stays read-only.
+   */
+  allowTenantEditText?: unknown
+  /**
+   * When true, the tenant may resize photos in the visual template builder.
+   * Missing/false → resize handles stay hidden.
+   */
+  allowTenantResizeImage?: unknown
   /** Optional per-tenant Brevo transactional API key; empty/missing → env `BREVO_API_KEY`. */
   brevoApiKey?: unknown
   /**
@@ -131,10 +156,19 @@ export interface TenantAdminRow {
    * Default false hides Insert image.
    */
   allowTenantInsertImage: boolean
+  allowTenantReplaceImage: boolean
   /** When true, the tenant may open the GrapesJS email editor. Default false. */
   allowTenantGrapesBuilder: boolean
+  /** Isolated Grapes builder origin for this tenant; null uses env default. */
+  grapesBuilderUrl: string | null
+  /** When true, the tenant may open the Beefree email builder. Default false. */
+  allowTenantBeefreeBuilder: boolean
   /** When true, the tenant may open the template image builder. Default false. */
   allowTenantTemplateBuilder: boolean
+  /** When true, the tenant may change words in the visual template builder. Default false. */
+  allowTenantEditText: boolean
+  /** When true, the tenant may resize photos in the visual template builder. Default false. */
+  allowTenantResizeImage: boolean
   /** True when a custom Brevo API key is stored for this tenant. */
   brevoApiKeyConfigured: boolean
   /** Masked prefix of the custom Brevo key (never the full secret). */

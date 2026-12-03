@@ -11,6 +11,9 @@ const {
   allowTenantTemplateApproval,
   canSelectAnyLoanOfficer,
   allowTenantImages,
+  allowTenantBeefreeBuilder,
+  allowTenantGrapesBuilder,
+  allowTenantTemplateBuilder,
   loadDefaultCampaignSender,
   loaded: tenantFlagsLoaded,
 } = useDefaultCampaignSender();
@@ -191,6 +194,17 @@ const visibleSidebarNavItems = computed(() =>
     }
     if (item.requiresTenantImages) {
       return tenantFlagsLoaded.value && allowTenantImages.value === true;
+    }
+    if (item.requiresTenantBeefree) {
+      return tenantFlagsLoaded.value && allowTenantBeefreeBuilder.value === true;
+    }
+    if (item.requiresTenantGrapesBuilder) {
+      // Local Nuxt dev always shows Grapes so we can QA drag/drop without flipping the admin flag.
+      if (import.meta.dev) return true
+      return tenantFlagsLoaded.value && allowTenantGrapesBuilder.value === true;
+    }
+    if (item.requiresTenantTemplateBuilder) {
+      return tenantFlagsLoaded.value && allowTenantTemplateBuilder.value === true;
     }
     return true;
   }),
