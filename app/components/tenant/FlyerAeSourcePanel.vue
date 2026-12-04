@@ -49,6 +49,7 @@ const emit = defineEmits<{
       @select="emit('selectAe', $event)"
     />
     <TenantFlyerAeManualValuesForm
+      :source="source"
       :values="values"
       @update="(field, value) => emit('editValue', field, value)"
     />

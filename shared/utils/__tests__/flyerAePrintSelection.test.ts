@@ -5,6 +5,7 @@ import {
   emptyFlyerAeValues,
   filterFlyerAeDirectory,
   flyerAePrintPreviewValues,
+  selectFlyerAePrintSource,
   type FlyerAePrintSelection
 } from '../flyerAePrintSelection'
 
@@ -103,5 +104,21 @@ describe('buildFlyerAePrintRequest', () => {
   it('returns null while the choice is incomplete', () => {
     expect(buildFlyerAePrintRequest(selection({ source: 'ae' }))).toBeNull()
     expect(buildFlyerAePrintRequest(selection({ source: 'manual' }))).toBeNull()
+  })
+})
+
+describe('selectFlyerAePrintSource', () => {
+  it('clears the typed fields when switching to Type it in', () => {
+    const next = selectFlyerAePrintSource(selection({ source: 'ae', ae: dana }), 'manual')
+    expect(next.source).toBe('manual')
+    expect(next.manual).toEqual(emptyFlyerAeValues())
+    // The picked AE stays selected, so switching back restores the AE for printing.
+    expect(next.ae).toEqual(dana)
+  })
+
+  it('keeps other state when switching to an AE or whoever prints it', () => {
+    const typed = selection({ source: 'manual', manual: { name: 'Pat', phone: '', email: '' } })
+    expect(selectFlyerAePrintSource(typed, 'self').manual).toEqual({ name: 'Pat', phone: '', email: '' })
+    expect(selectFlyerAePrintSource(typed, 'ae').source).toBe('ae')
   })
 })

@@ -90,6 +90,18 @@ export function editFlyerAeSelectionValue(
   return { ...selection, source: FLYER_AE_PRINT_SOURCE_MANUAL, manual }
 }
 
+/** Switch "whose info" option. Switching to typed-in always starts with empty fields,
+ * so the previous AE / self values never leak into a fresh hand-typed version. */
+export function selectFlyerAePrintSource(
+  selection: FlyerAePrintSelection,
+  next: FlyerAePrintSource
+): FlyerAePrintSelection {
+  if (next === FLYER_AE_PRINT_SOURCE_MANUAL) {
+    return { ...selection, source: next, manual: emptyFlyerAeValues() }
+  }
+  return { ...selection, source: next }
+}
+
 /** Request body for the selection, or null while it is incomplete (button stays disabled). */
 export function buildFlyerAePrintRequest(selection: FlyerAePrintSelection): FlyerAePrintRequest | null {
   if (selection.source === FLYER_AE_PRINT_SOURCE_AE) {
