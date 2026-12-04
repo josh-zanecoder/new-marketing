@@ -260,7 +260,7 @@ const navIconClass = "nav-item-icon";
 
 function navLinkLayoutClass(compact: boolean) {
   return compact
-    ? "justify-center px-2 py-2.5 [&>span]:sr-only"
+    ? "justify-center px-2 py-2.5 [&>.nav-item-label]:sr-only"
     : "px-3 py-2.5";
 }
 </script>
@@ -417,7 +417,7 @@ function navLinkLayoutClass(compact: boolean) {
               :d="item.iconPath"
             />
           </svg>
-          <span class="min-w-0 truncate">{{ item.label }}</span>
+          <span class="nav-item-label min-w-0 truncate">{{ item.label }}</span>
           <span
             v-if="!sidebarCompact && item.to === APPROVALS_NAV_TO && showApprovalsBadge"
             class="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white ring-2 ring-white"
