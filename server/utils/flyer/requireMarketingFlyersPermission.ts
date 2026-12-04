@@ -1,14 +1,16 @@
 import { createError, type H3Event } from 'h3'
 import { isTenantApiKeyAuthContext } from '@server/tenant/registry-auth'
-import {
+import type {
   MARKETING_FLYERS_ADD_PERMISSION,
   MARKETING_FLYERS_DELETE_PERMISSION,
+  MARKETING_FLYERS_EDIT_PERMISSION,
   MARKETING_FLYERS_READ_PERMISSION
 } from '~~/shared/constants/marketingFlyersPermissions'
 
 type FlyersPermission =
   | typeof MARKETING_FLYERS_READ_PERMISSION
   | typeof MARKETING_FLYERS_ADD_PERMISSION
+  | typeof MARKETING_FLYERS_EDIT_PERMISSION
   | typeof MARKETING_FLYERS_DELETE_PERMISSION
 
 /**

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FlyerModel } from '@server/types/tenant/flyer.model'
 
+import { deleteCustomMarketingTenantImages } from '@server/services/customMarketingImageUpload.service'
+import { hardDeleteSoftDeletedFlyer } from '../hardDeleteFlyer'
+
 vi.mock('@server/services/customMarketingImageUpload.service', () => ({
   deleteCustomMarketingTenantImages: vi.fn()
 }))
-
-import { deleteCustomMarketingTenantImages } from '@server/services/customMarketingImageUpload.service'
-import { hardDeleteSoftDeletedFlyer } from '../hardDeleteFlyer'
 
 describe('hardDeleteSoftDeletedFlyer', () => {
   const findById = vi.fn()
