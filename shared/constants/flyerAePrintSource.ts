@@ -16,5 +16,3 @@ export const FLYER_AE_PRINT_SOURCE_DEFAULT: FlyerAePrintSource = FLYER_AE_PRINT_
 /** Max characters per manually typed value (name / phone / email). */
 export const FLYER_AE_MANUAL_VALUE_MAX_LENGTH = 120 as const
 
-/** Max AEs returned by the print-dialog directory. */
-export const FLYER_AE_DIRECTORY_LIMIT = 500 as const

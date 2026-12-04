@@ -8,14 +8,17 @@ import {
   FLYER_AE_FIELDS,
   type FlyerAeField
 } from '~~/shared/constants/flyerAePlacement'
-import { FLYER_AE_PRINT_MANUAL_HINT } from '~~/shared/constants/flyerAePrintCopy'
-import { FLYER_AE_MANUAL_VALUE_MAX_LENGTH } from '~~/shared/constants/flyerAePrintSource'
+import { FLYER_AE_PRINT_MANUAL_HINT, FLYER_AE_PRINT_TYPED_IN_HINT } from '~~/shared/constants/flyerAePrintCopy'
+import { FLYER_AE_MANUAL_VALUE_MAX_LENGTH, FLYER_AE_PRINT_SOURCE_MANUAL } from '~~/shared/constants/flyerAePrintSource'
+import type { FlyerAePrintSource } from '~~/shared/constants/flyerAePrintSource'
 import type { FlyerAeValues } from '~~/shared/types/flyerAePlacement'
 import { formatUsPhoneNumber } from '~~/shared/utils/formatUsPhoneNumber'
 import { FLYER_AE_FIELD_ICONS } from '~/utils/flyerAeFieldIcons'
 
 defineProps<{
   values: FlyerAeValues
+  /** Typed-in starts empty; other options show the AE / self values being edited. */
+  source: FlyerAePrintSource
 }>()
 
 const emit = defineEmits<{
@@ -44,7 +47,9 @@ function onInput(field: FlyerAeField, event: Event) {
 
 <template>
   <div class="space-y-3">
-    <p class="text-xs text-slate-500">{{ FLYER_AE_PRINT_MANUAL_HINT }}</p>
+    <p class="text-xs text-slate-500">
+      {{ source === FLYER_AE_PRINT_SOURCE_MANUAL ? FLYER_AE_PRINT_TYPED_IN_HINT : FLYER_AE_PRINT_MANUAL_HINT }}
+    </p>
     <label v-for="field in FLYER_AE_FIELDS" :key="field" class="block">
       <span class="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
         <component :is="FLYER_AE_FIELD_ICONS[field]" class="h-3.5 w-3.5 text-primary-600" aria-hidden="true" />

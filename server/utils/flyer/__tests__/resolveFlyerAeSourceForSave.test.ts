@@ -1,5 +1,4 @@
-import type { Model } from 'mongoose'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { resolveFlyerAeSourceForSave } from '../resolveFlyerAeSourceForSave'
 
 const auth = {
@@ -11,61 +10,51 @@ const auth = {
   tenantUserFirstName: 'Me',
   tenantUserLastName: 'Myself',
   tenantUserPhone: '555-0000',
-  contactOwnerScope: ['dana@acme.com']
+  handoffAes: [
+    { email: 'dana@acme.com', name: 'Dana Lee', phone: '5550101234' },
+    { email: 'sam@acme.com', name: '', phone: '' }
+  ]
 }
 
 const empty = { name: '', phone: '', email: '' }
 
-function contactModel(rows: unknown[]) {
-  const aggregate = vi.fn().mockResolvedValue(rows)
-  return { Contact: { aggregate } as unknown as Model<unknown>, aggregate }
-}
-
 describe('resolveFlyerAeSourceForSave', () => {
-  it('stores "whoever prints it" without values or a contact lookup', async () => {
-    const { Contact, aggregate } = contactModel([])
-    await expect(
-      resolveFlyerAeSourceForSave({ auth, Contact, request: { source: 'self' } })
-    ).resolves.toEqual({ source: 'self', aeEmail: '', values: empty })
-    expect(aggregate).not.toHaveBeenCalled()
+  it('stores "whoever prints it" without values', () => {
+    expect(resolveFlyerAeSourceForSave({ auth, request: { source: 'self' } })).toEqual({
+      source: 'self',
+      aeEmail: '',
+      values: empty
+    })
   })
 
-  it('captures a picked AE looked up inside the saver scope', async () => {
-    const { Contact, aggregate } = contactModel([
-      { _id: 'dana@acme.com', firstName: 'Dana', lastName: 'Lee', phone: '5550101234' }
-    ])
-    await expect(
-      resolveFlyerAeSourceForSave({
-        auth,
-        Contact,
-        request: { source: 'ae', aeEmail: 'dana@acme.com' }
-      })
-    ).resolves.toEqual({
+  it('captures a picked AE from the handoff list', () => {
+    expect(
+      resolveFlyerAeSourceForSave({ auth, request: { source: 'ae', aeEmail: 'dana@acme.com' } })
+    ).toEqual({
       source: 'ae',
       aeEmail: 'dana@acme.com',
       values: { name: 'Dana Lee', phone: '(555) 010-1234', email: 'dana@acme.com' }
     })
-
-    const [pipeline] = aggregate.mock.calls[0] as [Array<Record<string, unknown>>]
-    expect(JSON.stringify(pipeline[0])).toContain('dana@acme.com')
   })
 
-  it('rejects an AE outside the saver scope with 404', async () => {
-    const { Contact } = contactModel([])
-    await expect(
-      resolveFlyerAeSourceForSave({
-        auth,
-        Contact,
-        request: { source: 'ae', aeEmail: 'stranger@other.com' }
-      })
-    ).rejects.toMatchObject({ statusCode: 404 })
+  it('derives the name from the email when the handoff entry has none', () => {
+    expect(
+      resolveFlyerAeSourceForSave({ auth, request: { source: 'ae', aeEmail: 'sam@acme.com' } })
+    ).toEqual({ source: 'ae', aeEmail: 'sam@acme.com', values: { name: 'Sam', phone: '', email: 'sam@acme.com' } })
   })
 
-  it('keeps typed values as given', async () => {
-    const { Contact } = contactModel([])
+  it('rejects an AE outside the handoff list with 404', () => {
+    expect(() =>
+      resolveFlyerAeSourceForSave({ auth, request: { source: 'ae', aeEmail: 'stranger@other.com' } })
+    ).toThrow(expect.objectContaining({ statusCode: 404 }))
+  })
+
+  it('keeps typed values as given', () => {
     const values = { name: 'Pat', phone: '', email: 'pat@acme.com' }
-    await expect(
-      resolveFlyerAeSourceForSave({ auth, Contact, request: { source: 'manual', values } })
-    ).resolves.toEqual({ source: 'manual', aeEmail: '', values })
+    expect(resolveFlyerAeSourceForSave({ auth, request: { source: 'manual', values } })).toEqual({
+      source: 'manual',
+      aeEmail: '',
+      values
+    })
   })
 })

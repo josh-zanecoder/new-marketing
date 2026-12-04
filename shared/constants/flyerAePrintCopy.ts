@@ -30,6 +30,8 @@ export const FLYER_AE_PRINT_DIRECTORY_FAILED = 'Could not load the AE list.' as 
 export const FLYER_AE_PRINT_PICK_AE_HINT = 'Select an AE from the list to save.' as const
 export const FLYER_AE_PRINT_MANUAL_HINT =
   'Start from the details below and change anything you need.' as const
+export const FLYER_AE_PRINT_TYPED_IN_HINT =
+  'Type the name, number and email to print on this version.' as const
 export const FLYER_AE_PRINT_MANUAL_EMPTY_HINT = 'Type at least one detail to save.' as const
 
 export const FLYER_AE_PRINT_REQUEST_INVALID = 'Invalid AE info source.' as const

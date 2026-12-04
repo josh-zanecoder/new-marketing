@@ -38,8 +38,8 @@ export default defineEventHandler(async (event) => {
 
   const auth = event.context.auth
   const conn = await getTenantConnectionFromEvent(event)
-  const { Flyer, Contact } = getTenantClientModels(conn)
-  const source = await resolveFlyerAeSourceForSave({ auth, Contact, request })
+  const { Flyer } = getTenantClientModels(conn)
+  const source = resolveFlyerAeSourceForSave({ auth, request })
   const versionState = await saveFlyerAePlacements(
     Flyer as FlyerModel,
     getRouterParam(event, 'id'),

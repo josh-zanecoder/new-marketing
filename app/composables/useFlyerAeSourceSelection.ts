@@ -16,7 +16,7 @@ import {
   emptyFlyerAeValues,
   filterFlyerAeDirectory,
   flyerAePrintPreviewValues,
-  hasAnyFlyerAeValue
+  selectFlyerAePrintSource
 } from '~~/shared/utils/flyerAePrintSelection'
 import { defaultFlyerAeSource } from '~~/shared/utils/flyerAeSource'
 
@@ -70,12 +70,10 @@ export function useFlyerAeSourceSelection(options: {
       initial.source === FLYER_AE_PRINT_SOURCE_MANUAL ? { ...initial.values } : emptyFlyerAeValues()
   }
 
-  /** Typing starts from whatever was showing, so users only change what they need. */
   function selectSource(next: FlyerAePrintSource) {
-    if (next === FLYER_AE_PRINT_SOURCE_MANUAL && !hasAnyFlyerAeValue(manual.value)) {
-      manual.value = { ...previewValues.value }
-    }
-    source.value = next
+    const updated = selectFlyerAePrintSource(selection.value, next)
+    source.value = updated.source
+    manual.value = updated.manual
   }
 
   function selectAe(email: string) {
