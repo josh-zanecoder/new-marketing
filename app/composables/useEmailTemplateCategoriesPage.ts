@@ -18,8 +18,16 @@ export function useEmailTemplateCategoriesPage() {
   const name = ref('')
   const description = ref('')
   const editingId = ref('')
+  const categoryToDelete = ref<TenantEmailTemplateCategoryRow | null>(null)
+  const deleteConfirmLoading = ref(false)
 
   const isEditing = computed(() => Boolean(editingId.value))
+
+  const deleteModalMessage = computed(() => {
+    const row = categoryToDelete.value
+    if (!row) return ''
+    return `Delete category “${row.name}”? Templates and flyers using it will become uncategorized.`
+  })
 
   const filteredCategories = computed(() => {
     const q = searchQuery.value.trim().toLowerCase()
@@ -112,17 +120,26 @@ export function useEmailTemplateCategoriesPage() {
     }
   }
 
-  async function removeCategory(row: TenantEmailTemplateCategoryRow) {
-    if (!import.meta.client) return
-    const ok = window.confirm(
-      `Delete category “${row.name}”? Templates using it will become uncategorized.`
-    )
-    if (!ok) return
+  function askRemoveCategory(row: TenantEmailTemplateCategoryRow) {
+    if (deleteConfirmLoading.value) return
+    categoryToDelete.value = row
+  }
 
+  function cancelRemoveCategory() {
+    if (deleteConfirmLoading.value) return
+    categoryToDelete.value = null
+  }
+
+  async function confirmRemoveCategory() {
+    const row = categoryToDelete.value
+    if (!row || deleteConfirmLoading.value) return
+
+    deleteConfirmLoading.value = true
     try {
       await marketingApi.deleteEmailTemplateCategory(row.id)
       toast.success('Category deleted')
       if (editingId.value === row.id) resetForm()
+      categoryToDelete.value = null
       clearNuxtPayloadCache(TENANT_EMAIL_TEMPLATE_CATEGORIES_CACHE_KEY)
       clearNuxtPayloadCache(TENANT_EMAIL_TEMPLATES_INDEX_CACHE_KEY)
       await loadCategories({ force: true })
@@ -132,6 +149,8 @@ export function useEmailTemplateCategoriesPage() {
           ? String((e as { data?: { message?: string } }).data?.message ?? 'Failed to delete category')
           : 'Failed to delete category'
       )
+    } finally {
+      deleteConfirmLoading.value = false
     }
   }
 
@@ -164,7 +183,12 @@ export function useEmailTemplateCategoriesPage() {
     startEdit,
     loadCategories,
     saveCategory,
-    removeCategory,
+    categoryToDelete,
+    deleteModalMessage,
+    deleteConfirmLoading,
+    askRemoveCategory,
+    cancelRemoveCategory,
+    confirmRemoveCategory,
     formatUpdated,
     viewTemplatesHref
   }
