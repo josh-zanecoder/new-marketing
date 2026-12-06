@@ -8,6 +8,7 @@ import {
   isTenantApiKeyAuthContext,
   resolveTenantIdForTenantAuth
 } from '@server/tenant/registry-auth'
+import { requireTenantTracking } from '@server/utils/requireTenantTracking'
 
 export type TrackingTenantContext = {
   dbName: string
@@ -104,6 +105,8 @@ export async function resolveTrackingTenantContext(
   const registryConn = await getRegistryConnection()
 
   if (isRegisteredTenantAuthContext(auth)) {
+    // Tenant sessions: respect Tracking hide/show (default ON). Admin proxy is not gated here.
+    await requireTenantTracking({ context: { auth } })
     const dbName = auth.dbName.trim()
     if (!dbName) {
       throw createError({ statusCode: 403, message: 'Missing tenant database context' })

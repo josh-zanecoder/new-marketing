@@ -19,7 +19,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantLendingQbStatus',
   'allowTenantCtaClickTracking',
   'allowTenantMarketingFlyers',
-  'allowTenantStatusCampaignRules'
+  'allowTenantStatusCampaignRules',
+  'allowTenantTracking'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -200,6 +201,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'campaigns',
     groupLabel: 'Campaign automation',
     patchPath: 'allow-tenant-status-campaign-rules'
+  },
+  {
+    key: 'allowTenantTracking',
+    code: 'tracking:page',
+    label: 'Tracking',
+    description:
+      'Shows the Tracking page in the sidebar. When off, the page is hidden and tenant tracking APIs return 403 (campaign tracking panels included). Default on — turn off only to hide Tracking for this tenant.',
+    group: 'tracking',
+    groupLabel: 'Tracking',
+    patchPath: 'allow-tenant-tracking'
   }
 ]
 
@@ -208,6 +219,11 @@ export type TenantFeaturePermissionGroup = {
   label: string
   permissions: TenantFeaturePermission[]
 }
+
+/** Flags that stay ON when the registry field is missing (existing default pages). */
+export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
+  'allowTenantTracking'
+] as const satisfies readonly TenantFeaturePermissionKey[]
 
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
   return {
@@ -227,7 +243,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantLendingQbStatus: false,
     allowTenantCtaClickTracking: false,
     allowTenantMarketingFlyers: false,
-    allowTenantStatusCampaignRules: false
+    allowTenantStatusCampaignRules: false,
+    // Default ON — Tracking was always available before this flag existed.
+    allowTenantTracking: true
   }
 }
 
@@ -236,8 +254,14 @@ export function tenantFeaturePermissionStateFrom(
 ): TenantFeaturePermissionState {
   const base = emptyTenantFeaturePermissionState()
   if (!raw) return base
+  const defaultOn = new Set<string>(TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS)
   for (const key of TENANT_FEATURE_PERMISSION_KEYS) {
-    base[key] = raw[key] === true
+    if (defaultOn.has(key)) {
+      // Missing / undefined → keep default ON; only explicit false turns it off.
+      base[key] = raw[key] !== false
+    } else {
+      base[key] = raw[key] === true
+    }
   }
   return base
 }

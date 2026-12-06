@@ -23,6 +23,7 @@ describe("filterMarketingSidebarNavItems", () => {
       (item) =>
         !item.requiresTenantImages &&
         !item.requiresTenantStatusCampaignRules &&
+        !item.requiresTenantTracking &&
         !item.requiresTenantBeefree &&
         !item.requiresTenantGrapesBuilder &&
         !item.requiresTenantTemplateBuilder &&

@@ -1380,6 +1380,7 @@ interface TenantDetail {
   allowTenantAddContactType?: boolean
   allowTenantMarketingFlyers?: boolean
   allowTenantStatusCampaignRules?: boolean
+  allowTenantTracking?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean

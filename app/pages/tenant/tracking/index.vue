@@ -3,6 +3,28 @@ import type TenantBrevoTrackingEventsPanel from '~/components/tenant/BrevoTracki
 
 definePageMeta({ layout: 'default' })
 
+const router = useRouter()
+const {
+  allowTenantTracking,
+  loadDefaultCampaignSender,
+  loaded: trackingFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseTracking = computed(() => allowTenantTracking.value !== false)
+
+watch(
+  [trackingFlagLoaded, allowTenantTracking],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const trackingPanelRef = ref<InstanceType<typeof TenantBrevoTrackingEventsPanel> | null>(null)
 
 const trackingPending = computed(
@@ -15,7 +37,7 @@ function onRefreshTracking() {
 </script>
 
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl">
+  <div v-if="canUseTracking" class="mx-auto w-full min-w-0 max-w-6xl">
     <header class="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Delivery</p>

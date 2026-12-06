@@ -77,6 +77,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantStatusCampaignRules?: unknown
   /**
+   * When true (or missing), tenant marketing shows Tracking.
+   * Explicit false → Tracking page/nav hidden and tenant tracking APIs return 403.
+   */
+  allowTenantTracking?: unknown
+  /**
    * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
@@ -212,6 +217,11 @@ export interface TenantAdminRow {
    * Default false hides Status Automation and stops rules from running.
    */
   allowTenantStatusCampaignRules: boolean
+  /**
+   * When true (or missing), tenant marketing shows Tracking.
+   * Default true. Explicit false hides Tracking.
+   */
+  allowTenantTracking: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

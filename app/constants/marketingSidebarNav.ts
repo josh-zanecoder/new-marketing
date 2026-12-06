@@ -16,6 +16,8 @@ export type MarketingSidebarNavItem = {
   requiresTenantMarketingFlyers?: boolean
   /** When true, only show if superadmin Status-based campaign triggers toggle is ON. */
   requiresTenantStatusCampaignRules?: boolean
+  /** When true, only show if superadmin Tracking toggle is ON (default ON when unset). */
+  requiresTenantTracking?: boolean
   /** When true, only show if superadmin Beefree toggle is ON. */
   requiresTenantBeefree?: boolean
   /** When true, only show if superadmin Grapes editor toggle is ON (always shown in local dev). */
@@ -138,6 +140,7 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
   {
     to: '/tenant/tracking',
     label: 'Tracking',
+    requiresTenantTracking: true,
     requiredPermission: 'marketing:tracking:read',
     iconPath: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z',
   },

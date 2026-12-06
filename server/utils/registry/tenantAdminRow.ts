@@ -16,6 +16,7 @@ import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipie
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
@@ -88,6 +89,10 @@ export function parseRegistryAllowTenantAddContactType(doc: RegistryTenantDoc): 
 
 export function parseRegistryAllowTenantMarketingFlyers(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantMarketingFlyers(doc.allowTenantMarketingFlyers)
+}
+
+export function parseRegistryAllowTenantTracking(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantTracking(doc.allowTenantTracking)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -414,6 +419,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantAddContactType = parseRegistryAllowTenantAddContactType(doc)
   const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
   const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
+  const allowTenantTracking = parseRegistryAllowTenantTracking(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -450,6 +456,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantAddContactType,
     allowTenantMarketingFlyers,
     allowTenantStatusCampaignRules,
+    allowTenantTracking,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

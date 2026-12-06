@@ -35,6 +35,7 @@ export type TenantMeCampaignSender = {
   allowTenantAddContactType?: boolean
   allowTenantMarketingFlyers?: boolean
   allowTenantStatusCampaignRules?: boolean
+  allowTenantTracking?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -83,6 +84,8 @@ export function useDefaultCampaignSender() {
   const allowTenantMarketingFlyers = ref(false)
   /** Superadmin gate; false hides Status Automation (status-based campaign rules). */
   const allowTenantStatusCampaignRules = ref(false)
+  /** Superadmin gate; explicit false hides Tracking. Default ON. */
+  const allowTenantTracking = ref(true)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -161,6 +164,8 @@ export function useDefaultCampaignSender() {
       allowTenantAddContactType.value = me?.allowTenantAddContactType === true
       allowTenantMarketingFlyers.value = me?.allowTenantMarketingFlyers === true
       allowTenantStatusCampaignRules.value = me?.allowTenantStatusCampaignRules === true
+      // Default ON when me omits the field (older payloads / existing tenants).
+      allowTenantTracking.value = me?.allowTenantTracking !== false
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -209,6 +214,8 @@ export function useDefaultCampaignSender() {
       allowTenantAddContactType.value = false
       allowTenantMarketingFlyers.value = false
       allowTenantStatusCampaignRules.value = false
+      // Keep Tracking visible if /me fails — matches default-ON / don't break existing.
+      allowTenantTracking.value = true
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -239,6 +246,7 @@ export function useDefaultCampaignSender() {
     allowTenantAddContactType,
     allowTenantMarketingFlyers,
     allowTenantStatusCampaignRules,
+    allowTenantTracking,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

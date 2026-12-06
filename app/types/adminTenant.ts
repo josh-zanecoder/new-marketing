@@ -67,6 +67,11 @@ export interface AdminTenantRow {
    */
   allowTenantStatusCampaignRules: boolean
   /**
+   * When true (or missing), tenant marketing shows Tracking.
+   * Default true. Explicit false hides Tracking.
+   */
+  allowTenantTracking: boolean
+  /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.
    */

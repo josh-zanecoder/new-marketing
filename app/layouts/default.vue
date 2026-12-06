@@ -13,6 +13,7 @@ const {
   allowTenantImages,
   allowTenantMarketingFlyers,
   allowTenantStatusCampaignRules,
+  allowTenantTracking,
   allowTenantBeefreeBuilder,
   allowTenantGrapesBuilder,
   allowTenantTemplateBuilder,
@@ -202,6 +203,11 @@ const visibleSidebarNavItems = computed(() =>
     }
     if (item.requiresTenantStatusCampaignRules) {
       return tenantFlagsLoaded.value && allowTenantStatusCampaignRules.value === true;
+    }
+    if (item.requiresTenantTracking) {
+      // Default ON: do not wait for flags (ref starts true). Only explicit false hides.
+      // Waiting on tenantFlagsLoaded would flash-hide Tracking for every existing tenant.
+      return allowTenantTracking.value !== false;
     }
     if (item.requiresTenantBeefree) {
       return tenantFlagsLoaded.value && allowTenantBeefreeBuilder.value === true;
