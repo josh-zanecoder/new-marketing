@@ -854,10 +854,16 @@ import { recipientCriterionPropertyLabel } from '~/utils/recipientFilterDisplay'
 definePageMeta({ layout: 'default' })
 
 const router = useRouter()
+const route = useRoute()
+const marketingApi = useTenantMarketingApi()
+const toast = useAppToast()
+const listId = computed(() => String(route.params.id ?? ''))
+
 const {
   allowTenantRecipientList,
+  allowTenantLoRecipientLists,
   loadDefaultCampaignSender,
-  loaded: recipientListFlagLoaded
+  loaded: tenantFlagsLoaded
 } = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
 
@@ -865,7 +871,7 @@ void loadDefaultCampaignSender()
 const canUseRecipientList = computed(() => allowTenantRecipientList.value !== false)
 
 watch(
-  [recipientListFlagLoaded, allowTenantRecipientList],
+  [tenantFlagsLoaded, allowTenantRecipientList],
   ([loaded, allowed]) => {
     if (!loaded) return
     if (allowed === false) {
@@ -884,20 +890,9 @@ function serverAuthHeaders(): { headers?: HeadersInit } {
   }
 }
 
-const route = useRoute()
-const marketingApi = useTenantMarketingApi()
-const toast = useAppToast()
-const listId = computed(() => String(route.params.id ?? ''))
-const {
-  allowTenantLoRecipientLists,
-  loadDefaultCampaignSender,
-  loaded: loFlagLoaded
-} = useDefaultCampaignSender()
-void loadDefaultCampaignSender()
-
 /** Search UI only when LO recipient-list feature flag is ON. */
 const showLoMemberSearch = computed(
-  () => loFlagLoaded.value && allowTenantLoRecipientLists.value === true
+  () => tenantFlagsLoaded.value && allowTenantLoRecipientLists.value === true
 )
 
 const makeCampaignHref = computed(
