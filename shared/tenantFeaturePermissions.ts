@@ -26,7 +26,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantTemplateCategories',
   'allowTenantRecipientList',
   'allowTenantEmailTemplates',
-  'allowTenantCampaigns'
+  'allowTenantCampaigns',
+  'allowTenantContacts'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -114,6 +115,17 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     groupLabel: 'Contacts',
     patchPath: 'allow-tenant-add-contact-type'
   },
+  {
+    key: 'allowTenantContacts',
+    code: 'contacts:page',
+    label: 'Contacts',
+    description:
+      'Shows the Contacts page in the sidebar. When off, the page is hidden. Shared contact APIs stay available for Campaigns, Recipient lists, and related flows. Independent of Add contact types. Default on — turn off only to hide Contacts for this tenant.',
+    group: 'contacts',
+    groupLabel: 'Contacts',
+    patchPath: 'allow-tenant-contacts'
+  },
+
   {
     key: 'allowTenantTemplateApproval',
     code: 'email-templates:approval',
@@ -294,7 +306,8 @@ export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
   'allowTenantTemplateCategories',
   'allowTenantRecipientList',
   'allowTenantEmailTemplates',
-  'allowTenantCampaigns'
+  'allowTenantCampaigns',
+  'allowTenantContacts'
 ] as const satisfies readonly TenantFeaturePermissionKey[]
 
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
@@ -329,7 +342,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     // Default ON — Email templates was always available before this flag existed.
     allowTenantEmailTemplates: true,
     // Default ON — Campaigns was always available before this flag existed.
-    allowTenantCampaigns: true
+    allowTenantCampaigns: true,
+    // Default ON — Contacts was always available before this flag existed.
+    allowTenantContacts: true
   }
 }
 

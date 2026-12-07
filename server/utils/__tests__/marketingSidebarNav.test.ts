@@ -30,6 +30,7 @@ describe("filterMarketingSidebarNavItems", () => {
         !item.requiresTenantRecipientList &&
         !item.requiresTenantEmailTemplates &&
         !item.requiresTenantCampaigns &&
+        !item.requiresTenantContacts &&
         !item.requiresTenantBeefree &&
         !item.requiresTenantGrapesBuilder &&
         !item.requiresTenantTemplateBuilder &&
@@ -69,6 +70,9 @@ describe("filterMarketingSidebarNavItems", () => {
     const campaignsItem = marketingSidebarNavItems.find((item) => item.to === "/tenant/campaigns");
     expect(campaignsItem?.requiresTenantCampaigns).toBe(true);
     expect(campaignsItem?.requiredPermission).toBe("marketing:campaigns:read");
+    const contactsItem = marketingSidebarNavItems.find((item) => item.to === "/tenant/contacts");
+    expect(contactsItem?.requiresTenantContacts).toBe(true);
+    expect(contactsItem?.requiredPermission).toBe("marketing:contacts:read");
   });
 
   it("keeps existing navigation for sessions without a CRM permission snapshot", () => {

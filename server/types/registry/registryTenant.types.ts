@@ -113,6 +113,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantCampaigns?: unknown
   /**
+   * When true (or missing), tenant marketing shows the Contacts page.
+   * Explicit false → page/nav hidden. Shared contact APIs stay for Campaigns / Recipient lists.
+   */
+  allowTenantContacts?: unknown
+  /**
    * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
@@ -283,6 +288,11 @@ export interface TenantAdminRow {
    * Default true. Explicit false hides Campaigns.
    */
   allowTenantCampaigns: boolean
+  /**
+   * When true (or missing), tenant marketing shows the Contacts page.
+   * Default true. Explicit false hides Contacts.
+   */
+  allowTenantContacts: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

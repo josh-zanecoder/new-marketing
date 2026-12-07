@@ -42,6 +42,7 @@ export type TenantMeCampaignSender = {
   allowTenantRecipientList?: boolean
   allowTenantEmailTemplates?: boolean
   allowTenantCampaigns?: boolean
+  allowTenantContacts?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -104,6 +105,8 @@ export function useDefaultCampaignSender() {
   const allowTenantEmailTemplates = ref(true)
   /** Superadmin gate; explicit false hides Campaigns pages. Default ON. */
   const allowTenantCampaigns = ref(true)
+  /** Superadmin gate; explicit false hides Contacts page. Default ON. */
+  const allowTenantContacts = ref(true)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -190,6 +193,7 @@ export function useDefaultCampaignSender() {
       allowTenantRecipientList.value = me?.allowTenantRecipientList !== false
       allowTenantEmailTemplates.value = me?.allowTenantEmailTemplates !== false
       allowTenantCampaigns.value = me?.allowTenantCampaigns !== false
+      allowTenantContacts.value = me?.allowTenantContacts !== false
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -246,6 +250,7 @@ export function useDefaultCampaignSender() {
       allowTenantRecipientList.value = true
       allowTenantEmailTemplates.value = true
       allowTenantCampaigns.value = true
+      allowTenantContacts.value = true
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -283,6 +288,7 @@ export function useDefaultCampaignSender() {
     allowTenantRecipientList,
     allowTenantEmailTemplates,
     allowTenantCampaigns,
+    allowTenantContacts,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

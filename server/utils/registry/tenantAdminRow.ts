@@ -23,6 +23,7 @@ import { parseAllowTenantTemplateCategories } from '~~/shared/allowTenantTemplat
 import { parseAllowTenantRecipientList } from '~~/shared/allowTenantRecipientList'
 import { parseAllowTenantEmailTemplates } from '~~/shared/allowTenantEmailTemplates'
 import { parseAllowTenantCampaigns } from '~~/shared/allowTenantCampaigns'
+import { parseAllowTenantContacts } from '~~/shared/allowTenantContacts'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
@@ -123,6 +124,10 @@ export function parseRegistryAllowTenantEmailTemplates(doc: RegistryTenantDoc): 
 
 export function parseRegistryAllowTenantCampaigns(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantCampaigns(doc.allowTenantCampaigns)
+}
+
+export function parseRegistryAllowTenantContacts(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantContacts(doc.allowTenantContacts)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -456,6 +461,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantRecipientList = parseRegistryAllowTenantRecipientList(doc)
   const allowTenantEmailTemplates = parseRegistryAllowTenantEmailTemplates(doc)
   const allowTenantCampaigns = parseRegistryAllowTenantCampaigns(doc)
+  const allowTenantContacts = parseRegistryAllowTenantContacts(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -499,6 +505,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantRecipientList,
     allowTenantEmailTemplates,
     allowTenantCampaigns,
+    allowTenantContacts,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

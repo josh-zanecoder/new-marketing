@@ -1387,6 +1387,7 @@ interface TenantDetail {
   allowTenantRecipientList?: boolean
   allowTenantEmailTemplates?: boolean
   allowTenantCampaigns?: boolean
+  allowTenantContacts?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean

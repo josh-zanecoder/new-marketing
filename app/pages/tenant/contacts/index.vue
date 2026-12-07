@@ -1,5 +1,8 @@
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-[90rem] space-y-6 overflow-x-hidden antialiased sm:space-y-8">
+  <div
+    v-if="canUseContacts"
+    class="mx-auto w-full min-w-0 max-w-[90rem] space-y-6 overflow-x-hidden antialiased sm:space-y-8"
+  >
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Audience</p>
@@ -1479,8 +1482,30 @@ function typeKeyBadgeClass(kind: string): string {
 
 const PAGE_SIZE = 25
 
-const { allowTenantAdvancedRecipientFiltering, allowTenantAddContactType, loadDefaultCampaignSender } = useDefaultCampaignSender()
+const router = useRouter()
+const {
+  allowTenantContacts,
+  allowTenantAdvancedRecipientFiltering,
+  allowTenantAddContactType,
+  loadDefaultCampaignSender,
+  loaded: contactsFlagLoaded
+} = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseContacts = computed(() => allowTenantContacts.value !== false)
+
+watch(
+  [contactsFlagLoaded, allowTenantContacts],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const route = useRoute()
 const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()
