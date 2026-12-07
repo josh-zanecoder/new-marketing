@@ -24,7 +24,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantCustomMarketing',
   'allowTenantAnalytics',
   'allowTenantTemplateCategories',
-  'allowTenantRecipientList'
+  'allowTenantRecipientList',
+  'allowTenantEmailTemplates'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -111,6 +112,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'email-templates',
     groupLabel: 'Email templates',
     patchPath: 'allow-tenant-template-approval'
+  },
+  {
+    key: 'allowTenantEmailTemplates',
+    code: 'email-templates:page',
+    label: 'Email templates',
+    description:
+      'Shows the Email templates library and add/edit pages in the sidebar. When off, those pages are hidden. Shared template APIs stay available for Campaigns, Custom Marketing, and builders. Template approvals and Template categories keep their own permissions. Default on — turn off only to hide Email templates for this tenant.',
+    group: 'email-templates',
+    groupLabel: 'Email templates',
+    patchPath: 'allow-tenant-email-templates'
   },
   {
     key: 'allowTenantImages',
@@ -270,7 +281,8 @@ export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
   'allowTenantCustomMarketing',
   'allowTenantAnalytics',
   'allowTenantTemplateCategories',
-  'allowTenantRecipientList'
+  'allowTenantRecipientList',
+  'allowTenantEmailTemplates'
 ] as const satisfies readonly TenantFeaturePermissionKey[]
 
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
@@ -301,7 +313,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     // Default ON — Template categories was always available before this flag existed.
     allowTenantTemplateCategories: true,
     // Default ON — Recipient list was always available before this flag existed.
-    allowTenantRecipientList: true
+    allowTenantRecipientList: true,
+    // Default ON — Email templates was always available before this flag existed.
+    allowTenantEmailTemplates: true
   }
 }
 

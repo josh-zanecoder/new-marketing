@@ -3,6 +3,28 @@ import { Megaphone, Maximize2, Pencil, Trash2 } from 'lucide-vue-next'
 
 definePageMeta({ layout: 'default' })
 
+const router = useRouter()
+const {
+  allowTenantEmailTemplates,
+  loadDefaultCampaignSender,
+  loaded: emailTemplatesFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseEmailTemplates = computed(() => allowTenantEmailTemplates.value !== false)
+
+watch(
+  [emailTemplatesFlagLoaded, allowTenantEmailTemplates],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const {
   PAGE_SIZE,
   pending,
@@ -46,7 +68,10 @@ onMounted(onMountedLoad)
 </script>
 
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8">
+  <div
+    v-if="canUseEmailTemplates"
+    class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8"
+  >
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Content</p>

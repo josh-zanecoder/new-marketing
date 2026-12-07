@@ -28,6 +28,7 @@ describe("filterMarketingSidebarNavItems", () => {
         !item.requiresTenantAnalytics &&
         !item.requiresTenantTemplateCategories &&
         !item.requiresTenantRecipientList &&
+        !item.requiresTenantEmailTemplates &&
         !item.requiresTenantBeefree &&
         !item.requiresTenantGrapesBuilder &&
         !item.requiresTenantTemplateBuilder &&
@@ -59,6 +60,11 @@ describe("filterMarketingSidebarNavItems", () => {
     );
     expect(recipientListItem?.requiresTenantRecipientList).toBe(true);
     expect(recipientListItem?.requiredPermission).toBe("marketing:recipient-lists:read");
+    const emailTemplatesItem = marketingSidebarNavItems.find(
+      (item) => item.to === "/tenant/email-templates",
+    );
+    expect(emailTemplatesItem?.requiresTenantEmailTemplates).toBe(true);
+    expect(emailTemplatesItem?.requiredPermission).toBe("marketing:email-templates:read");
   });
 
   it("keeps existing navigation for sessions without a CRM permission snapshot", () => {

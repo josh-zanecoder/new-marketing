@@ -70,7 +70,7 @@ describe('tenant feature permissions', () => {
     ])
     expect(
       groups.find((group) => group.key === 'email-templates')?.permissions.map((permission) => permission.key)
-    ).toEqual(['allowTenantTemplateApproval'])
+    ).toEqual(['allowTenantTemplateApproval', 'allowTenantEmailTemplates'])
     expect(groups.find((group) => group.key === 'images')?.permissions.map((permission) => permission.key)).toEqual([
       'allowTenantImages',
       'allowTenantInsertImage',
@@ -107,7 +107,8 @@ describe('tenant feature permissions', () => {
       allowTenantCustomMarketing: true,
       allowTenantAnalytics: true,
       allowTenantTemplateCategories: true,
-      allowTenantRecipientList: true
+      allowTenantRecipientList: true,
+      allowTenantEmailTemplates: true
     })
     expect(tenantFeaturePermissionStateFrom({ allowTenantLendingQbStatus: true }).allowTenantLendingQbStatus).toBe(true)
     expect(tenantFeaturePermissionStateFrom({ allowTenantTracking: false }).allowTenantTracking).toBe(false)
@@ -122,5 +123,9 @@ describe('tenant feature permissions', () => {
     expect(
       tenantFeaturePermissionStateFrom({ allowTenantRecipientList: false }).allowTenantRecipientList
     ).toBe(false)
+    expect(
+      tenantFeaturePermissionStateFrom({ allowTenantEmailTemplates: false }).allowTenantEmailTemplates
+    ).toBe(false)
   })
 })
+

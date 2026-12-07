@@ -40,6 +40,7 @@ export type TenantMeCampaignSender = {
   allowTenantAnalytics?: boolean
   allowTenantTemplateCategories?: boolean
   allowTenantRecipientList?: boolean
+  allowTenantEmailTemplates?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -98,6 +99,8 @@ export function useDefaultCampaignSender() {
   const allowTenantTemplateCategories = ref(true)
   /** Superadmin gate; explicit false hides Recipient list pages. Default ON. */
   const allowTenantRecipientList = ref(true)
+  /** Superadmin gate; explicit false hides Email templates library / add-edit. Default ON. */
+  const allowTenantEmailTemplates = ref(true)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -182,6 +185,7 @@ export function useDefaultCampaignSender() {
       allowTenantAnalytics.value = me?.allowTenantAnalytics !== false
       allowTenantTemplateCategories.value = me?.allowTenantTemplateCategories !== false
       allowTenantRecipientList.value = me?.allowTenantRecipientList !== false
+      allowTenantEmailTemplates.value = me?.allowTenantEmailTemplates !== false
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -236,6 +240,7 @@ export function useDefaultCampaignSender() {
       allowTenantAnalytics.value = true
       allowTenantTemplateCategories.value = true
       allowTenantRecipientList.value = true
+      allowTenantEmailTemplates.value = true
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -271,6 +276,7 @@ export function useDefaultCampaignSender() {
     allowTenantAnalytics,
     allowTenantTemplateCategories,
     allowTenantRecipientList,
+    allowTenantEmailTemplates,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

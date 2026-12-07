@@ -17,10 +17,12 @@ import { compressCustomMarketingImageFile } from '~/utils/compressCustomMarketin
 
 definePageMeta({ layout: 'default' })
 
+const router = useRouter()
 const route = useRoute()
 const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()
 const {
+  allowTenantEmailTemplates,
   allowTenantInsertImage,
   allowTenantReplaceImage,
   allowTenantTemplateBuilder,
@@ -31,6 +33,22 @@ const {
   loaded: tenantFlagsLoaded,
   loadDefaultCampaignSender
 } = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseEmailTemplates = computed(() => allowTenantEmailTemplates.value !== false)
+
+watch(
+  [tenantFlagsLoaded, allowTenantEmailTemplates],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const canInsertTemplateImage = computed(
   () => tenantFlagsLoaded.value && allowTenantInsertImage.value
 )
@@ -551,6 +569,7 @@ function saveTemplateCopy(copyName: string) {
 
 <template>
   <div
+    v-if="canUseEmailTemplates"
     :class="templateEditorOpen
       ? ['fixed inset-y-0 right-0 z-30 flex flex-col overflow-hidden bg-slate-100', sidebarCompact ? 'left-16' : 'left-0 lg:left-72']
       : 'mx-auto w-full max-w-7xl space-y-6'"
