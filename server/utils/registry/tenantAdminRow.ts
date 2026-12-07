@@ -18,6 +18,7 @@ import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
 import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
 import { parseAllowTenantCustomMarketing } from '~~/shared/allowTenantCustomMarketing'
+import { parseAllowTenantAnalytics } from '~~/shared/allowTenantAnalytics'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
@@ -98,6 +99,10 @@ export function parseRegistryAllowTenantTracking(doc: RegistryTenantDoc): boolea
 
 export function parseRegistryAllowTenantCustomMarketing(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantCustomMarketing(doc.allowTenantCustomMarketing)
+}
+
+export function parseRegistryAllowTenantAnalytics(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantAnalytics(doc.allowTenantAnalytics)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -426,6 +431,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
   const allowTenantTracking = parseRegistryAllowTenantTracking(doc)
   const allowTenantCustomMarketing = parseRegistryAllowTenantCustomMarketing(doc)
+  const allowTenantAnalytics = parseRegistryAllowTenantAnalytics(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -464,6 +470,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantStatusCampaignRules,
     allowTenantTracking,
     allowTenantCustomMarketing,
+    allowTenantAnalytics,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

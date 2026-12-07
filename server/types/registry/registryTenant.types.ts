@@ -87,6 +87,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantCustomMarketing?: unknown
   /**
+   * When true (or missing), tenant marketing shows Marketing Analytics.
+   * Explicit false → Marketing Analytics page/nav hidden. Shared tracking APIs stay under Tracking.
+   */
+  allowTenantAnalytics?: unknown
+  /**
    * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
@@ -232,6 +237,11 @@ export interface TenantAdminRow {
    * Default true. Explicit false hides Custom Marketing.
    */
   allowTenantCustomMarketing: boolean
+  /**
+   * When true (or missing), tenant marketing shows Marketing Analytics.
+   * Default true. Explicit false hides Marketing Analytics.
+   */
+  allowTenantAnalytics: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

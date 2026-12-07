@@ -21,7 +21,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantMarketingFlyers',
   'allowTenantStatusCampaignRules',
   'allowTenantTracking',
-  'allowTenantCustomMarketing'
+  'allowTenantCustomMarketing',
+  'allowTenantAnalytics'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -222,6 +223,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'custom-marketing',
     groupLabel: 'Custom Marketing',
     patchPath: 'allow-tenant-custom-marketing'
+  },
+  {
+    key: 'allowTenantAnalytics',
+    code: 'analytics:page',
+    label: 'Marketing Analytics',
+    description:
+      'Shows the Marketing Analytics page in the sidebar. When off, the page is hidden. Shared tracking APIs stay under the Tracking permission. Default on — turn off only to hide Marketing Analytics for this tenant.',
+    group: 'analytics',
+    groupLabel: 'Marketing Analytics',
+    patchPath: 'allow-tenant-analytics'
   }
 ]
 
@@ -234,7 +245,8 @@ export type TenantFeaturePermissionGroup = {
 /** Flags that stay ON when the registry field is missing (existing default pages). */
 export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
   'allowTenantTracking',
-  'allowTenantCustomMarketing'
+  'allowTenantCustomMarketing',
+  'allowTenantAnalytics'
 ] as const satisfies readonly TenantFeaturePermissionKey[]
 
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
@@ -259,7 +271,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     // Default ON — Tracking was always available before this flag existed.
     allowTenantTracking: true,
     // Default ON — Custom Marketing was always available before this flag existed.
-    allowTenantCustomMarketing: true
+    allowTenantCustomMarketing: true,
+    // Default ON — Marketing Analytics was always available before this flag existed.
+    allowTenantAnalytics: true
   }
 }
 

@@ -1382,6 +1382,7 @@ interface TenantDetail {
   allowTenantStatusCampaignRules?: boolean
   allowTenantTracking?: boolean
   allowTenantCustomMarketing?: boolean
+  allowTenantAnalytics?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean

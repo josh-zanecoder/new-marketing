@@ -20,6 +20,7 @@ import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
 import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
 import { parseAllowTenantCustomMarketing } from '~~/shared/allowTenantCustomMarketing'
+import { parseAllowTenantAnalytics } from '~~/shared/allowTenantAnalytics'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import {
   canRoleUseStatusCampaignRules,
@@ -154,6 +155,8 @@ export async function buildTenantMeResponse(event: H3Event) {
     allowTenantCustomMarketing: parseAllowTenantCustomMarketing(
       registryDoc?.allowTenantCustomMarketing
     ),
+    /** When explicit false, Marketing Analytics stays hidden. Missing → ON (existing default). */
+    allowTenantAnalytics: parseAllowTenantAnalytics(registryDoc?.allowTenantAnalytics),
     /** When false/omitted, email template Insert image stays hidden. */
     allowTenantInsertImage: parseAllowTenantInsertImage(registryDoc?.allowTenantInsertImage),
     /** When false, Replace on images already in a template stays hidden. */

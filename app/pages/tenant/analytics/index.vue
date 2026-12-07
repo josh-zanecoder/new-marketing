@@ -3,11 +3,33 @@ import type TenantMarketingAnalyticsPanel from '~/components/tenant/MarketingAna
 
 definePageMeta({ layout: 'default' })
 
+const router = useRouter()
+const {
+  allowTenantAnalytics,
+  loadDefaultCampaignSender,
+  loaded: analyticsFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseAnalytics = computed(() => allowTenantAnalytics.value !== false)
+
+watch(
+  [analyticsFlagLoaded, allowTenantAnalytics],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const analyticsPanelRef = ref<InstanceType<typeof TenantMarketingAnalyticsPanel> | null>(null)
 </script>
 
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 sm:space-y-8">
+  <div v-if="canUseAnalytics" class="mx-auto w-full min-w-0 max-w-6xl space-y-6 sm:space-y-8">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">
