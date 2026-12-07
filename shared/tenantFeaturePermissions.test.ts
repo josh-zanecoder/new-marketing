@@ -57,6 +57,7 @@ describe('tenant feature permissions', () => {
       'allowTenantEditSender',
       'allowTenantAdvancedRecipientFiltering',
       'allowTenantCtaClickTracking',
+      'allowTenantCampaigns',
       'allowTenantStatusCampaignRules'
     ])
     expect(
@@ -108,7 +109,8 @@ describe('tenant feature permissions', () => {
       allowTenantAnalytics: true,
       allowTenantTemplateCategories: true,
       allowTenantRecipientList: true,
-      allowTenantEmailTemplates: true
+      allowTenantEmailTemplates: true,
+      allowTenantCampaigns: true
     })
     expect(tenantFeaturePermissionStateFrom({ allowTenantLendingQbStatus: true }).allowTenantLendingQbStatus).toBe(true)
     expect(tenantFeaturePermissionStateFrom({ allowTenantTracking: false }).allowTenantTracking).toBe(false)
@@ -126,6 +128,8 @@ describe('tenant feature permissions', () => {
     expect(
       tenantFeaturePermissionStateFrom({ allowTenantEmailTemplates: false }).allowTenantEmailTemplates
     ).toBe(false)
+    expect(tenantFeaturePermissionStateFrom({ allowTenantCampaigns: false }).allowTenantCampaigns).toBe(false)
   })
 })
+
 

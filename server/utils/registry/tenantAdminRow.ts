@@ -22,6 +22,7 @@ import { parseAllowTenantAnalytics } from '~~/shared/allowTenantAnalytics'
 import { parseAllowTenantTemplateCategories } from '~~/shared/allowTenantTemplateCategories'
 import { parseAllowTenantRecipientList } from '~~/shared/allowTenantRecipientList'
 import { parseAllowTenantEmailTemplates } from '~~/shared/allowTenantEmailTemplates'
+import { parseAllowTenantCampaigns } from '~~/shared/allowTenantCampaigns'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
@@ -118,6 +119,10 @@ export function parseRegistryAllowTenantRecipientList(doc: RegistryTenantDoc): b
 
 export function parseRegistryAllowTenantEmailTemplates(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantEmailTemplates(doc.allowTenantEmailTemplates)
+}
+
+export function parseRegistryAllowTenantCampaigns(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantCampaigns(doc.allowTenantCampaigns)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -450,6 +455,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantTemplateCategories = parseRegistryAllowTenantTemplateCategories(doc)
   const allowTenantRecipientList = parseRegistryAllowTenantRecipientList(doc)
   const allowTenantEmailTemplates = parseRegistryAllowTenantEmailTemplates(doc)
+  const allowTenantCampaigns = parseRegistryAllowTenantCampaigns(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -492,6 +498,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantTemplateCategories,
     allowTenantRecipientList,
     allowTenantEmailTemplates,
+    allowTenantCampaigns,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

@@ -41,6 +41,7 @@ export type TenantMeCampaignSender = {
   allowTenantTemplateCategories?: boolean
   allowTenantRecipientList?: boolean
   allowTenantEmailTemplates?: boolean
+  allowTenantCampaigns?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -101,6 +102,8 @@ export function useDefaultCampaignSender() {
   const allowTenantRecipientList = ref(true)
   /** Superadmin gate; explicit false hides Email templates library / add-edit. Default ON. */
   const allowTenantEmailTemplates = ref(true)
+  /** Superadmin gate; explicit false hides Campaigns pages. Default ON. */
+  const allowTenantCampaigns = ref(true)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -186,6 +189,7 @@ export function useDefaultCampaignSender() {
       allowTenantTemplateCategories.value = me?.allowTenantTemplateCategories !== false
       allowTenantRecipientList.value = me?.allowTenantRecipientList !== false
       allowTenantEmailTemplates.value = me?.allowTenantEmailTemplates !== false
+      allowTenantCampaigns.value = me?.allowTenantCampaigns !== false
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -241,6 +245,7 @@ export function useDefaultCampaignSender() {
       allowTenantTemplateCategories.value = true
       allowTenantRecipientList.value = true
       allowTenantEmailTemplates.value = true
+      allowTenantCampaigns.value = true
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -277,6 +282,7 @@ export function useDefaultCampaignSender() {
     allowTenantTemplateCategories,
     allowTenantRecipientList,
     allowTenantEmailTemplates,
+    allowTenantCampaigns,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

@@ -22,6 +22,7 @@ import {
 } from '~~/shared/campaignUnscheduleCopy'
 import { initialScheduleDatetimeLocal } from '~~/shared/datetimeLocal'
 
+const router = useRouter()
 const route = useRoute()
 const campaignStore = useCampaignStore()
 const { sendingCampaignId, sendError, sendStatus } = storeToRefs(campaignStore)
@@ -29,12 +30,28 @@ const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()
 const {
   sessionUser,
+  allowTenantCampaigns,
   allowTenantCtaClickTracking,
   allowTenantAdvancedRecipientFiltering,
   loaded: tenantMeLoaded,
   loadDefaultCampaignSender
 } = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseCampaigns = computed(() => allowTenantCampaigns.value !== false)
+
+watch(
+  [tenantMeLoaded, allowTenantCampaigns],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const {
   canSendDraft,
   canSendScheduled,
@@ -720,7 +737,7 @@ watch([tenantMeLoaded, allowTenantCtaClickTracking], () => {
 </script>
 
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl overflow-x-hidden antialiased">
+  <div v-if="canUseCampaigns" class="mx-auto w-full min-w-0 max-w-6xl overflow-x-hidden antialiased">
     <div class="w-full min-w-0 space-y-6 sm:space-y-8">
       <NuxtLink
         to="/tenant/campaigns"

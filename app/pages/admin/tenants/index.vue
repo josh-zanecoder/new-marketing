@@ -460,6 +460,7 @@ async function fetchTenants() {
         allowTenantTemplateCategories?: boolean
         allowTenantRecipientList?: boolean
         allowTenantEmailTemplates?: boolean
+        allowTenantCampaigns?: boolean
         allowTenantInsertImage?: boolean
         allowTenantReplaceImage?: boolean
         allowTenantGrapesBuilder?: boolean
@@ -512,6 +513,7 @@ async function fetchTenants() {
       allowTenantTemplateCategories: t.allowTenantTemplateCategories !== false,
       allowTenantRecipientList: t.allowTenantRecipientList !== false,
       allowTenantEmailTemplates: t.allowTenantEmailTemplates !== false,
+      allowTenantCampaigns: t.allowTenantCampaigns !== false,
       allowTenantInsertImage: t.allowTenantInsertImage === true,
       allowTenantReplaceImage: t.allowTenantReplaceImage === true,
       allowTenantGrapesBuilder: t.allowTenantGrapesBuilder === true,

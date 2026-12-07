@@ -1,5 +1,8 @@
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 antialiased sm:space-y-8">
+  <div
+    v-if="canUseCampaigns"
+    class="mx-auto w-full min-w-0 max-w-6xl space-y-6 antialiased sm:space-y-8"
+  >
     <div class="w-full min-w-0 space-y-6 sm:space-y-8">
       <NuxtLink
         :to="cancelOrBackHref"
@@ -941,6 +944,7 @@ import {
 } from '~~/shared/campaignScheduleTime'
 import { initialScheduleDatetimeLocal } from '~~/shared/datetimeLocal'
 
+const router = useRouter()
 const campaignStore = useCampaignStore()
 const {
   defaultSenderName,
@@ -948,6 +952,7 @@ const {
   initialSenderName,
   initialSenderEmail,
   sessionUser,
+  allowTenantCampaigns,
   allowTenantEditSender,
   allowTenantLoRecipientLists,
   allowTenantStatusCampaignRules,
@@ -961,6 +966,21 @@ const {
   loadDefaultCampaignSender
 } = useDefaultCampaignSender()
 const defaultSenderReady = loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseCampaigns = computed(() => allowTenantCampaigns.value !== false)
+
+watch(
+  [tenantFlagsLoaded, allowTenantCampaigns],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const emailBuilderAllowed = computed(
   () =>
     CAMPAIGN_EMAIL_EDITOR_ENABLED &&

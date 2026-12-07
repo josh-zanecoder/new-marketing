@@ -25,7 +25,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantAnalytics',
   'allowTenantTemplateCategories',
   'allowTenantRecipientList',
-  'allowTenantEmailTemplates'
+  'allowTenantEmailTemplates',
+  'allowTenantCampaigns'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -72,6 +73,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'campaigns',
     groupLabel: 'Campaigns',
     patchPath: 'allow-tenant-cta-click-tracking'
+  },
+  {
+    key: 'allowTenantCampaigns',
+    code: 'campaigns:page',
+    label: 'Campaigns',
+    description:
+      'Shows the Campaigns pages in the sidebar. When off, those pages are hidden. Shared campaign APIs stay available for Custom Marketing and related flows. Status Automation keeps its own permission. Default on — turn off only to hide Campaigns for this tenant.',
+    group: 'campaigns',
+    groupLabel: 'Campaigns',
+    patchPath: 'allow-tenant-campaigns'
   },
   {
     key: 'allowTenantLoRecipientLists',
@@ -282,7 +293,8 @@ export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
   'allowTenantAnalytics',
   'allowTenantTemplateCategories',
   'allowTenantRecipientList',
-  'allowTenantEmailTemplates'
+  'allowTenantEmailTemplates',
+  'allowTenantCampaigns'
 ] as const satisfies readonly TenantFeaturePermissionKey[]
 
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
@@ -315,7 +327,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     // Default ON — Recipient list was always available before this flag existed.
     allowTenantRecipientList: true,
     // Default ON — Email templates was always available before this flag existed.
-    allowTenantEmailTemplates: true
+    allowTenantEmailTemplates: true,
+    // Default ON — Campaigns was always available before this flag existed.
+    allowTenantCampaigns: true
   }
 }
 

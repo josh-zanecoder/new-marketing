@@ -21,6 +21,28 @@ import { initialScheduleDatetimeLocal } from '~~/shared/datetimeLocal'
 
 definePageMeta({ layout: 'default' })
 
+const router = useRouter()
+const {
+  allowTenantCampaigns,
+  loadDefaultCampaignSender,
+  loaded: campaignsFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseCampaigns = computed(() => allowTenantCampaigns.value !== false)
+
+watch(
+  [campaignsFlagLoaded, allowTenantCampaigns],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const store = useCampaignStore()
 const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()
@@ -511,7 +533,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8">
+  <div
+    v-if="canUseCampaigns"
+    class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8"
+  >
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="page-eyebrow">Outreach</p>

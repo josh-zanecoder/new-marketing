@@ -97,6 +97,11 @@ export interface AdminTenantRow {
    */
   allowTenantEmailTemplates: boolean
   /**
+   * When true (or missing), tenant marketing shows Campaigns pages.
+   * Default true. Explicit false hides Campaigns.
+   */
+  allowTenantCampaigns: boolean
+  /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.
    */

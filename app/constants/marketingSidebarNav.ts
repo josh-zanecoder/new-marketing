@@ -28,6 +28,8 @@ export type MarketingSidebarNavItem = {
   requiresTenantRecipientList?: boolean
   /** When true, only show if superadmin Email templates toggle is ON (default ON when unset). */
   requiresTenantEmailTemplates?: boolean
+  /** When true, only show if superadmin Campaigns toggle is ON (default ON when unset). */
+  requiresTenantCampaigns?: boolean
   /** When true, only show if superadmin Beefree toggle is ON. */
   requiresTenantBeefree?: boolean
   /** When true, only show if superadmin Grapes editor toggle is ON (always shown in local dev). */
@@ -124,6 +126,7 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
   {
     to: '/tenant/campaigns',
     label: 'Campaigns',
+    requiresTenantCampaigns: true,
     requiredPermission: 'marketing:campaigns:read',
     iconPath:
       'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',

@@ -9,6 +9,28 @@ import {
 
 definePageMeta({ layout: 'default' })
 
+const router = useRouter()
+const {
+  allowTenantCampaigns,
+  loadDefaultCampaignSender,
+  loaded: campaignsFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseCampaigns = computed(() => allowTenantCampaigns.value !== false)
+
+watch(
+  [campaignsFlagLoaded, allowTenantCampaigns],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
+
 const { data: campaignsListData } = useTenantCampaignsList()
 const campaignOptions = computed(() =>
   (campaignsListData.value?.campaigns ?? []).map((c) => ({
@@ -127,7 +149,7 @@ function cellRate(row: CompareRow, rate: string | null): string {
 </script>
 
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl">
+  <div v-if="canUseCampaigns" class="mx-auto w-full min-w-0 max-w-6xl">
     <header class="mb-6 space-y-1 sm:mb-8">
       <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Campaigns</p>
       <h1 class="text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
