@@ -1,8 +1,8 @@
 import { getTenantConnectionFromEvent } from '@server/tenant/connection'
-import { isRegisteredTenantAuthContext } from '@server/tenant/registry-auth'
 import { uploadCustomMarketingImageDataUrlToGcs } from '@server/services/customMarketingImageUpload.service'
 import { resolveCustomMarketingTenantFolderName } from '@server/utils/customMarketing/resolveCustomMarketingTenantFolderName'
 import { hostedImageOwnershipFromAuth } from '@server/utils/hostedImage/hostedImageAccessFromAuth'
+import { requireTenantCustomMarketing } from '@server/utils/requireTenantCustomMarketing'
 import { CUSTOM_MARKETING_COMPRESSED_IMAGE_MAX_BYTES } from '~~/shared/customMarketingEmailSize'
 import {
   CUSTOM_MARKETING_GCS_NO_LIST_FOLDER,
@@ -10,12 +10,9 @@ import {
 } from '~~/shared/customMarketingHostedImages'
 
 export default defineEventHandler(async (event) => {
+  // Dedicated Custom Marketing image API only — do not gate shared campaigns/templates/images.
+  const { auth } = await requireTenantCustomMarketing(event)
   await getTenantConnectionFromEvent(event)
-
-  const auth = event.context.auth
-  if (!isRegisteredTenantAuthContext(auth)) {
-    throw createError({ statusCode: 403, message: 'Missing or invalid tenant context' })
-  }
 
   const body = (await readBody(event).catch(() => null)) as {
     dataUrl?: string

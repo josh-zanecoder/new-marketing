@@ -1,8 +1,30 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useSubjectVariableInsert } from '~/composables/useSubjectVariableInsert'
 import { useTenantMarketingApi } from '~/composables/useTenantMarketingApi'
 import { resolveCustomMarketingMergeVariables } from '~~/shared/customMarketingMergeVariables'
+
+const router = useRouter()
+const {
+  allowTenantCustomMarketing,
+  loadDefaultCampaignSender,
+  loaded: customMarketingFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseCustomMarketing = computed(() => allowTenantCustomMarketing.value !== false)
+
+watch(
+  [customMarketingFlagLoaded, allowTenantCustomMarketing],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
 
 const {
   subject,
@@ -108,7 +130,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-5xl antialiased">
+  <div v-if="canUseCustomMarketing" class="mx-auto w-full max-w-5xl antialiased">
     <header class="mb-6">
       <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
         Custom Marketing

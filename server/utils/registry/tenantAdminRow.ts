@@ -17,6 +17,7 @@ import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateA
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
 import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
+import { parseAllowTenantCustomMarketing } from '~~/shared/allowTenantCustomMarketing'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
@@ -93,6 +94,10 @@ export function parseRegistryAllowTenantMarketingFlyers(doc: RegistryTenantDoc):
 
 export function parseRegistryAllowTenantTracking(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantTracking(doc.allowTenantTracking)
+}
+
+export function parseRegistryAllowTenantCustomMarketing(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantCustomMarketing(doc.allowTenantCustomMarketing)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -420,6 +425,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
   const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
   const allowTenantTracking = parseRegistryAllowTenantTracking(doc)
+  const allowTenantCustomMarketing = parseRegistryAllowTenantCustomMarketing(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -457,6 +463,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantMarketingFlyers,
     allowTenantStatusCampaignRules,
     allowTenantTracking,
+    allowTenantCustomMarketing,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

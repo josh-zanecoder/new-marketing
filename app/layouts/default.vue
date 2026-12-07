@@ -14,6 +14,7 @@ const {
   allowTenantMarketingFlyers,
   allowTenantStatusCampaignRules,
   allowTenantTracking,
+  allowTenantCustomMarketing,
   allowTenantBeefreeBuilder,
   allowTenantGrapesBuilder,
   allowTenantTemplateBuilder,
@@ -208,6 +209,11 @@ const visibleSidebarNavItems = computed(() =>
       // Default ON: do not wait for flags (ref starts true). Only explicit false hides.
       // Waiting on tenantFlagsLoaded would flash-hide Tracking for every existing tenant.
       return allowTenantTracking.value !== false;
+    }
+    if (item.requiresTenantCustomMarketing) {
+      // Default ON: do not wait for flags (ref starts true). Only explicit false hides.
+      // Waiting on tenantFlagsLoaded would flash-hide Custom Marketing for every existing tenant.
+      return allowTenantCustomMarketing.value !== false;
     }
     if (item.requiresTenantBeefree) {
       return tenantFlagsLoaded.value && allowTenantBeefreeBuilder.value === true;

@@ -18,6 +18,8 @@ export type MarketingSidebarNavItem = {
   requiresTenantStatusCampaignRules?: boolean
   /** When true, only show if superadmin Tracking toggle is ON (default ON when unset). */
   requiresTenantTracking?: boolean
+  /** When true, only show if superadmin Custom Marketing toggle is ON (default ON when unset). */
+  requiresTenantCustomMarketing?: boolean
   /** When true, only show if superadmin Beefree toggle is ON. */
   requiresTenantBeefree?: boolean
   /** When true, only show if superadmin Grapes editor toggle is ON (always shown in local dev). */
@@ -125,6 +127,7 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
   {
     to: '/tenant/custom-marketing',
     label: 'Custom Marketing',
+    requiresTenantCustomMarketing: true,
     requiredPermission: 'marketing:custom-marketing:read',
     iconPath:
       'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z',
