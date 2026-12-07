@@ -19,6 +19,7 @@ import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingF
 import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
 import { parseAllowTenantCustomMarketing } from '~~/shared/allowTenantCustomMarketing'
 import { parseAllowTenantAnalytics } from '~~/shared/allowTenantAnalytics'
+import { parseAllowTenantTemplateCategories } from '~~/shared/allowTenantTemplateCategories'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
@@ -103,6 +104,10 @@ export function parseRegistryAllowTenantCustomMarketing(doc: RegistryTenantDoc):
 
 export function parseRegistryAllowTenantAnalytics(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantAnalytics(doc.allowTenantAnalytics)
+}
+
+export function parseRegistryAllowTenantTemplateCategories(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantTemplateCategories(doc.allowTenantTemplateCategories)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -432,6 +437,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantTracking = parseRegistryAllowTenantTracking(doc)
   const allowTenantCustomMarketing = parseRegistryAllowTenantCustomMarketing(doc)
   const allowTenantAnalytics = parseRegistryAllowTenantAnalytics(doc)
+  const allowTenantTemplateCategories = parseRegistryAllowTenantTemplateCategories(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -471,6 +477,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantTracking,
     allowTenantCustomMarketing,
     allowTenantAnalytics,
+    allowTenantTemplateCategories,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

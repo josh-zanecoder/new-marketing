@@ -5,8 +5,12 @@ import {
   categoryNameFromBody,
   serializeCategory
 } from '@server/utils/emailTemplate/emailTemplateCategoryHelpers'
+import { requireTenantTemplateCategories } from '@server/utils/requireTenantTemplateCategories'
 
 export default defineEventHandler(async (event) => {
+  // Manage categories only — list GET stays open for Email templates / Flyers.
+  await requireTenantTemplateCategories(event)
+
   const body = (await readBody(event).catch(() => null)) as Record<string, unknown> | null
   if (!body || typeof body !== 'object') {
     throw createError({ statusCode: 400, message: 'Request body is required' })

@@ -4,8 +4,12 @@ import type { EmailTemplateCategoryModel } from '@server/types/tenant/emailTempl
 import type { EmailTemplateModel } from '@server/types/tenant/emailTemplate.model'
 import type { FlyerModel } from '@server/types/tenant/flyer.model'
 import { getTenantConnectionFromEvent } from '@server/tenant/connection'
+import { requireTenantTemplateCategories } from '@server/utils/requireTenantTemplateCategories'
 
 export default defineEventHandler(async (event) => {
+  // Manage categories only — list GET stays open for Email templates / Flyers.
+  await requireTenantTemplateCategories(event)
+
   const rawId = getRouterParam(event, 'id')
   if (!rawId || !mongoose.isValidObjectId(rawId)) {
     throw createError({ statusCode: 400, message: 'Invalid category id' })

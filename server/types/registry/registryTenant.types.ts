@@ -92,6 +92,12 @@ export interface RegistryTenantDoc {
    */
   allowTenantAnalytics?: unknown
   /**
+   * When true (or missing), tenant marketing shows Template categories.
+   * Explicit false → page/nav hidden and category create/update/delete return 403.
+   * Category list GET stays available for Email templates and Flyers.
+   */
+  allowTenantTemplateCategories?: unknown
+  /**
    * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
@@ -242,6 +248,11 @@ export interface TenantAdminRow {
    * Default true. Explicit false hides Marketing Analytics.
    */
   allowTenantAnalytics: boolean
+  /**
+   * When true (or missing), tenant marketing shows Template categories.
+   * Default true. Explicit false hides Template categories management.
+   */
+  allowTenantTemplateCategories: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

@@ -6,8 +6,12 @@ import {
   categoryNameFromBody,
   serializeCategory
 } from '@server/utils/emailTemplate/emailTemplateCategoryHelpers'
+import { requireTenantTemplateCategories } from '@server/utils/requireTenantTemplateCategories'
 
 export default defineEventHandler(async (event) => {
+  // Manage categories only — list GET stays open for Email templates / Flyers.
+  await requireTenantTemplateCategories(event)
+
   const rawId = getRouterParam(event, 'id')
   if (!rawId || !mongoose.isValidObjectId(rawId)) {
     throw createError({ statusCode: 400, message: 'Invalid category id' })

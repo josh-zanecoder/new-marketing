@@ -82,6 +82,11 @@ export interface AdminTenantRow {
    */
   allowTenantAnalytics: boolean
   /**
+   * When true (or missing), tenant marketing shows Template categories.
+   * Default true. Explicit false hides Template categories management.
+   */
+  allowTenantTemplateCategories: boolean
+  /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.
    */

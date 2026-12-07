@@ -22,7 +22,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantStatusCampaignRules',
   'allowTenantTracking',
   'allowTenantCustomMarketing',
-  'allowTenantAnalytics'
+  'allowTenantAnalytics',
+  'allowTenantTemplateCategories'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -233,6 +234,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'analytics',
     groupLabel: 'Marketing Analytics',
     patchPath: 'allow-tenant-analytics'
+  },
+  {
+    key: 'allowTenantTemplateCategories',
+    code: 'template-categories:page',
+    label: 'Template categories',
+    description:
+      'Shows the Template categories page in the sidebar. When off, the page is hidden and category create/update/delete APIs return 403. Listing categories for Email templates and Flyers stays available. Default on — turn off only to hide Template categories for this tenant.',
+    group: 'template-categories',
+    groupLabel: 'Template categories',
+    patchPath: 'allow-tenant-template-categories'
   }
 ]
 
@@ -246,7 +257,8 @@ export type TenantFeaturePermissionGroup = {
 export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
   'allowTenantTracking',
   'allowTenantCustomMarketing',
-  'allowTenantAnalytics'
+  'allowTenantAnalytics',
+  'allowTenantTemplateCategories'
 ] as const satisfies readonly TenantFeaturePermissionKey[]
 
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
@@ -273,7 +285,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     // Default ON — Custom Marketing was always available before this flag existed.
     allowTenantCustomMarketing: true,
     // Default ON — Marketing Analytics was always available before this flag existed.
-    allowTenantAnalytics: true
+    allowTenantAnalytics: true,
+    // Default ON — Template categories was always available before this flag existed.
+    allowTenantTemplateCategories: true
   }
 }
 

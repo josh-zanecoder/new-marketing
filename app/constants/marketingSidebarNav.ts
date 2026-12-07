@@ -22,6 +22,8 @@ export type MarketingSidebarNavItem = {
   requiresTenantCustomMarketing?: boolean
   /** When true, only show if superadmin Marketing Analytics toggle is ON (default ON when unset). */
   requiresTenantAnalytics?: boolean
+  /** When true, only show if superadmin Template categories toggle is ON (default ON when unset). */
+  requiresTenantTemplateCategories?: boolean
   /** When true, only show if superadmin Beefree toggle is ON. */
   requiresTenantBeefree?: boolean
   /** When true, only show if superadmin Grapes editor toggle is ON (always shown in local dev). */
@@ -108,6 +110,7 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
   {
     to: '/tenant/email-templates/categories',
     label: 'Template categories',
+    requiresTenantTemplateCategories: true,
     requiredPermission: 'marketing:template-categories:read',
     iconPath:
       'M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3zM6 6h.008v.008H6V6z',

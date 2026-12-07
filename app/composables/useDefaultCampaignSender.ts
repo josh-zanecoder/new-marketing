@@ -38,6 +38,7 @@ export type TenantMeCampaignSender = {
   allowTenantTracking?: boolean
   allowTenantCustomMarketing?: boolean
   allowTenantAnalytics?: boolean
+  allowTenantTemplateCategories?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -92,6 +93,8 @@ export function useDefaultCampaignSender() {
   const allowTenantCustomMarketing = ref(true)
   /** Superadmin gate; explicit false hides Marketing Analytics. Default ON. */
   const allowTenantAnalytics = ref(true)
+  /** Superadmin gate; explicit false hides Template categories. Default ON. */
+  const allowTenantTemplateCategories = ref(true)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -174,6 +177,7 @@ export function useDefaultCampaignSender() {
       allowTenantTracking.value = me?.allowTenantTracking !== false
       allowTenantCustomMarketing.value = me?.allowTenantCustomMarketing !== false
       allowTenantAnalytics.value = me?.allowTenantAnalytics !== false
+      allowTenantTemplateCategories.value = me?.allowTenantTemplateCategories !== false
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -222,10 +226,11 @@ export function useDefaultCampaignSender() {
       allowTenantAddContactType.value = false
       allowTenantMarketingFlyers.value = false
       allowTenantStatusCampaignRules.value = false
-      // Keep Tracking / Custom Marketing / Analytics visible if /me fails — matches default-ON.
+      // Keep default-ON pages visible if /me fails — don't break existing tenants.
       allowTenantTracking.value = true
       allowTenantCustomMarketing.value = true
       allowTenantAnalytics.value = true
+      allowTenantTemplateCategories.value = true
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -259,6 +264,7 @@ export function useDefaultCampaignSender() {
     allowTenantTracking,
     allowTenantCustomMarketing,
     allowTenantAnalytics,
+    allowTenantTemplateCategories,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

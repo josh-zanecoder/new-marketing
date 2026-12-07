@@ -18,7 +18,8 @@ describe('tenant feature permissions', () => {
       'flyers',
       'tracking',
       'custom-marketing',
-      'analytics'
+      'analytics',
+      'template-categories'
     ])
     expect(
       groups.find((group) => group.key === 'tracking')?.permissions.map((permission) => permission.key)
@@ -31,6 +32,11 @@ describe('tenant feature permissions', () => {
     expect(
       groups.find((group) => group.key === 'analytics')?.permissions.map((permission) => permission.key)
     ).toEqual(['allowTenantAnalytics'])
+    expect(
+      groups.find((group) => group.key === 'template-categories')?.permissions.map(
+        (permission) => permission.key
+      )
+    ).toEqual(['allowTenantTemplateCategories'])
     expect(
       groups.find((group) => group.key === 'flyers')?.permissions.map((permission) => permission.key)
     ).toEqual(['allowTenantMarketingFlyers'])
@@ -94,7 +100,8 @@ describe('tenant feature permissions', () => {
       allowTenantStatusCampaignRules: false,
       allowTenantTracking: true,
       allowTenantCustomMarketing: true,
-      allowTenantAnalytics: true
+      allowTenantAnalytics: true,
+      allowTenantTemplateCategories: true
     })
     expect(tenantFeaturePermissionStateFrom({ allowTenantLendingQbStatus: true }).allowTenantLendingQbStatus).toBe(true)
     expect(tenantFeaturePermissionStateFrom({ allowTenantTracking: false }).allowTenantTracking).toBe(false)
@@ -102,5 +109,9 @@ describe('tenant feature permissions', () => {
       tenantFeaturePermissionStateFrom({ allowTenantCustomMarketing: false }).allowTenantCustomMarketing
     ).toBe(false)
     expect(tenantFeaturePermissionStateFrom({ allowTenantAnalytics: false }).allowTenantAnalytics).toBe(false)
+    expect(
+      tenantFeaturePermissionStateFrom({ allowTenantTemplateCategories: false })
+        .allowTenantTemplateCategories
+    ).toBe(false)
   })
 })
