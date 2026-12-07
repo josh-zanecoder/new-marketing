@@ -1,5 +1,8 @@
 <template>
-  <div class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8">
+  <div
+    v-if="canUseRecipientList"
+    class="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden antialiased sm:space-y-8"
+  >
     <NuxtLink
       to="/tenant/recipient-list"
       class="group inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition-colors hover:text-primary-700"
@@ -678,12 +681,28 @@ import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 
 definePageMeta({ layout: 'default' })
 
+const router = useRouter()
 const {
   allowTenantLoRecipientLists,
+  allowTenantRecipientList,
   loadDefaultCampaignSender,
   loaded: flagLoaded
 } = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseRecipientList = computed(() => allowTenantRecipientList.value !== false)
+
+watch(
+  [flagLoaded, allowTenantRecipientList],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
 
 const isLoMode = computed(() => flagLoaded.value && allowTenantLoRecipientLists.value === true)
 

@@ -20,6 +20,7 @@ import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
 import { parseAllowTenantCustomMarketing } from '~~/shared/allowTenantCustomMarketing'
 import { parseAllowTenantAnalytics } from '~~/shared/allowTenantAnalytics'
 import { parseAllowTenantTemplateCategories } from '~~/shared/allowTenantTemplateCategories'
+import { parseAllowTenantRecipientList } from '~~/shared/allowTenantRecipientList'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
@@ -108,6 +109,10 @@ export function parseRegistryAllowTenantAnalytics(doc: RegistryTenantDoc): boole
 
 export function parseRegistryAllowTenantTemplateCategories(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantTemplateCategories(doc.allowTenantTemplateCategories)
+}
+
+export function parseRegistryAllowTenantRecipientList(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantRecipientList(doc.allowTenantRecipientList)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -438,6 +443,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantCustomMarketing = parseRegistryAllowTenantCustomMarketing(doc)
   const allowTenantAnalytics = parseRegistryAllowTenantAnalytics(doc)
   const allowTenantTemplateCategories = parseRegistryAllowTenantTemplateCategories(doc)
+  const allowTenantRecipientList = parseRegistryAllowTenantRecipientList(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
   const allowTenantGrapesBuilder = parseRegistryAllowTenantGrapesBuilder(doc)
@@ -478,6 +484,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantCustomMarketing,
     allowTenantAnalytics,
     allowTenantTemplateCategories,
+    allowTenantRecipientList,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

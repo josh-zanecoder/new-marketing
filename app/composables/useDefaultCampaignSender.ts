@@ -39,6 +39,7 @@ export type TenantMeCampaignSender = {
   allowTenantCustomMarketing?: boolean
   allowTenantAnalytics?: boolean
   allowTenantTemplateCategories?: boolean
+  allowTenantRecipientList?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
   allowTenantGrapesBuilder?: boolean
@@ -95,6 +96,8 @@ export function useDefaultCampaignSender() {
   const allowTenantAnalytics = ref(true)
   /** Superadmin gate; explicit false hides Template categories. Default ON. */
   const allowTenantTemplateCategories = ref(true)
+  /** Superadmin gate; explicit false hides Recipient list pages. Default ON. */
+  const allowTenantRecipientList = ref(true)
   /** Superadmin gate; false hides email template Insert image. */
   const allowTenantInsertImage = ref(false)
   /** Superadmin gate; false hides Replace on images already in a template. */
@@ -178,6 +181,7 @@ export function useDefaultCampaignSender() {
       allowTenantCustomMarketing.value = me?.allowTenantCustomMarketing !== false
       allowTenantAnalytics.value = me?.allowTenantAnalytics !== false
       allowTenantTemplateCategories.value = me?.allowTenantTemplateCategories !== false
+      allowTenantRecipientList.value = me?.allowTenantRecipientList !== false
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
       allowTenantGrapesBuilder.value = me?.allowTenantGrapesBuilder === true
@@ -231,6 +235,7 @@ export function useDefaultCampaignSender() {
       allowTenantCustomMarketing.value = true
       allowTenantAnalytics.value = true
       allowTenantTemplateCategories.value = true
+      allowTenantRecipientList.value = true
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
       allowTenantGrapesBuilder.value = false
@@ -265,6 +270,7 @@ export function useDefaultCampaignSender() {
     allowTenantCustomMarketing,
     allowTenantAnalytics,
     allowTenantTemplateCategories,
+    allowTenantRecipientList,
     allowTenantInsertImage,
     allowTenantReplaceImage,
     allowTenantGrapesBuilder,

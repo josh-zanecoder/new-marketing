@@ -98,6 +98,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantTemplateCategories?: unknown
   /**
+   * When true (or missing), tenant marketing shows Recipient list pages.
+   * Explicit false → pages/nav hidden. Shared recipient-list APIs stay for Campaigns/Custom Marketing.
+   */
+  allowTenantRecipientList?: unknown
+  /**
    * When true, retail/tenant marketing may insert new images into email templates.
    * Missing/false → Insert image stays hidden. Independent of the Images library.
    */
@@ -253,6 +258,11 @@ export interface TenantAdminRow {
    * Default true. Explicit false hides Template categories management.
    */
   allowTenantTemplateCategories: boolean
+  /**
+   * When true (or missing), tenant marketing shows Recipient list pages.
+   * Default true. Explicit false hides Recipient list.
+   */
+  allowTenantRecipientList: boolean
   /**
    * When true, retail/tenant marketing may insert or replace images in email templates.
    * Default false hides Insert image.

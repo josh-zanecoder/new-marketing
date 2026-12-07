@@ -22,6 +22,7 @@ import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
 import { parseAllowTenantCustomMarketing } from '~~/shared/allowTenantCustomMarketing'
 import { parseAllowTenantAnalytics } from '~~/shared/allowTenantAnalytics'
 import { parseAllowTenantTemplateCategories } from '~~/shared/allowTenantTemplateCategories'
+import { parseAllowTenantRecipientList } from '~~/shared/allowTenantRecipientList'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import {
   canRoleUseStatusCampaignRules,
@@ -162,6 +163,8 @@ export async function buildTenantMeResponse(event: H3Event) {
     allowTenantTemplateCategories: parseAllowTenantTemplateCategories(
       registryDoc?.allowTenantTemplateCategories
     ),
+    /** When explicit false, Recipient list pages stay hidden. Missing → ON (existing default). */
+    allowTenantRecipientList: parseAllowTenantRecipientList(registryDoc?.allowTenantRecipientList),
     /** When false/omitted, email template Insert image stays hidden. */
     allowTenantInsertImage: parseAllowTenantInsertImage(registryDoc?.allowTenantInsertImage),
     /** When false, Replace on images already in a template stays hidden. */

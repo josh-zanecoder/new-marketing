@@ -23,7 +23,8 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantTracking',
   'allowTenantCustomMarketing',
   'allowTenantAnalytics',
-  'allowTenantTemplateCategories'
+  'allowTenantTemplateCategories',
+  'allowTenantRecipientList'
 ] as const
 
 export type TenantFeaturePermissionKey = (typeof TENANT_FEATURE_PERMISSION_KEYS)[number]
@@ -80,6 +81,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'recipient-lists',
     groupLabel: 'Recipient lists',
     patchPath: 'allow-tenant-lo-recipient-lists'
+  },
+  {
+    key: 'allowTenantRecipientList',
+    code: 'recipient-lists:page',
+    label: 'Recipient list',
+    description:
+      'Shows the Recipient list pages in the sidebar. When off, the pages are hidden. Shared recipient-list APIs stay available for Campaigns and Custom Marketing. Independent of LO recipient lists. Default on — turn off only to hide Recipient list for this tenant.',
+    group: 'recipient-lists',
+    groupLabel: 'Recipient lists',
+    patchPath: 'allow-tenant-recipient-list'
   },
   {
     key: 'allowTenantAddContactType',
@@ -258,7 +269,8 @@ export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
   'allowTenantTracking',
   'allowTenantCustomMarketing',
   'allowTenantAnalytics',
-  'allowTenantTemplateCategories'
+  'allowTenantTemplateCategories',
+  'allowTenantRecipientList'
 ] as const satisfies readonly TenantFeaturePermissionKey[]
 
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
@@ -287,7 +299,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     // Default ON — Marketing Analytics was always available before this flag existed.
     allowTenantAnalytics: true,
     // Default ON — Template categories was always available before this flag existed.
-    allowTenantTemplateCategories: true
+    allowTenantTemplateCategories: true,
+    // Default ON — Recipient list was always available before this flag existed.
+    allowTenantRecipientList: true
   }
 }
 

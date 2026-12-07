@@ -1,5 +1,5 @@
 <template>
-  <div class="w-full min-w-0">
+  <div v-if="canUseRecipientList" class="w-full min-w-0">
     <div class="mx-auto max-w-6xl">
     <NuxtLink
       to="/tenant/recipient-list"
@@ -852,6 +852,28 @@ import { formatUsPhoneNumber } from '~~/shared/utils/usNumberFormatter'
 import { recipientCriterionPropertyLabel } from '~/utils/recipientFilterDisplay'
 
 definePageMeta({ layout: 'default' })
+
+const router = useRouter()
+const {
+  allowTenantRecipientList,
+  loadDefaultCampaignSender,
+  loaded: recipientListFlagLoaded
+} = useDefaultCampaignSender()
+void loadDefaultCampaignSender()
+
+// Default ON: show while flags load (ref starts true). Redirect only after load says off.
+const canUseRecipientList = computed(() => allowTenantRecipientList.value !== false)
+
+watch(
+  [recipientListFlagLoaded, allowTenantRecipientList],
+  ([loaded, allowed]) => {
+    if (!loaded) return
+    if (allowed === false) {
+      void router.replace('/tenant/dashboard')
+    }
+  },
+  { immediate: true }
+)
 
 function serverAuthHeaders(): { headers?: HeadersInit } {
   if (!import.meta.server) return {}
