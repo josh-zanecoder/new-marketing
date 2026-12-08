@@ -213,7 +213,7 @@ defineExpose({ refresh: refreshFromBrevo, pending: isLoading })
 </script>
 
 <template>
-  <div class="space-y-5 sm:space-y-6">
+  <div class="min-w-0 space-y-5 sm:space-y-6">
     <section
       class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4"
       aria-label="Analytics filters"
