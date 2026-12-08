@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import type { TenantDashboardRecentCampaign } from '~/composables/useTenantMarketingApi'
+import {
+  RECENT_CAMPAIGN_ROW_CLASS,
+  RECENT_CAMPAIGN_STATUS_BADGE_CLASS,
+  RECENT_CAMPAIGN_TITLE_CLASS,
+  RECENT_CAMPAIGN_TITLE_WRAP_CLASS,
+  recentCampaignTitleAttr
+} from '~~/shared/recentCampaignTitleDisplay'
 
 definePageMeta({ layout: 'default' })
 
@@ -402,16 +409,20 @@ function rowSubtitle(c: TenantDashboardRecentCampaign) {
             :to="`/tenant/campaigns/${c.id}`"
             class="block px-4 py-3.5 transition-colors hover:bg-slate-50/90 sm:px-6 sm:py-4"
           >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-medium text-slate-900 sm:text-[15px]">
-                  {{ c.name || 'Untitled' }}
+            <div :class="RECENT_CAMPAIGN_ROW_CLASS">
+              <div :class="RECENT_CAMPAIGN_TITLE_WRAP_CLASS">
+                <p
+                  :class="RECENT_CAMPAIGN_TITLE_CLASS"
+                  :title="recentCampaignTitleAttr(c.name)"
+                >
+                  {{ recentCampaignTitleAttr(c.name) }}
                 </p>
-                <p class="mt-0.5 line-clamp-2 text-xs text-slate-500">{{ rowSubtitle(c) }}</p>
+                <p class="mt-0.5 line-clamp-2 break-words text-xs text-slate-500">
+                  {{ rowSubtitle(c) }}
+                </p>
               </div>
               <span
-                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset sm:text-xs"
-                :class="statusBadgeClass(c.status)"
+                :class="[RECENT_CAMPAIGN_STATUS_BADGE_CLASS, statusBadgeClass(c.status)]"
               >
                 {{ c.status }}
               </span>
