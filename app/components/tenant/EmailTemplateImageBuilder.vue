@@ -83,6 +83,7 @@ import {
   toggleSelectionId,
   type EmailBuilderSidePanel
 } from '~~/shared/utils/emailTemplateBuilderSelection'
+import { defaultEmailTemplateEditorMobileSurface } from '~~/shared/emailTemplateEditorMobile'
 
 const TEXT_ALIGN_OPTIONS: { value: EmailTextAlign; label: string }[] = [
   { value: 'left', label: 'Left' },
@@ -149,6 +150,10 @@ const replacePickerOpen = ref(false)
 /** Blank / editable builders open on Add so Title, Paragraph, Button, rows are visible immediately. */
 const sidePanel = ref<'add' | 'layout' | 'email' | 'uploads'>(
   props.canEditText ? 'add' : 'layout'
+)
+/** Phone / narrow layout: Tools rail and email preview are alternate full-width surfaces. */
+const mobileSurface = ref<'tools' | 'preview'>(
+  defaultEmailTemplateEditorMobileSurface()
 )
 const selectedPart = ref<number | null>(null)
 const selectedTextIndex = ref<number | null>(null)
@@ -4308,14 +4313,43 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-1 bg-white">
-    <aside class="flex w-96 shrink-0 flex-col border-r border-slate-200 bg-white">
+  <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white lg:flex-row">
+    <div
+      class="flex shrink-0 border-b border-slate-200 bg-slate-50 p-1 lg:hidden"
+      role="tablist"
+      aria-label="Editor surface"
+    >
+      <button
+        type="button"
+        role="tab"
+        class="min-w-0 flex-1 rounded-lg px-3 py-2 text-sm font-semibold"
+        :class="mobileSurface === 'tools' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+        :aria-selected="mobileSurface === 'tools'"
+        @click="mobileSurface = 'tools'"
+      >
+        Tools
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="min-w-0 flex-1 rounded-lg px-3 py-2 text-sm font-semibold"
+        :class="mobileSurface === 'preview' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+        :aria-selected="mobileSurface === 'preview'"
+        @click="mobileSurface = 'preview'"
+      >
+        Preview
+      </button>
+    </div>
+    <aside
+      class="min-h-0 min-w-0 w-full flex-col border-slate-200 bg-white lg:h-full lg:w-96 lg:shrink-0 lg:border-r"
+      :class="mobileSurface === 'tools' ? 'flex min-h-0 flex-1 lg:flex-none' : 'hidden lg:flex'"
+    >
       <div class="border-b border-slate-200 px-3 py-3">
         <p class="text-sm font-semibold text-slate-900">{{ templatesOpen ? 'Templates' : sidePanel === 'add' ? 'Add blocks' : sidePanel === 'layout' ? 'Sections' : sidePanel === 'uploads' ? 'Uploads' : 'Images' }}</p>
-        <div class="mt-2 grid grid-cols-2 gap-2">
+        <div class="mt-2 grid min-w-0 grid-cols-2 gap-2">
           <button
             type="button"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 shadow-sm hover:border-slate-400 hover:bg-slate-50 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300 disabled:shadow-none disabled:hover:bg-white"
+            class="min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold text-slate-800 shadow-sm hover:border-slate-400 hover:bg-slate-50 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300 disabled:shadow-none disabled:hover:bg-white sm:px-3"
             :disabled="!canResetDesign"
             @click="resetDesign"
           >
@@ -4323,7 +4357,7 @@ defineExpose({
           </button>
           <button
             type="button"
-            class="rounded-lg px-3 py-2 text-sm font-semibold shadow-sm"
+            class="min-w-0 truncate rounded-lg px-2 py-2 text-sm font-semibold shadow-sm sm:px-3"
             :class="templatesOpen ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50' : 'bg-slate-900 text-white hover:bg-slate-800'"
             @click="openTemplateList"
           >
@@ -4362,13 +4396,13 @@ defineExpose({
 
       <div
         v-if="!templatesOpen"
-        class="grid gap-1 border-b border-slate-200 p-2"
+        class="grid min-w-0 gap-1 overflow-x-auto border-b border-slate-200 p-2"
         :style="{ gridTemplateColumns: `repeat(${sideTabCount}, minmax(0, 1fr))` }"
       >
         <button
           v-if="canEditText"
           type="button"
-          class="rounded-md px-2 py-1.5 text-xs font-semibold"
+          class="min-w-0 truncate rounded-md px-1.5 py-1.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
           :class="sidePanel === 'add' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
           @click="sidePanel = 'add'"
         >
@@ -4376,27 +4410,27 @@ defineExpose({
         </button>
         <button
           type="button"
-          class="rounded-md px-2 py-1.5 text-xs font-semibold"
+          class="min-w-0 truncate rounded-md px-1.5 py-1.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
           :class="sidePanel === 'layout' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
           @click="sidePanel = 'layout'"
         >
           Sections
-          <span class="ml-1 font-normal opacity-70">{{ sectionCards.length }}</span>
+          <span class="ml-0.5 font-normal opacity-70 sm:ml-1">{{ sectionCards.length }}</span>
         </button>
         <button
           v-if="canUploadImage"
           type="button"
-          class="rounded-md px-2 py-1.5 text-xs font-semibold"
+          class="min-w-0 truncate rounded-md px-1.5 py-1.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
           :class="sidePanel === 'email' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
           @click="sidePanel = 'email'"
         >
           Images
-          <span class="ml-1 font-normal opacity-70">{{ images.length }}</span>
+          <span class="ml-0.5 font-normal opacity-70 sm:ml-1">{{ images.length }}</span>
         </button>
         <button
           v-if="canUploadImage"
           type="button"
-          class="rounded-md px-2 py-1.5 text-xs font-semibold"
+          class="min-w-0 truncate rounded-md px-1.5 py-1.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
           :class="sidePanel === 'uploads' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
           @click="sidePanel = 'uploads'"
         >
@@ -5270,8 +5304,12 @@ defineExpose({
     </aside>
     <div
       ref="previewCanvasRef"
-      class="relative min-h-0 min-w-0 flex-1 self-stretch overflow-hidden transition-colors"
-      :class="previewDropActive ? 'bg-blue-100/70' : 'bg-slate-200/70'"
+      class="relative min-h-0 min-w-0 self-stretch overflow-hidden transition-colors"
+      :class="[
+        mobileSurface === 'preview' ? 'flex flex-1 flex-col' : 'hidden lg:block',
+        'lg:flex-1',
+        previewDropActive ? 'bg-blue-100/70' : 'bg-slate-200/70'
+      ]"
       @dragover="onPreviewDragOver"
       @dragleave="onPreviewDragLeave"
       @drop="onPreviewDrop"

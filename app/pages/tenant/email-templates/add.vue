@@ -571,18 +571,21 @@ function saveTemplateCopy(copyName: string) {
   <div
     v-if="canUseEmailTemplates"
     :class="templateEditorOpen
-      ? ['fixed inset-y-0 right-0 z-30 flex flex-col overflow-hidden bg-slate-100', sidebarCompact ? 'left-16' : 'left-0 lg:left-72']
+      ? ['fixed inset-y-0 right-0 z-30 flex min-w-0 flex-col overflow-x-hidden overflow-y-hidden bg-slate-100', sidebarCompact ? 'left-16' : 'left-0 lg:left-72']
       : 'mx-auto w-full max-w-7xl space-y-6'"
   >
     <header
-      class="flex shrink-0 flex-col"
+      class="flex min-w-0 shrink-0 flex-col"
       :class="templateEditorOpen ? 'border-b border-slate-200 bg-white px-3 py-2' : ''"
     >
-      <div class="flex items-start justify-between gap-3">
+      <div
+        class="flex min-w-0 gap-3"
+        :class="templateEditorOpen ? 'flex-col sm:flex-row sm:items-start sm:justify-between' : 'items-start justify-between'"
+      >
         <div class="min-w-0">
           <NuxtLink
             to="/tenant/email-templates"
-            class="text-sm font-medium text-primary-600 hover:text-primary-700"
+            class="inline-block max-w-full truncate text-sm font-medium text-primary-600 hover:text-primary-700"
           >
             ← Back to templates
           </NuxtLink>
@@ -599,11 +602,14 @@ function saveTemplateCopy(copyName: string) {
             Paste HTML or upload an .html file. The template is stored exactly as provided.
           </p>
         </div>
-        <div v-if="templateEditorOpen" class="flex shrink-0 items-center gap-2">
-          <div class="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+        <div
+          v-if="templateEditorOpen"
+          class="flex min-w-0 flex-wrap items-center gap-2"
+        >
+          <div class="flex min-w-0 items-center gap-1 rounded-xl bg-slate-100 p-1">
             <button
               type="button"
-              class="rounded-lg px-3 py-1.5 text-sm font-semibold"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-semibold sm:px-3 sm:text-sm"
               :class="editorMode === 'template' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
               @click="editorMode = 'template'"
             >
@@ -611,7 +617,7 @@ function saveTemplateCopy(copyName: string) {
             </button>
             <button
               type="button"
-              class="rounded-lg px-3 py-1.5 text-sm font-semibold"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-semibold sm:px-3 sm:text-sm"
               :class="editorMode === 'html' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
               @click="editorMode = 'html'"
             >
@@ -620,17 +626,17 @@ function saveTemplateCopy(copyName: string) {
           </div>
           <NuxtLink
             to="/tenant/email-templates"
-            class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            class="inline-flex min-w-0 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 sm:flex-none sm:px-4"
           >
             Cancel
           </NuxtLink>
           <button
             type="submit"
             form="email-template-form"
-            class="inline-flex items-center justify-center rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-primary-600/20 hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+            class="inline-flex min-w-0 flex-1 items-center justify-center rounded-xl bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-md shadow-primary-600/20 hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none sm:px-4"
             :disabled="saving || anyImageBusy || !htmlContent.trim()"
           >
-            {{ saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Save template') }}
+            <span class="truncate">{{ saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Save template') }}</span>
           </button>
         </div>
       </div>
@@ -758,10 +764,10 @@ function saveTemplateCopy(copyName: string) {
         :class="templateEditorOpen ? 'flex min-h-0 flex-1 flex-col' : 'space-y-5'"
       >
       <div
-        class="grid shrink-0 gap-3 bg-white"
+        class="grid min-w-0 shrink-0 gap-3 bg-white"
         :class="templateEditorOpen ? 'grid-cols-1 gap-2 border-b border-slate-200 px-3 py-2 lg:grid-cols-3' : 'gap-4 rounded-2xl border border-slate-200/80 p-5 shadow-sm sm:grid-cols-2 sm:p-6'"
       >
-        <div>
+        <div class="min-w-0">
           <label class="block font-medium text-slate-700" :class="templateEditorOpen ? 'text-xs' : 'text-sm'" for="template-name">Template name</label>
           <input
             id="template-name"
@@ -769,11 +775,11 @@ function saveTemplateCopy(copyName: string) {
             type="text"
             required
             placeholder="e.g. Monthly newsletter"
-            class="mt-1 w-full rounded-xl border border-slate-200/90 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
+            class="mt-1 w-full min-w-0 rounded-xl border border-slate-200/90 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
             :class="templateEditorOpen ? 'py-1.5' : 'mt-1.5 py-2.5'"
           >
         </div>
-        <div>
+        <div class="min-w-0">
           <label class="block font-medium text-slate-700" :class="templateEditorOpen ? 'text-xs' : 'text-sm'" for="template-subject">Default subject</label>
           <input
             id="template-subject"
@@ -782,17 +788,17 @@ function saveTemplateCopy(copyName: string) {
             type="text"
             required
             placeholder="e.g. Your monthly update"
-            class="w-full rounded-xl border border-slate-200/90 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
+            class="w-full min-w-0 rounded-xl border border-slate-200/90 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
             :class="templateEditorOpen ? 'mt-1 py-1.5' : 'mt-1.5 py-2.5'"
             @focus="lastFocusedField = 'subject'"
           >
         </div>
-        <div :class="templateEditorOpen ? '' : 'sm:col-span-2'">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0" :class="templateEditorOpen ? '' : 'sm:col-span-2'">
+          <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <label class="block font-medium text-slate-700" :class="templateEditorOpen ? 'text-xs' : 'text-sm'" for="template-category">Category</label>
             <NuxtLink
               to="/tenant/email-templates/categories"
-              class="text-xs font-semibold text-primary-600 hover:text-primary-700"
+              class="shrink-0 text-xs font-semibold text-primary-600 hover:text-primary-700"
             >
               Manage categories
             </NuxtLink>
@@ -803,7 +809,7 @@ function saveTemplateCopy(copyName: string) {
             label="Category"
             variant="field"
             :options="categoryAssignOptions"
-            class="mt-1.5"
+            class="mt-1.5 min-w-0 w-full"
           />
         </div>
       </div>
@@ -830,7 +836,7 @@ function saveTemplateCopy(copyName: string) {
       <TenantEmailTemplateImageBuilder
         v-if="templateEditorOpen"
         v-model="htmlContent"
-        class="min-h-0 flex-1 overflow-hidden"
+        class="min-h-0 min-w-0 flex-1 overflow-hidden"
         :source-html="loadedHtml"
         :can-upload-image="true"
         :can-edit-text="allowTenantEditText"
