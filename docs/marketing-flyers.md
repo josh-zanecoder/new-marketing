@@ -2,6 +2,8 @@
 
 Tenant tab for flyer images grouped by **Template categories** (same categories as Email templates). Visibility and mutations are controlled by **CRM superadmin role permissions**.
 
+AI create (provider + KMS-encrypted API key + **Create with AI** button) is documented in [ai-flyers.md](./ai-flyers.md).
+
 ## CRM permissions
 
 | Code | Purpose |
@@ -65,7 +67,7 @@ Files are stored in GCS under `custom-marketing/{tenant}/flyers/…` with `Conte
 
 Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** via `pdfjs-dist` (same-origin `GET /api/v1/tenant/flyers/:id/file`). Category chip on the thumbnail (click to filter); distinct **Print** / **View** / **Delete**. `fileName` stores the original upload name when provided.
 
-**View** opens an in-app preview modal (images as-is; PDFs rendered with `pdfjs-dist` pages — no browser PDF toolbar). **Print**: PDFs open the same-origin file URL in a new tab and trigger native print; **images** print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers (raw image tabs would). Allow pop-ups if print does nothing.
+**View** opens a full-viewport lightbox only (no intermediate modal): images as-is; PDFs rasterized with `pdfjs-dist` to JPEG pages (no browser PDF toolbar). Open/close uses a short backdrop fade plus content scale/rise (`flyer-preview-lightbox.css`; respects `prefers-reduced-motion`). Preview pages target ~1400 CSS px × device pixel ratio (capped) so retina stays sharp. Esc / **Close** dismisses the lightbox. In a CRM iframe, open also posts `marketing:overlay` so the host hides its **Back** header until close. **Print** stays on the flyer card: PDFs open the same-origin file URL in a new tab and trigger native print; **images** print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers (raw image tabs would). Allow pop-ups if print does nothing.
 
 ### HTTP API
 
@@ -88,7 +90,9 @@ Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** v
 | Upload loader | `app/components/tenant/FlyerUploadLoader.vue` + `app/assets/css/flyer-upload-loader.css` (animated stack + rotating friendly hints) |
 | Empty state | `app/components/tenant/FlyerEmptyState.vue` |
 | Flyer card | `app/components/tenant/FlyerCard.vue` |
-| Preview modal | `app/components/tenant/FlyerPreviewModal.vue` + `FlyerPdfPreviewViewer.vue` |
+| Preview lightbox | `app/components/tenant/FlyerPreviewModal.vue` + `FlyerPdfPreviewViewer.vue` + `useFlyerPreviewOverlay` (CRM overlay notify) + `flyer-preview-lightbox.css` |
+| Lightbox motion | `shared/constants/flyerPreviewLightboxMotion.ts` |
+| Overlay payload | `shared/utils/marketingOverlayMessage.ts` → `useMarketingEmbedOverlay` / `notifyParentMarketingOverlay` |
 | Delete confirm | Reuses `ClientConfirmationModal` (danger) |
 | PDF thumbnail | `app/components/tenant/FlyerPdfThumbnail.vue` + `pdfjs-dist` page-1 raster |
 | Page logic | `app/composables/useMarketingFlyersPage.ts` |
@@ -111,6 +115,10 @@ npm run test -- \
   shared/utils/__tests__/isGeneratedFlyerObjectFileName.test.ts \
   shared/constants/__tests__/flyerPdfThumbnail.test.ts \
   shared/constants/__tests__/flyerPdfPreview.test.ts \
+  shared/utils/__tests__/resolveFlyerPdfPreviewScale.test.ts \
+  shared/constants/__tests__/flyerPreviewCopy.test.ts \
+  shared/constants/__tests__/flyerPreviewLightboxMotion.test.ts \
+  shared/utils/__tests__/marketingOverlayMessage.test.ts \
   shared/utils/__tests__/flyerUpload.test.ts \
   shared/utils/__tests__/flyerPrint.test.ts \
   shared/utils/__tests__/buildFlyerImagePrintHtml.test.ts \

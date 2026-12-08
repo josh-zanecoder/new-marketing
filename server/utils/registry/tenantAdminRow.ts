@@ -17,6 +17,7 @@ import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateA
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
+import { parseRegistryAiFlyerConfig } from '@server/utils/aiFlyer/parseRegistryAiFlyerConfig'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
@@ -413,6 +414,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantImages = parseRegistryAllowTenantImages(doc)
   const allowTenantAddContactType = parseRegistryAllowTenantAddContactType(doc)
   const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
+  const aiFlyer = parseRegistryAiFlyerConfig(doc)
   const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
   const allowTenantInsertImage = parseRegistryAllowTenantInsertImage(doc)
   const allowTenantReplaceImage = parseRegistryAllowTenantReplaceImage(doc)
@@ -449,6 +451,13 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantImages,
     allowTenantAddContactType,
     allowTenantMarketingFlyers,
+    allowTenantAiFlyers: aiFlyer.allowTenantAiFlyers,
+    aiFlyerProvider: aiFlyer.aiFlyerProvider,
+    aiFlyerModel: aiFlyer.aiFlyerModel,
+    aiFlyerApiKeyConfigured: aiFlyer.aiFlyerApiKeyConfigured,
+    aiFlyerApiKeyPrefix: aiFlyer.aiFlyerApiKeyPrefix,
+    aiFlyerBrandGuidelines: aiFlyer.aiFlyerBrandGuidelines,
+    aiFlyerBrandGuidelinesConfigured: aiFlyer.aiFlyerBrandGuidelinesConfigured,
     allowTenantStatusCampaignRules,
     allowTenantInsertImage,
     allowTenantReplaceImage,

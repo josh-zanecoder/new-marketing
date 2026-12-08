@@ -19,6 +19,7 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantLendingQbStatus',
   'allowTenantCtaClickTracking',
   'allowTenantMarketingFlyers',
+  'allowTenantAiFlyers',
   'allowTenantStatusCampaignRules'
 ] as const
 
@@ -192,6 +193,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-marketing-flyers'
   },
   {
+    key: 'allowTenantAiFlyers',
+    code: 'flyers:ai-create',
+    label: 'Create flyers with AI',
+    description:
+      'Lets the tenant create Marketing Flyers with AI (OpenAI, Anthropic, or Gemini). Configure provider, API key, and brand on the AI Flyers tab (key stored encrypted with KMS).',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-ai-flyers'
+  },
+  {
     key: 'allowTenantStatusCampaignRules',
     code: 'campaigns:status-rules',
     label: 'Status-based campaign triggers',
@@ -227,6 +238,7 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantLendingQbStatus: false,
     allowTenantCtaClickTracking: false,
     allowTenantMarketingFlyers: false,
+    allowTenantAiFlyers: false,
     allowTenantStatusCampaignRules: false
   }
 }

@@ -72,6 +72,27 @@ export interface RegistryTenantDoc {
    */
   allowTenantMarketingFlyers?: unknown
   /**
+   * When true, tenant may create Marketing Flyers with AI.
+   * Missing/false → AI create stays hidden.
+   */
+  allowTenantAiFlyers?: unknown
+  /** AI flyer provider: `openai` | `anthropic` | `gemini`. */
+  aiFlyerProvider?: unknown
+  /**
+   * Allowlisted generation model id for the selected provider.
+   * Missing / unknown → provider default (`parseAiFlyerModel`).
+   */
+  aiFlyerModel?: unknown
+  /** KMS (or local) envelope ciphertext for the provider API key. Never return to clients. */
+  aiFlyerApiKeyCiphertext?: unknown
+  /** Masked API key prefix for admin display (non-secret). */
+  aiFlyerApiKeyPrefix?: unknown
+  /**
+   * Per-tenant AI flyer brand guidelines (fonts, colors, compliance, sample flyer ids).
+   * Missing → empty; never use a global/default brand.
+   */
+  aiFlyerBrandGuidelines?: unknown
+  /**
    * When true, tenant may use status-based campaign rules (auto enroll / auto remove).
    * Missing/false → Status Automation stays hidden and no rule runs.
    */
@@ -207,6 +228,29 @@ export interface TenantAdminRow {
    * Default false hides the Marketing Flyers page.
    */
   allowTenantMarketingFlyers: boolean
+  /**
+   * When true, tenant may create Marketing Flyers with AI.
+   * Default false hides AI create.
+   */
+  allowTenantAiFlyers: boolean
+  /** Selected AI flyer provider, or null when unset. */
+  aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
+  /** Selected generation model for the provider, or null when provider unset. */
+  aiFlyerModel: string | null
+  /** True when a KMS-encrypted provider API key is stored. */
+  aiFlyerApiKeyConfigured: boolean
+  /** Masked prefix of the AI provider key (never the full secret). */
+  aiFlyerApiKeyPrefix: string | null
+  /** Per-tenant brand guidelines for AI flyer generation (empty when unset). */
+  aiFlyerBrandGuidelines: {
+    fonts: string[]
+    colors: { primary: string[]; secondary: string[] }
+    colorNotes: string
+    complianceWording: string
+    referenceFlyerIds: string[]
+  }
+  /** True when any brand guideline field is set. */
+  aiFlyerBrandGuidelinesConfigured: boolean
   /**
    * When true, tenant may use status-based campaign rules.
    * Default false hides Status Automation and stops rules from running.

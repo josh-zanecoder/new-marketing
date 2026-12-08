@@ -1,6 +1,9 @@
 @import './tokens.css';
 @import './filter-tables.css';
 @import './flyer-upload-loader.css';
+@import './flyer-preview-lightbox.css';
+@import './ai-flyer-create-modal.css';
+@import './ai-flyer-generate-loader.css';
 
 @tailwind base;
 @tailwind components;

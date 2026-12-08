@@ -1,7 +1,10 @@
 import {
   FLYER_PDF_PREVIEW_JPEG_QUALITY,
+  FLYER_PDF_PREVIEW_MAX_DEVICE_PIXEL_RATIO,
+  FLYER_PDF_PREVIEW_MAX_SCALE,
   FLYER_PDF_PREVIEW_MAX_WIDTH
 } from '~~/shared/constants/flyerPdfPreview'
+import { resolveFlyerPdfPreviewScale } from '~~/shared/utils/resolveFlyerPdfPreviewScale'
 import { ensureFlyerPdfjsWorker } from '~/utils/ensureFlyerPdfjsWorker'
 
 async function renderPageToJpeg(
@@ -16,8 +19,18 @@ async function renderPageToJpeg(
   quality: number
 ): Promise<string> {
   const baseViewport = page.getViewport({ scale: 1 })
-  const scale = Math.min(maxWidth / baseViewport.width, 2)
-  const viewport = page.getViewport({ scale: scale > 0 ? scale : 1 })
+  const devicePixelRatio =
+    typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio)
+      ? window.devicePixelRatio
+      : 1
+  const scale = resolveFlyerPdfPreviewScale({
+    pageWidth: baseViewport.width,
+    maxWidth,
+    devicePixelRatio,
+    maxDevicePixelRatio: FLYER_PDF_PREVIEW_MAX_DEVICE_PIXEL_RATIO,
+    maxScale: FLYER_PDF_PREVIEW_MAX_SCALE
+  })
+  const viewport = page.getViewport({ scale })
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.floor(viewport.width))
   canvas.height = Math.max(1, Math.floor(viewport.height))

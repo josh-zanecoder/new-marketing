@@ -13,6 +13,8 @@ export const flyerSchema = new mongoose.Schema(
     fileName: { type: String, default: '', trim: true },
     contentType: { type: String, default: '', trim: true },
     size: { type: Number, default: 0 },
+    /** `upload` (default) or `ai` — AI flyers can be revised in place. */
+    source: { type: String, enum: ['upload', 'ai'], default: 'upload', trim: true },
     /** Soft-delete timestamp; null = active in the Custom Flyers library. */
     deletedAt: { type: Date, default: null }
   },

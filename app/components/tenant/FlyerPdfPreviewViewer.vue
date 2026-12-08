@@ -1,11 +1,16 @@
 <script setup lang="ts">
-const props = defineProps<{
-  flyerId: string
-  active: boolean
-  alt: string
-  /** Optional override (admin trash uses admin file API). */
-  fileUrl?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    flyerId: string
+    active: boolean
+    alt: string
+    /** Optional override (admin trash uses admin file API). */
+    fileUrl?: string
+    /** Expand to fill the preview modal viewport. */
+    fullView?: boolean
+  }>(),
+  { fullView: false }
+)
 
 const flyerIdRef = toRef(props, 'flyerId')
 const activeRef = toRef(props, 'active')
@@ -18,7 +23,14 @@ const { pages, pending, failed, progressLabel } = useFlyerPdfPreviewPages(
 </script>
 
 <template>
-  <div class="flex h-[min(70vh,40rem)] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+  <div
+    class="flex w-full flex-col overflow-hidden"
+    :class="
+      fullView
+        ? 'h-full min-h-[100dvh] bg-transparent'
+        : 'h-[min(70vh,40rem)] rounded-lg border border-slate-200 bg-slate-100'
+    "
+  >
     <div
       v-if="pending"
       class="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center"
@@ -53,7 +65,12 @@ const { pages, pending, failed, progressLabel } = useFlyerPdfPreviewPages(
         :key="`${flyerId}-${index}`"
         :src="pageUrl"
         :alt="`${alt} — page ${index + 1}`"
-        class="mx-auto block w-full max-w-3xl rounded-md bg-white shadow-sm ring-1 ring-slate-200/80"
+        class="mx-auto block h-auto rounded-md bg-white object-contain shadow-sm ring-1 ring-slate-200/80"
+        :class="
+          fullView
+            ? 'max-h-[100dvh] w-auto max-w-full'
+            : 'w-full max-w-3xl'
+        "
       >
     </div>
   </div>

@@ -6,6 +6,8 @@ export type FlyerGroupItem = {
   imageUrl: string
   contentType?: string
   fileName?: string
+  /** `upload` (default) or `ai` — AI flyers support Revise with AI. */
+  source?: 'upload' | 'ai' | null
   createdAt?: string | null
 }
 

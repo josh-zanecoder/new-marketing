@@ -13,6 +13,10 @@ import {
   resolveMarketingAudienceAccess,
   type MarketingAudienceAccess
 } from '~~/shared/marketingAudienceAccess'
+import {
+  parseAiFlyerProvider,
+  type AiFlyerProvider
+} from '~~/shared/constants/aiFlyerProvider'
 
 export type TenantMeSessionUser = {
   email?: string
@@ -34,6 +38,9 @@ export type TenantMeCampaignSender = {
   allowTenantImages?: boolean
   allowTenantAddContactType?: boolean
   allowTenantMarketingFlyers?: boolean
+  allowTenantAiFlyers?: boolean
+  aiFlyerProvider?: AiFlyerProvider | null
+  aiFlyerApiKeyConfigured?: boolean
   allowTenantStatusCampaignRules?: boolean
   allowTenantInsertImage?: boolean
   allowTenantReplaceImage?: boolean
@@ -81,6 +88,12 @@ export function useDefaultCampaignSender() {
   const allowTenantAddContactType = ref(false)
   /** Superadmin gate; false hides Marketing Flyers. */
   const allowTenantMarketingFlyers = ref(false)
+  /** Superadmin gate; false hides Create with AI on Marketing Flyers. */
+  const allowTenantAiFlyers = ref(false)
+  /** Selected AI flyer provider from registry (no secret). */
+  const aiFlyerProvider = ref<AiFlyerProvider | null>(null)
+  /** True when a KMS-encrypted provider key is configured. */
+  const aiFlyerApiKeyConfigured = ref(false)
   /** Superadmin gate; false hides Status Automation (status-based campaign rules). */
   const allowTenantStatusCampaignRules = ref(false)
   /** Superadmin gate; false hides email template Insert image. */
@@ -160,6 +173,9 @@ export function useDefaultCampaignSender() {
       allowTenantImages.value = me?.allowTenantImages === true
       allowTenantAddContactType.value = me?.allowTenantAddContactType === true
       allowTenantMarketingFlyers.value = me?.allowTenantMarketingFlyers === true
+      allowTenantAiFlyers.value = me?.allowTenantAiFlyers === true
+      aiFlyerProvider.value = parseAiFlyerProvider(me?.aiFlyerProvider)
+      aiFlyerApiKeyConfigured.value = me?.aiFlyerApiKeyConfigured === true
       allowTenantStatusCampaignRules.value = me?.allowTenantStatusCampaignRules === true
       allowTenantInsertImage.value = me?.allowTenantInsertImage === true
       allowTenantReplaceImage.value = me?.allowTenantReplaceImage === true
@@ -208,6 +224,9 @@ export function useDefaultCampaignSender() {
       allowTenantImages.value = false
       allowTenantAddContactType.value = false
       allowTenantMarketingFlyers.value = false
+      allowTenantAiFlyers.value = false
+      aiFlyerProvider.value = null
+      aiFlyerApiKeyConfigured.value = false
       allowTenantStatusCampaignRules.value = false
       allowTenantInsertImage.value = false
       allowTenantReplaceImage.value = false
@@ -238,6 +257,9 @@ export function useDefaultCampaignSender() {
     allowTenantImages,
     allowTenantAddContactType,
     allowTenantMarketingFlyers,
+    allowTenantAiFlyers,
+    aiFlyerProvider,
+    aiFlyerApiKeyConfigured,
     allowTenantStatusCampaignRules,
     allowTenantInsertImage,
     allowTenantReplaceImage,

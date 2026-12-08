@@ -453,6 +453,11 @@ async function fetchTenants() {
         allowTenantImages?: boolean
         allowTenantAddContactType?: boolean
         allowTenantMarketingFlyers?: boolean
+        allowTenantAiFlyers?: boolean
+        aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
+        aiFlyerModel?: string | null
+        aiFlyerApiKeyConfigured?: boolean
+        aiFlyerApiKeyPrefix?: string | null
         allowTenantStatusCampaignRules?: boolean
         allowTenantInsertImage?: boolean
         allowTenantReplaceImage?: boolean
@@ -499,6 +504,16 @@ async function fetchTenants() {
       allowTenantImages: t.allowTenantImages === true,
       allowTenantAddContactType: t.allowTenantAddContactType === true,
       allowTenantMarketingFlyers: t.allowTenantMarketingFlyers === true,
+      allowTenantAiFlyers: t.allowTenantAiFlyers === true,
+      aiFlyerProvider:
+        t.aiFlyerProvider === 'openai' ||
+        t.aiFlyerProvider === 'anthropic' ||
+        t.aiFlyerProvider === 'gemini'
+          ? t.aiFlyerProvider
+          : null,
+      aiFlyerModel: typeof t.aiFlyerModel === 'string' ? t.aiFlyerModel : null,
+      aiFlyerApiKeyConfigured: Boolean(t.aiFlyerApiKeyConfigured),
+      aiFlyerApiKeyPrefix: t.aiFlyerApiKeyPrefix ?? null,
       allowTenantStatusCampaignRules: t.allowTenantStatusCampaignRules === true,
       allowTenantInsertImage: t.allowTenantInsertImage === true,
       allowTenantReplaceImage: t.allowTenantReplaceImage === true,

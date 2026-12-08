@@ -208,7 +208,6 @@ function isPdf(contentType?: string) {
       :open="previewOpen"
       :flyer="previewFlyer"
       :file-url="previewFileUrl"
-      :show-print="false"
       @close="closePreview"
     />
 

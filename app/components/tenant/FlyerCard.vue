@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { Eye, Printer, Trash2 } from 'lucide-vue-next'
+import { Eye, Printer, Sparkles, Trash2 } from 'lucide-vue-next'
 import { isFlyerImageMime, isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
 import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
+import { AI_FLYER_REVISE_BUTTON_LABEL } from '~~/shared/constants/aiFlyerReviseCopy'
 
 const props = defineProps<{
   flyer: FlyerGroupItem
   canDelete: boolean
+  /** Show Revise with AI for AI-generated image flyers. */
+  canRevise?: boolean
 }>()
 
 const emit = defineEmits<{
   print: []
   view: []
   delete: []
+  revise: []
   'filter-category': [categoryId: string]
 }>()
 
@@ -112,6 +116,16 @@ const isPdf = computed(() => isFlyerPdfMime(props.flyer.contentType || ''))
           <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
+
+      <button
+        v-if="canRevise"
+        type="button"
+        class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-2.5 py-2 text-xs font-semibold text-primary-700 shadow-sm transition hover:bg-primary-100"
+        @click="emit('revise')"
+      >
+        <Sparkles class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {{ AI_FLYER_REVISE_BUTTON_LABEL }}
+      </button>
     </div>
   </article>
 </template>

@@ -1,0 +1,226 @@
+/* Create with AI generate overlay motion (AiFlyerGenerateLoader.vue). */
+
+@keyframes ai-flyer-gen-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+
+@keyframes ai-flyer-gen-scan {
+  0% {
+    transform: translateY(-110%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  88% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(210%);
+    opacity: 0;
+  }
+}
+
+@keyframes ai-flyer-gen-spark {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes ai-flyer-gen-bar-grow {
+  0%,
+  100% {
+    transform: scaleX(0.55);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ai-flyer-gen-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes ai-flyer-gen-dot {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+@keyframes ai-flyer-gen-fade {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ai-flyer-gen-loader__stage {
+  position: relative;
+  width: 6.25rem;
+  height: 7.85rem;
+  margin-inline: auto;
+}
+
+.ai-flyer-gen-loader__canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  border: 1px solid rgb(191 219 254);
+  background: linear-gradient(165deg, #fff 0%, rgb(239 246 255) 55%, rgb(219 234 254) 100%);
+  box-shadow:
+    0 14px 28px rgb(37 99 235 / 0.16),
+    0 2px 0 rgb(255 255 255 / 0.8) inset;
+  animation: ai-flyer-gen-bob 2.4s ease-in-out infinite;
+}
+
+.ai-flyer-gen-loader__bar {
+  margin: 0.7rem 0.65rem 0;
+  height: 0.38rem;
+  transform-origin: left center;
+  border-radius: 999px;
+  background: rgb(147 197 253);
+  animation: ai-flyer-gen-bar-grow 1.8s ease-in-out infinite;
+}
+
+.ai-flyer-gen-loader__bar:nth-child(2) {
+  width: 78%;
+  animation-delay: 0.12s;
+}
+
+.ai-flyer-gen-loader__bar:nth-child(3) {
+  width: 62%;
+  animation-delay: 0.24s;
+}
+
+.ai-flyer-gen-loader__bar:nth-child(4) {
+  width: 88%;
+  margin-top: 0.85rem;
+  height: 2.1rem;
+  border-radius: 0.45rem;
+  background: rgb(219 234 254);
+  animation-delay: 0.36s;
+}
+
+.ai-flyer-gen-loader__scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28%;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgb(37 99 235 / 0.18),
+    transparent
+  );
+  animation: ai-flyer-gen-scan 2.1s ease-in-out infinite;
+}
+
+.ai-flyer-gen-loader__spark {
+  position: absolute;
+  height: 0.45rem;
+  width: 0.45rem;
+  border-radius: 999px;
+  background: rgb(37 99 235);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.15);
+  animation: ai-flyer-gen-spark 1.4s ease-in-out infinite;
+}
+
+.ai-flyer-gen-loader__spark--a {
+  top: 18%;
+  right: 14%;
+}
+
+.ai-flyer-gen-loader__spark--b {
+  top: 58%;
+  left: 16%;
+  animation-delay: 0.35s;
+}
+
+.ai-flyer-gen-loader__spark--c {
+  bottom: 16%;
+  right: 28%;
+  animation-delay: 0.7s;
+}
+
+.ai-flyer-gen-loader__track {
+  position: relative;
+  overflow: hidden;
+  height: 0.4rem;
+  width: 100%;
+  max-width: 13rem;
+  margin-inline: auto;
+  border-radius: 999px;
+  background: rgb(244 244 245);
+}
+
+.ai-flyer-gen-loader__shimmer {
+  position: absolute;
+  inset-block: 0;
+  width: 45%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(37 99 235 / 0.85),
+    transparent
+  );
+  animation: ai-flyer-gen-shimmer 1.15s ease-in-out infinite;
+}
+
+.ai-flyer-gen-loader__dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.9rem;
+}
+
+.ai-flyer-gen-loader__dot {
+  height: 0.4rem;
+  width: 0.4rem;
+  border-radius: 999px;
+  background: rgb(37 99 235);
+  animation: ai-flyer-gen-dot 1s ease-in-out infinite;
+}
+
+.ai-flyer-gen-loader__dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ai-flyer-gen-loader__dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.ai-flyer-gen-loader__hint {
+  animation: ai-flyer-gen-fade 2.2s ease-in-out infinite;
+}

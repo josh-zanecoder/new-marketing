@@ -8,6 +8,8 @@ export type TenantFlyerRow = {
   fileName?: string
   contentType?: string
   size?: number
+  /** `upload` (default) or `ai`. */
+  source?: 'upload' | 'ai'
   createdAt?: string | null
   updatedAt?: string | null
 }

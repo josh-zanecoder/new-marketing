@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { AI_FLYER_CREATE_BUTTON_LABEL } from '~~/shared/constants/aiFlyerCreateCopy'
+import { canReviseAiFlyer } from '~~/shared/utils/canReviseAiFlyer'
+import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
+
 definePageMeta({ layout: 'default' })
 
 const {
@@ -50,6 +54,9 @@ const {
 const router = useRouter()
 const {
   allowTenantMarketingFlyers,
+  allowTenantAiFlyers,
+  aiFlyerProvider,
+  aiFlyerApiKeyConfigured,
   loadDefaultCampaignSender,
   loaded: flyersFlagLoaded
 } = useDefaultCampaignSender()
@@ -58,6 +65,67 @@ void loadDefaultCampaignSender()
 const canUseMarketingFlyers = computed(
   () => flyersFlagLoaded.value && allowTenantMarketingFlyers.value === true
 )
+
+const canShowAiFlyerCreate = computed(
+  () =>
+    canUseMarketingFlyers.value &&
+    allowTenantAiFlyers.value === true &&
+    canAddFlyers.value
+)
+
+const {
+  open: aiCreateOpen,
+  pending: aiCreatePending,
+  formError: aiCreateFormError,
+  isReviseMode: aiIsReviseMode,
+  revisePreviewUrl: aiRevisePreviewUrl,
+  flyerName: aiFlyerName,
+  selectedCategoryId: aiSelectedCategoryId,
+  prompt: aiPrompt,
+  referenceAttachments: aiReferenceAttachments,
+  providerLabel: aiProviderLabel,
+  canSubmit: canSubmitAiFlyer,
+  canAttachMore: canAttachAiReferences,
+  openModal: openAiCreateModal,
+  openReviseModal: openAiReviseModal,
+  closeModal: closeAiCreateModal,
+  submitCreate: submitAiFlyerCreate,
+  addReferenceFiles: addAiReferenceFiles,
+  removeReferenceAttachment: removeAiReferenceAttachment
+} = useCreateAiFlyerModal({
+  aiFlyerApiKeyConfigured,
+  aiFlyerProvider,
+  onCreated: async (flyer) => {
+    await loadAll({ force: true })
+    openFlyerPreview(flyer)
+  },
+  onRevised: async (flyer) => {
+    await loadAll({ force: true })
+    openFlyerPreview(flyer)
+  }
+})
+
+function canReviseFlyer(flyer: FlyerGroupItem) {
+  return canShowAiFlyerCreate.value && canReviseAiFlyer(flyer)
+}
+
+function reviseFlyer(flyer: FlyerGroupItem) {
+  if (!canReviseFlyer(flyer)) return
+  closeFlyerPreview()
+  openAiReviseModal(flyer)
+}
+
+function revisePreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  reviseFlyer(flyer)
+}
+
+const canRevisePreviewFlyer = computed(() => {
+  const flyer = previewFlyer.value
+  if (!flyer) return false
+  return canReviseFlyer(flyer)
+})
 
 watch(
   [flyersFlagLoaded, allowTenantMarketingFlyers],
@@ -93,10 +161,19 @@ watch(
           Manage categories
         </NuxtLink>
         <button
+          v-if="canShowAiFlyerCreate"
+          type="button"
+          class="inline-flex items-center justify-center rounded-xl border border-primary-200 bg-primary-50 px-4 py-2.5 text-sm font-semibold text-primary-700 shadow-sm hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="uploadPending || aiCreatePending"
+          @click="openAiCreateModal"
+        >
+          {{ AI_FLYER_CREATE_BUTTON_LABEL }}
+        </button>
+        <button
           v-if="canAddFlyers"
           type="button"
           class="inline-flex items-center justify-center rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="uploadPending"
+          :disabled="uploadPending || aiCreatePending"
           @click="openAddModal"
         >
           Add flyer
@@ -172,9 +249,11 @@ watch(
               <TenantFlyerCard
                 :flyer="flyer"
                 :can-delete="canDeleteFlyers"
+                :can-revise="canReviseFlyer(flyer)"
                 @print="printFlyer(flyer)"
                 @view="openFlyerPreview(flyer)"
                 @delete="requestDeleteFlyer(flyer)"
+                @revise="reviseFlyer(flyer)"
                 @filter-category="setCategoryFilter"
               />
             </li>
@@ -203,16 +282,49 @@ watch(
       @submit="submitFlyerUpload"
     />
 
+    <TenantCreateAiFlyerModal
+      :open="aiCreateOpen"
+      :is-revise-mode="aiIsReviseMode"
+      :revise-preview-url="aiRevisePreviewUrl"
+      :flyer-name="aiFlyerName"
+      :selected-category-id="aiSelectedCategoryId"
+      :prompt="aiPrompt"
+      :reference-attachments="aiReferenceAttachments"
+      :category-assign-options="categoryAssignOptions"
+      :categories-manage-path="categoriesManagePath"
+      :has-categories="categories.length > 0"
+      :provider-label="aiProviderLabel"
+      :api-key-configured="aiFlyerApiKeyConfigured"
+      :can-submit="canSubmitAiFlyer"
+      :can-attach-more="canAttachAiReferences"
+      :pending="aiCreatePending"
+      :form-error="aiCreateFormError"
+      @close="closeAiCreateModal"
+      @update:flyer-name="aiFlyerName = $event"
+      @update:selected-category-id="aiSelectedCategoryId = $event"
+      @update:prompt="aiPrompt = $event"
+      @reference-files="addAiReferenceFiles"
+      @remove-reference="removeAiReferenceAttachment"
+      @submit="submitAiFlyerCreate"
+    />
+
     <TenantFlyerUploadLoader
       :open="uploadPending"
       :flyer-name="uploadingFlyerName"
     />
 
+    <TenantAiFlyerGenerateLoader
+      :open="aiCreatePending"
+      :flyer-name="aiFlyerName"
+      :is-revise-mode="aiIsReviseMode"
+    />
+
     <TenantFlyerPreviewModal
       :open="previewOpen"
       :flyer="previewFlyer"
+      :can-revise="canRevisePreviewFlyer"
       @close="closeFlyerPreview"
-      @print="previewFlyer && printFlyer(previewFlyer)"
+      @revise="revisePreviewFlyer"
     />
 
     <ClientConfirmationModal
