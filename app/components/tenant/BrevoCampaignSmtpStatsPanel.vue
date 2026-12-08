@@ -587,46 +587,95 @@ defineExpose({
           </p>
         </div>
 
-        <div class="overflow-x-auto" :class="messagesLoading ? 'opacity-40' : ''">
-          <table class="w-full min-w-[40rem] text-left text-sm">
-            <thead>
-              <tr class="border-b border-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
-                <th class="px-4 py-3 font-semibold sm:px-5">Event</th>
-                <th class="px-4 py-3 font-semibold sm:px-5">Date</th>
-                <th class="px-4 py-3 font-semibold sm:px-5">Subject</th>
-                <th class="px-4 py-3 font-semibold sm:px-5">From</th>
-                <th class="px-4 py-3 font-semibold sm:px-5">To</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(ev, idx) in eventItems"
-                :key="(ev.messageId || 'm') + (ev.date || '') + idx"
-                class="border-t border-zinc-100 hover:bg-zinc-50/80"
-              >
-                <td class="whitespace-nowrap px-4 py-3 sm:px-5">
-                  <span
-                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
-                    :class="brevoSmtpEventBadgeClass(ev.event)"
-                  >
-                    {{ formatBrevoSmtpEventLabel(ev.event) }}
-                  </span>
-                </td>
-                <td class="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-700 sm:px-5">
+        <div :class="messagesLoading ? 'opacity-40' : ''">
+          <ul
+            v-if="eventItems.length"
+            class="divide-y divide-zinc-100 lg:hidden"
+            aria-label="Messages"
+          >
+            <li
+              v-for="(ev, idx) in eventItems"
+              :key="`mobile-${(ev.messageId || 'm') + (ev.date || '') + idx}`"
+              class="min-w-0 space-y-2.5 px-4 py-3.5"
+            >
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <span
+                  class="inline-flex max-w-full shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset"
+                  :class="brevoSmtpEventBadgeClass(ev.event)"
+                >
+                  {{ formatBrevoSmtpEventLabel(ev.event) }}
+                </span>
+                <span class="text-xs tabular-nums text-zinc-500">
                   {{ formatBrevoSmtpEventTableDate(ev.date) }}
-                </td>
-                <td class="max-w-[14rem] truncate px-4 py-3 text-zinc-800 sm:px-5">
+                </span>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Subject</p>
+                <p
+                  class="mt-0.5 break-words text-sm leading-snug"
+                  :class="ev.subject ? 'text-zinc-900' : 'text-zinc-400'"
+                  :title="ev.subject || undefined"
+                >
                   {{ ev.subject || '—' }}
-                </td>
-                <td class="max-w-[12rem] truncate px-4 py-3 text-zinc-600 sm:px-5">
-                  {{ ev.from || '—' }}
-                </td>
-                <td class="max-w-[12rem] truncate px-4 py-3 text-zinc-600 sm:px-5">
-                  {{ ev.email || '—' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </p>
+              </div>
+              <div class="grid min-w-0 gap-2 sm:grid-cols-2">
+                <div class="min-w-0">
+                  <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">From</p>
+                  <p class="mt-0.5 break-all text-xs text-zinc-600">{{ ev.from || '—' }}</p>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">To</p>
+                  <p class="mt-0.5 break-all text-xs text-zinc-600">{{ ev.email || '—' }}</p>
+                </div>
+              </div>
+            </li>
+          </ul>
+
+          <div
+            v-if="eventItems.length"
+            class="hidden min-w-0 overflow-x-auto overscroll-x-contain lg:block"
+          >
+            <table class="w-full min-w-[40rem] text-left text-sm lg:min-w-0">
+              <thead>
+                <tr class="border-b border-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
+                  <th class="px-4 py-3 font-semibold sm:px-5">Event</th>
+                  <th class="px-4 py-3 font-semibold sm:px-5">Date</th>
+                  <th class="px-4 py-3 font-semibold sm:px-5">Subject</th>
+                  <th class="px-4 py-3 font-semibold sm:px-5">From</th>
+                  <th class="px-4 py-3 font-semibold sm:px-5">To</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(ev, idx) in eventItems"
+                  :key="(ev.messageId || 'm') + (ev.date || '') + idx"
+                  class="border-t border-zinc-100 hover:bg-zinc-50/80"
+                >
+                  <td class="whitespace-nowrap px-4 py-3 sm:px-5">
+                    <span
+                      class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
+                      :class="brevoSmtpEventBadgeClass(ev.event)"
+                    >
+                      {{ formatBrevoSmtpEventLabel(ev.event) }}
+                    </span>
+                  </td>
+                  <td class="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-700 sm:px-5">
+                    {{ formatBrevoSmtpEventTableDate(ev.date) }}
+                  </td>
+                  <td class="max-w-[14rem] truncate px-4 py-3 text-zinc-800 sm:px-5" :title="ev.subject || undefined">
+                    {{ ev.subject || '—' }}
+                  </td>
+                  <td class="max-w-[12rem] truncate px-4 py-3 text-zinc-600 sm:px-5" :title="ev.from || undefined">
+                    {{ ev.from || '—' }}
+                  </td>
+                  <td class="max-w-[12rem] truncate px-4 py-3 text-zinc-600 sm:px-5" :title="ev.email || undefined">
+                    {{ ev.email || '—' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div
@@ -643,13 +692,13 @@ defineExpose({
 
       <div
         v-if="!messagesLoading && eventItems.length"
-        class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 bg-zinc-50/60 px-4 py-3 text-sm text-zinc-600 sm:px-5"
+        class="flex min-w-0 flex-col gap-3 border-t border-zinc-100 bg-zinc-50/60 px-4 py-3 text-sm text-zinc-600 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-5"
       >
-        <p>Page {{ eventsPage }}</p>
-        <div class="flex items-center gap-2">
+        <p class="shrink-0 tabular-nums">Page {{ eventsPage }}</p>
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
-            class="h-8 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 disabled:opacity-40"
+            class="inline-flex h-9 min-w-[4.5rem] flex-1 items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 disabled:opacity-40 sm:h-8 sm:flex-none"
             :disabled="eventsPage <= 1 || messagesLoading"
             @click="goEventsPage(eventsPage - 1)"
           >
@@ -657,7 +706,7 @@ defineExpose({
           </button>
           <button
             type="button"
-            class="h-8 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 disabled:opacity-40"
+            class="inline-flex h-9 min-w-[4.5rem] flex-1 items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 disabled:opacity-40 sm:h-8 sm:flex-none"
             :disabled="!eventsHasMore || messagesLoading"
             @click="goEventsPage(eventsPage + 1)"
           >
