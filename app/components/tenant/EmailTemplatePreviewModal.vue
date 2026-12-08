@@ -1,5 +1,16 @@
 <script setup lang="ts">
 import { Megaphone, Monitor, Smartphone, X } from 'lucide-vue-next'
+import {
+  applyEmailPreviewMobileFit,
+  buildEmailPreviewSrcdoc,
+  EMAIL_PREVIEW_MOBILE_FRAME_MAX_WIDTH
+} from '~~/shared/emailPreviewSrcdoc'
+import {
+  EMAIL_PREVIEW_DESKTOP_MIN_WIDTH_MQ,
+  defaultEmailPreviewWidthMode,
+  shouldShowEmailPreviewWidthToggle,
+  type EmailPreviewWidthMode
+} from '~~/shared/emailPreviewViewport'
 
 const props = defineProps<{
   open: boolean
@@ -17,7 +28,13 @@ const emit = defineEmits<{
 
 const overlayZClass = computed(() => (props.elevated ? 'z-[210]' : 'z-[100]'))
 
-const view = ref<'desktop' | 'mobile'>('desktop')
+const isDesktopViewport = ref(true)
+const view = ref<EmailPreviewWidthMode>('desktop')
+const showWidthToggle = computed(() => shouldShowEmailPreviewWidthToggle(isDesktopViewport.value))
+
+const previewHostRef = ref<HTMLElement | null>(null)
+const previewIframeRef = ref<HTMLIFrameElement | null>(null)
+const frameWidthPx = ref(EMAIL_PREVIEW_MOBILE_FRAME_MAX_WIDTH)
 
 const showCampaignAction = computed(() => Boolean(props.templateId))
 
@@ -27,17 +44,73 @@ const campaignHref = computed(() =>
     : ''
 )
 
-function previewSrcdoc(html: string) {
-  return `<!DOCTYPE html><html><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-*,*::before,*::after{box-sizing:border-box}
-html,body{margin:0;background:#ffffff}
-body{overflow:auto;-webkit-overflow-scrolling:touch}
-img{max-width:100%!important;height:auto!important}
-table{max-width:100%!important}
-</style></head><body>${html}</body></html>`
+/** Bucket width so tiny ResizeObserver jitter does not remount the iframe. */
+const frameWidthBucket = computed(() => Math.max(1, Math.round(frameWidthPx.value / 8) * 8))
+
+const previewSrcdocHtml = computed(() =>
+  buildEmailPreviewSrcdoc(props.html, {
+    mode: view.value,
+    frameWidthPx: frameWidthBucket.value
+  })
+)
+
+const iframeWidthClass = computed(() =>
+  view.value === 'mobile'
+    ? 'w-full max-w-[390px] min-w-0'
+    : 'w-full max-w-[680px] min-w-0'
+)
+
+const previewIframeKey = computed(
+  () => `${view.value}-${frameWidthBucket.value}-${props.html.length}`
+)
+
+function measurePreviewHost() {
+  if (!import.meta.client) return
+  const host = previewHostRef.value
+  if (!host) return
+  // Use the host content box (padding already excluded from clientWidth of the
+  // flex child area — measure the host itself minus horizontal padding).
+  const styles = window.getComputedStyle(host)
+  const padX =
+    (Number.parseFloat(styles.paddingLeft) || 0) + (Number.parseFloat(styles.paddingRight) || 0)
+  const available = Math.max(0, Math.floor(host.clientWidth - padX))
+  if (available > 0) {
+    frameWidthPx.value =
+      view.value === 'mobile'
+        ? Math.min(EMAIL_PREVIEW_MOBILE_FRAME_MAX_WIDTH, available)
+        : available
+  }
+}
+
+function onPreviewIframeLoad() {
+  const iframe = previewIframeRef.value
+  if (!iframe) return
+  try {
+    applyEmailPreviewMobileFit(iframe.contentDocument)
+  } catch {
+    // Cross-origin / unavailable document — ignore
+  }
+}
+
+function syncPreviewViewport() {
+  if (!import.meta.client) return
+  isDesktopViewport.value = window.matchMedia(EMAIL_PREVIEW_DESKTOP_MIN_WIDTH_MQ).matches
+  if (!isDesktopViewport.value) {
+    view.value = 'mobile'
+  }
+}
+
+function applyOpenPreviewMode() {
+  syncPreviewViewport()
+  view.value = defaultEmailPreviewWidthMode(isDesktopViewport.value)
+  nextTick(() => {
+    measurePreviewHost()
+  })
 }
 
 let escListener: ((e: KeyboardEvent) => void) | null = null
+let previewViewportMq: MediaQueryList | null = null
+let hostResizeObserver: ResizeObserver | null = null
 
 watch(
   () => props.open,
@@ -49,14 +122,37 @@ watch(
       escListener = null
     }
     if (open) {
-      view.value = 'desktop'
+      applyOpenPreviewMode()
       escListener = (e: KeyboardEvent) => {
         if (e.key === 'Escape') emit('close')
       }
       window.addEventListener('keydown', escListener)
+      nextTick(() => {
+        measurePreviewHost()
+        if (previewHostRef.value && !hostResizeObserver) {
+          hostResizeObserver = new ResizeObserver(() => measurePreviewHost())
+          hostResizeObserver.observe(previewHostRef.value)
+        }
+      })
+    } else {
+      hostResizeObserver?.disconnect()
+      hostResizeObserver = null
     }
   }
 )
+
+watch(view, () => {
+  nextTick(() => {
+    measurePreviewHost()
+  })
+})
+
+onMounted(() => {
+  if (!import.meta.client) return
+  previewViewportMq = window.matchMedia(EMAIL_PREVIEW_DESKTOP_MIN_WIDTH_MQ)
+  syncPreviewViewport()
+  previewViewportMq.addEventListener('change', syncPreviewViewport)
+})
 
 onBeforeUnmount(() => {
   if (!import.meta.client) return
@@ -65,6 +161,10 @@ onBeforeUnmount(() => {
     window.removeEventListener('keydown', escListener)
     escListener = null
   }
+  previewViewportMq?.removeEventListener('change', syncPreviewViewport)
+  previewViewportMq = null
+  hostResizeObserver?.disconnect()
+  hostResizeObserver = null
 })
 </script>
 
@@ -84,7 +184,7 @@ onBeforeUnmount(() => {
         @click="emit('close')"
       />
       <div
-        class="relative flex h-[min(96dvh,1040px)] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-2xl shadow-slate-900/25 ring-1 ring-slate-900/[0.04] sm:rounded-2xl"
+        class="relative flex h-[min(96dvh,1040px)] w-full min-w-0 max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-2xl shadow-slate-900/25 ring-1 ring-slate-900/[0.04] sm:rounded-2xl"
         @click.stop
       >
         <div
@@ -103,7 +203,12 @@ onBeforeUnmount(() => {
             </h2>
           </div>
           <div class="flex shrink-0 items-center gap-2">
-            <div class="flex rounded-full bg-slate-100 p-0.5" role="radiogroup" aria-label="Preview width">
+            <div
+              v-if="showWidthToggle"
+              class="flex rounded-full bg-slate-100 p-0.5"
+              role="radiogroup"
+              aria-label="Preview width"
+            >
               <button
                 type="button"
                 class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold"
@@ -144,14 +249,20 @@ onBeforeUnmount(() => {
             No default subject
           </p>
         </div>
-        <div class="flex min-h-0 flex-1 justify-center overflow-hidden bg-slate-200/70 p-3 sm:p-6">
+        <div
+          ref="previewHostRef"
+          class="flex min-h-0 min-w-0 flex-1 justify-center overflow-x-hidden overflow-y-hidden bg-slate-200/70 p-2 sm:p-6"
+        >
           <iframe
             v-if="html.trim()"
-            :srcdoc="previewSrcdoc(html)"
+            ref="previewIframeRef"
+            :key="previewIframeKey"
+            :srcdoc="previewSrcdocHtml"
             title="Email template preview"
             class="h-full rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10 transition-[width] duration-200"
-            :class="view === 'mobile' ? 'w-[390px] max-w-full' : 'w-full max-w-[680px]'"
+            :class="iframeWidthClass"
             sandbox="allow-same-origin"
+            @load="onPreviewIframeLoad"
           />
           <p v-else class="flex items-center justify-center px-4 text-center text-sm text-slate-500">
             This template has no HTML content.

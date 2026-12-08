@@ -13,7 +13,7 @@ Each campaign card on **Campaigns** (`/tenant/campaigns`) includes a **Full prev
 | Close | Modal Close button, backdrop click, or Escape — returns to the list |
 | Safety | Preview is read-only; no campaign fields or settings are written |
 
-The modal reuses `TenantEmailTemplatePreviewModal` (desktop / phone width toggle). List index stays lean — it does **not** embed `templateHtml` in the campaigns list API.
+The modal reuses `TenantEmailTemplatePreviewModal`. On viewports below Tailwind `sm` (640px), the desktop/phone width toggle is hidden and the mobile frame is shown automatically; desktop keeps the toggle. On mobile, the iframe shrinks to the available phone width and the email HTML is scale-to-fit (~600px design → frame) so fixed-width templates are not clipped. List index stays lean — it does **not** embed `templateHtml` in the campaigns list API.
 
 ## Flow
 
