@@ -13,7 +13,6 @@ import { serializeFlyer } from '@server/utils/flyer/flyerSerialize'
 import { uploadFlyerDataUrlToGcs } from '@server/utils/flyer/uploadFlyerFileToGcs'
 import { hostedImageOwnershipFromAuth } from '@server/utils/hostedImage/hostedImageAccessFromAuth'
 import { MARKETING_FLYERS_AI_CREATE_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
-import { AI_FLYER_CREATE_REFERENCES_MAX } from '~~/shared/constants/aiFlyerCreateCopy'
 import {
   AI_FLYER_CREATE_RATE_LIMIT_MESSAGE
 } from '~~/shared/constants/aiFlyerCreateSecurity'
@@ -22,10 +21,9 @@ import { parseAiFlyerBrandGuidelines } from '~~/shared/utils/parseAiFlyerBrandGu
 import { validateAiFlyerCreateInput } from '~~/shared/utils/validateAiFlyerCreateInput'
 import { requireTenantAiFlyers } from '@server/utils/aiFlyer/requireTenantAiFlyers'
 import { resolveTenantAiFlyerApiKey } from '@server/utils/aiFlyer/resolveTenantAiFlyerApiKey'
-import { parseAiFlyerReferenceDataUrl } from '@server/utils/aiFlyer/parseAiFlyerReferenceDataUrl'
-import { sanitizeAiFlyerReferenceFileName } from '@server/utils/aiFlyer/sanitizeAiFlyerReferenceFileName'
 import {
   aiFlyerProviderErrorLogMessage,
+  aiFlyerProviderErrorStatusCode,
   sanitizeAiFlyerProviderErrorForClient
 } from '@server/utils/aiFlyer/sanitizeAiFlyerProviderError'
 import { assertAiFlyerCreateContentLength } from '@server/utils/aiFlyer/assertAiFlyerCreateContentLength'
@@ -35,14 +33,13 @@ import {
   type AiFlyerReferenceImage
 } from '@server/utils/aiFlyer/aiFlyerGenerateTypes'
 import { generateAiFlyerImage } from '@server/utils/aiFlyer/generateAiFlyerImage'
+import { resolveAiFlyerRequestReferences } from '@server/utils/aiFlyer/resolveAiFlyerRequestReferences'
 import { resolveAiFlyerBrandLogoReferenceForGenerate } from '@server/utils/aiFlyer/resolveAiFlyerBrandLogoReference'
 import { FLYER_SOURCE_AI } from '~~/shared/constants/flyerSource'
 import {
   flyerApprovalApiPayload,
   flyerApprovalFieldsOnAiMutation
 } from '@server/utils/flyer/flyerApproval'
-
-type ReferenceBody = { dataUrl?: unknown; fileName?: unknown }
 
 /**
  * Tenant: generate a Marketing Flyer image with the tenant's configured provider.
@@ -88,36 +85,13 @@ export default defineEventHandler(async (event) => {
   }
   const { name, prompt } = validated
 
-  const rawRefs = Array.isArray(body.references) ? body.references : []
-  if (rawRefs.length > AI_FLYER_CREATE_REFERENCES_MAX) {
-    throw createError({
-      statusCode: 400,
-      message: `At most ${AI_FLYER_CREATE_REFERENCES_MAX} reference files are allowed`
-    })
-  }
+  const conn = await getTenantConnectionFromEvent(event)
+  const { Flyer, EmailTemplateCategory } = getTenantClientModels(conn)
+  const flyerModel = Flyer as FlyerModel
+  const categoryModel = EmailTemplateCategory as EmailTemplateCategoryModel
 
-  const referenceImages: AiFlyerReferenceImage[] = []
-  const referenceFileNames: string[] = []
-  for (const item of rawRefs as ReferenceBody[]) {
-    const dataUrl = typeof item?.dataUrl === 'string' ? item.dataUrl.trim() : ''
-    const fileName = sanitizeAiFlyerReferenceFileName(item?.fileName)
-    const parsed = parseAiFlyerReferenceDataUrl(dataUrl)
-    if (!parsed) {
-      throw createError({
-        statusCode: 400,
-        message: 'Each reference must be a valid PDF or image data URL under 4MB'
-      })
-    }
-    referenceFileNames.push(fileName)
-    if (parsed.isImage) {
-      referenceImages.push({
-        dataUrl,
-        fileName,
-        mime: parsed.mime,
-        base64: parsed.base64
-      })
-    }
-  }
+  const { images: referenceImages, fileNames: referenceFileNames } =
+    await resolveAiFlyerRequestReferences({ body, Flyer: flyerModel, auth })
 
   const brandGuidelines = parseAiFlyerBrandGuidelines(registryDoc.aiFlyerBrandGuidelines)
   const brandLogoRef = await resolveAiFlyerBrandLogoReferenceForGenerate(
@@ -140,6 +114,7 @@ export default defineEventHandler(async (event) => {
       provider: credentials.provider,
       apiKey: credentials.apiKey,
       model: credentials.model,
+      openAiBaseUrl: credentials.openAiBaseUrl,
       prompt: fullPrompt,
       referenceImages: generateReferenceImages
     })
@@ -151,16 +126,12 @@ export default defineEventHandler(async (event) => {
       error: aiFlyerProviderErrorLogMessage(error)
     })
     throw createError({
-      statusCode: 502,
+      statusCode: aiFlyerProviderErrorStatusCode(error),
       message: sanitizeAiFlyerProviderErrorForClient(error)
     })
   }
 
   const categoryIdRaw = parseOptionalCategoryId(body.categoryId)
-  const conn = await getTenantConnectionFromEvent(event)
-  const { Flyer, EmailTemplateCategory } = getTenantClientModels(conn)
-  const flyerModel = Flyer as FlyerModel
-  const categoryModel = EmailTemplateCategory as EmailTemplateCategoryModel
 
   const categoryObjectId = await resolveCategoryObjectId(categoryModel, categoryIdRaw)
   let categoryName: string | null = null

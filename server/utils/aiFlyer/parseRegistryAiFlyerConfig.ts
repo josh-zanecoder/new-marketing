@@ -8,6 +8,7 @@ import {
   type AiFlyerModelId
 } from '~~/shared/constants/aiFlyerGenerateModels'
 import { isAiFlyerSecretEnvelope } from '~~/shared/constants/aiFlyerKms'
+import { parseAiFlyerOpenAiBaseUrl } from '~~/shared/constants/aiFlyerOpenAiBaseUrl'
 import type { RegistryTenantDoc } from '@server/types/registry/registryTenant.types'
 import {
   isAiFlyerBrandGuidelinesConfigured,
@@ -19,6 +20,7 @@ export type RegistryAiFlyerConfig = {
   allowTenantAiFlyers: boolean
   aiFlyerProvider: AiFlyerProvider | null
   aiFlyerModel: AiFlyerModelId | null
+  aiFlyerOpenAiBaseUrl: string
   aiFlyerApiKeyConfigured: boolean
   aiFlyerApiKeyPrefix: string | null
   aiFlyerBrandGuidelines: AiFlyerBrandGuidelines
@@ -52,6 +54,7 @@ export function parseRegistryAiFlyerConfig(doc: RegistryTenantDoc): RegistryAiFl
     allowTenantAiFlyers,
     aiFlyerProvider,
     aiFlyerModel,
+    aiFlyerOpenAiBaseUrl: parseAiFlyerOpenAiBaseUrl(doc.aiFlyerOpenAiBaseUrl),
     aiFlyerApiKeyConfigured: configured,
     aiFlyerApiKeyPrefix: configured ? aiFlyerApiKeyPrefix : null,
     aiFlyerBrandGuidelines,

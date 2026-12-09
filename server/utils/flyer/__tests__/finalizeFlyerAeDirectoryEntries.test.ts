@@ -4,7 +4,7 @@ import {
   findHandoffFlyerAeDirectoryEntry
 } from '../finalizeFlyerAeDirectoryEntries'
 
-const entry = (email: string, name = '', phone = '') => ({ email, name, phone })
+const entry = (email: string, name = '', phone = '', nmls = '') => ({ email, name, phone, nmls })
 
 describe('finalizeFlyerAeDirectoryEntries', () => {
   it('lists handoff AEs sorted by name, self dropped', () => {
@@ -40,6 +40,14 @@ describe('finalizeFlyerAeDirectoryEntries', () => {
 
   it('drops rows without an email', () => {
     expect(finalizeFlyerAeDirectoryEntries([entry('nope', 'Nope'), entry('', 'Empty')], '')).toEqual([])
+  })
+})
+
+describe('finalizeFlyerAeDirectoryEntries NMLS', () => {
+  it('keeps the trimmed NMLS id from the handoff entry', () => {
+    expect(
+      finalizeFlyerAeDirectoryEntries([entry('lo@acme.com', 'Lo Officer', '', ' 123456 ')], '')
+    ).toEqual([entry('lo@acme.com', 'Lo Officer', '', '123456')])
   })
 })
 

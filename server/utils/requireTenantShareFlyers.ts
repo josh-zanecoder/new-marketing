@@ -1,3 +1,4 @@
+import type { H3Event } from 'h3'
 import { getRegistryConnection } from '@server/lib/mongoose'
 import {
   isRegisteredTenantAuthContext,
@@ -8,7 +9,7 @@ import { FLYER_SHARE_TENANT_DISABLED_MESSAGE } from '~~/shared/constants/flyerSh
 
 /** Ensure tenant auth + superadmin Share flyers with contacts toggle is ON. */
 export async function requireTenantShareFlyers(
-  event: { context: { auth?: unknown } },
+  event: H3Event & { context: { auth?: unknown } },
   disabledMessage = FLYER_SHARE_TENANT_DISABLED_MESSAGE
 ): Promise<{ dbName: string; auth: RegisteredTenantAuthContext }> {
   const auth = event.context.auth

@@ -38,7 +38,8 @@ const flyerAeSourceSchema = new mongoose.Schema(
     values: {
       name: { type: String, default: '' },
       phone: { type: String, default: '' },
-      email: { type: String, default: '' }
+      email: { type: String, default: '' },
+      nmls: { type: String, default: '' }
     }
   },
   { _id: false }

@@ -129,7 +129,7 @@ export interface TenantRecipientListMemberRow {
 
 /** GET `/api/v1/tenant/recipient-list` resource wrapper (lists + contacts catalog). */
 export interface TenantRecipientListResourcePayload {
-  lists?: Array<{ id: string; name: string }>
+  lists?: Array<{ id: string; name: string; memberCount?: number }>
   contacts?: TenantRecipientListCatalogContact[]
   contactsTruncated?: boolean
   /** Counts per `contactType` key (union of registry types, filters, and distinct contact values). */

@@ -33,38 +33,39 @@ const ALIGN_ICONS = {
   [FLYER_AE_ALIGN_CENTER]: AlignCenter,
   [FLYER_AE_ALIGN_RIGHT]: AlignRight
 } as const
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
   <div class="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-    <p v-if="!placement" class="text-xs text-slate-500">{{ FLYER_AE_STYLE_EMPTY }}</p>
+    <p v-if="!placement" class="text-xs text-slate-500">{{ contactCopy(FLYER_AE_STYLE_EMPTY) }}</p>
 
     <template v-else>
       <p class="text-sm font-semibold text-slate-800">
-        {{ FLYER_AE_FIELD_LABELS[placement.field] }}
+        {{ contactCopy(FLYER_AE_FIELD_LABELS[placement.field]) }}
       </p>
 
       <div class="space-y-1.5">
-        <p class="text-xs font-medium text-slate-600">{{ FLYER_AE_STYLE_FONT_LABEL }}</p>
+        <p class="text-xs font-medium text-slate-600">{{ contactCopy(FLYER_AE_STYLE_FONT_LABEL) }}</p>
         <TenantFlyerAeFontPicker
           :model-value="placement.font"
           @update:model-value="emit('patch', placement.field, { font: $event })"
         />
-        <p class="text-[11px] text-slate-400">{{ FLYER_AE_FONT_HINT }}</p>
+        <p class="text-[11px] text-slate-400">{{ contactCopy(FLYER_AE_FONT_HINT) }}</p>
       </div>
 
       <div class="space-y-1.5">
-        <p class="text-xs font-medium text-slate-600">{{ FLYER_AE_STYLE_SIZE_LABEL }}</p>
+        <p class="text-xs font-medium text-slate-600">{{ contactCopy(FLYER_AE_STYLE_SIZE_LABEL) }}</p>
         <TenantFlyerAeFontSizeControl
           :model-value="placement.fontSize"
           @update:model-value="emit('patch', placement.field, { fontSize: $event })"
         />
-        <p class="text-[11px] text-slate-400">{{ FLYER_AE_STYLE_SIZE_HINT }}</p>
+        <p class="text-[11px] text-slate-400">{{ contactCopy(FLYER_AE_STYLE_SIZE_HINT) }}</p>
       </div>
 
       <div class="flex items-end gap-3">
         <label class="block text-xs font-medium text-slate-600">
-          {{ FLYER_AE_STYLE_COLOR_LABEL }}
+          {{ contactCopy(FLYER_AE_STYLE_COLOR_LABEL) }}
           <input
             type="color"
             :value="placement.color"
@@ -73,7 +74,7 @@ const ALIGN_ICONS = {
           >
         </label>
         <div class="text-xs font-medium text-slate-600">
-          {{ FLYER_AE_STYLE_ALIGN_LABEL }}
+          {{ contactCopy(FLYER_AE_STYLE_ALIGN_LABEL) }}
           <div class="mt-1.5 flex overflow-hidden rounded-lg border border-slate-200 bg-white">
             <button
               v-for="align in FLYER_AE_ALIGNMENTS"
@@ -100,7 +101,7 @@ const ALIGN_ICONS = {
           :aria-pressed="placement.bold"
           @click="emit('patch', placement.field, { bold: !placement.bold })"
         >
-          {{ FLYER_AE_STYLE_BOLD_LABEL }}
+          {{ contactCopy(FLYER_AE_STYLE_BOLD_LABEL) }}
         </button>
       </div>
     </template>

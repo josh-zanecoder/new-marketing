@@ -8,6 +8,7 @@ describe('parseRegistryAiFlyerConfig', () => {
       allowTenantAiFlyers: true,
       aiFlyerProvider: 'openai',
       aiFlyerModel: 'gpt-image-2.6-sunburst',
+      aiFlyerOpenAiBaseUrl: 'https://us.api.openai.com/v1/',
       aiFlyerApiKeyCiphertext: `${AI_FLYER_SECRET_STORAGE_PREFIX}abc`,
       aiFlyerApiKeyPrefix: 'sk-a…xyz1',
       aiFlyerBrandGuidelines: {
@@ -21,6 +22,7 @@ describe('parseRegistryAiFlyerConfig', () => {
     expect(result.allowTenantAiFlyers).toBe(true)
     expect(result.aiFlyerProvider).toBe('openai')
     expect(result.aiFlyerModel).toBe('gpt-image-2.6-sunburst')
+    expect(result.aiFlyerOpenAiBaseUrl).toBe('https://us.api.openai.com/v1')
     expect(result.aiFlyerApiKeyConfigured).toBe(true)
     expect(result.aiFlyerApiKeyPrefix).toBe('sk-a…xyz1')
     expect(result.aiFlyerBrandGuidelines.fonts).toEqual(['Lexend'])
@@ -32,6 +34,7 @@ describe('parseRegistryAiFlyerConfig', () => {
     expect(result.allowTenantAiFlyers).toBe(false)
     expect(result.aiFlyerProvider).toBeNull()
     expect(result.aiFlyerModel).toBeNull()
+    expect(result.aiFlyerOpenAiBaseUrl).toBe('https://api.openai.com/v1')
     expect(result.aiFlyerApiKeyConfigured).toBe(false)
     expect(result.aiFlyerApiKeyPrefix).toBeNull()
     expect(result.aiFlyerBrandGuidelines.fonts).toEqual([])

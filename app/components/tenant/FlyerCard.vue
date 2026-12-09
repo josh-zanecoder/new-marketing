@@ -71,13 +71,17 @@ const showAeEdit = computed(() => props.canEditAe === true && supportsAeInfo.val
 const showHistory = computed(
   () => showAeEdit.value && Boolean(props.flyer.aeRevisions?.length)
 )
+const { contactCopy } = useFlyerContactCopy()
 const aeEditLabel = computed(() =>
-  flyerHasAeInfo(props.flyer) ? FLYER_AE_EDITOR_EDIT_BUTTON : FLYER_AE_EDITOR_ADD_BUTTON
+  contactCopy(flyerHasAeInfo(props.flyer) ? FLYER_AE_EDITOR_EDIT_BUTTON : FLYER_AE_EDITOR_ADD_BUTTON)
 )
-const aeSourceLabel = computed(() => flyerAeSourceBadgeLabel(props.flyer))
+const aeSourceLabel = computed(() => {
+  const label = flyerAeSourceBadgeLabel(props.flyer)
+  return label ? contactCopy(label) : label
+})
 const aeSourceHint = computed(() =>
   aeSourceLabel.value && props.flyer.aeSource
-    ? FLYER_AE_PRINT_SOURCE_DESCRIPTIONS[props.flyer.aeSource.source]
+    ? contactCopy(FLYER_AE_PRINT_SOURCE_DESCRIPTIONS[props.flyer.aeSource.source])
     : ''
 )
 
@@ -225,7 +229,7 @@ const secondaryBtnClass = computed(() => [
           @click="emit('edit-ae')"
         >
           <UserPen class="h-3.5 w-3.5 shrink-0 text-violet-700" aria-hidden="true" />
-          <span class="text-violet-800">{{ FLYER_CARD_AE_INFO_SHORT_LABEL }}</span>
+          <span class="text-violet-800">{{ contactCopy(FLYER_CARD_AE_INFO_SHORT_LABEL) }}</span>
         </button>
         <button
           v-if="showHistory"

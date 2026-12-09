@@ -27,6 +27,7 @@ useMarketingModalEmbedOverlay(
   MARKETING_EMBED_OVERLAY_FLYER_VERSION_HISTORY,
   computed(() => props.flyerName !== null)
 )
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
@@ -51,7 +52,7 @@ useMarketingModalEmbedOverlay(
               <h3 id="flyer-version-history-title" class="truncate text-base font-semibold text-slate-900">
                 {{ FLYER_VERSION_HISTORY_TITLE }} — {{ flyerName }}
               </h3>
-              <p class="mt-0.5 text-xs text-slate-500">{{ FLYER_VERSION_HISTORY_SUBTITLE }}</p>
+              <p class="mt-0.5 text-xs text-slate-500">{{ contactCopy(FLYER_VERSION_HISTORY_SUBTITLE) }}</p>
             </div>
           </div>
           <button

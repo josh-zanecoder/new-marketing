@@ -49,7 +49,8 @@ describe('tenant feature permissions', () => {
       'allowTenantShareFlyers',
       'allowTenantAiFlyers',
       'allowTenantRequireAiFlyerApproval',
-      'allowTenantAiFlyerBrandOverride'
+      'allowTenantAiFlyerBrandOverride',
+      'allowTenantRetailFlyerContact'
     ])
     expect(
       groups.find((group) => group.key === 'contacts')?.permissions.map((permission) => permission.key)
@@ -113,6 +114,7 @@ describe('tenant feature permissions', () => {
       allowTenantAiFlyers: false,
       allowTenantRequireAiFlyerApproval: false,
       allowTenantAiFlyerBrandOverride: false,
+      allowTenantRetailFlyerContact: false,
       allowTenantStatusCampaignRules: false,
       allowTenantTracking: true,
       allowTenantCustomMarketing: true,

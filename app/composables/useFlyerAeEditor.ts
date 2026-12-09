@@ -43,6 +43,7 @@ export function useFlyerAeEditor(options: {
   onSaved: (flyerId: string, versionState: FlyerAeVersionState) => void
 }) {
   const toast = useAppToast()
+  const { contactCopy } = useFlyerContactCopy()
   const flyerApi = useFlyerApi()
 
   const pages = ref<FlyerPdfPageSnapshot[]>([])
@@ -181,11 +182,11 @@ export function useFlyerAeEditor(options: {
       toast.success(
         versionState.aePlacements.length
           ? buildFlyerAeEditorSavedMessage(flyerAeVersionLabel(versionState.aeCurrentRevision))
-          : FLYER_AE_EDITOR_CLEARED
+          : contactCopy(FLYER_AE_EDITOR_CLEARED)
       )
       return true
     } catch (e: unknown) {
-      toast.error(resolveFlyerErrorMessage(e, FLYER_AE_EDITOR_SAVE_FAILED))
+      toast.error(contactCopy(resolveFlyerErrorMessage(e, FLYER_AE_EDITOR_SAVE_FAILED)))
       return false
     } finally {
       saving.value = false

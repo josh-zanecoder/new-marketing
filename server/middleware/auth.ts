@@ -176,6 +176,7 @@ export default defineEventHandler(async (event) => {
               tenantUserFirstName,
               tenantUserLastName,
               tenantUserPhone,
+              tenantUserNmls,
               tenantUserRole,
               permissions,
               handoffCrmAppUrl,
@@ -203,6 +204,7 @@ export default defineEventHandler(async (event) => {
                 ...(tenantUserFirstName ? { tenantUserFirstName } : {}),
                 ...(tenantUserLastName ? { tenantUserLastName } : {}),
                 ...(tenantUserPhone ? { tenantUserPhone } : {}),
+                ...(tenantUserNmls ? { tenantUserNmls } : {}),
                 ...(tenantUserRole ? { tenantUserRole } : {}),
                 ...(permissions !== undefined ? { permissions } : {}),
                 ...(tenantWideContacts === true

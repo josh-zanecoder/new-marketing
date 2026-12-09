@@ -2,6 +2,7 @@
 import { useAdminTenantAiFlyerConfig } from '~/composables/admin/tenants/useAdminTenantAiFlyerConfig'
 import AdminAiFlyerModelCostBadge from '~/components/admin/AiFlyerModelCostBadge.vue'
 import AdminAiFlyerBrandGuidelinesFields from '~/components/admin/AiFlyerBrandGuidelinesFields.vue'
+import AdminAiFlyerOpenAiEndpointField from '~/components/admin/AiFlyerOpenAiEndpointField.vue'
 import type { AiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
 import type { AiFlyerBrandGuidelines } from '~~/shared/utils/parseAiFlyerBrandGuidelines'
 
@@ -9,6 +10,7 @@ const props = defineProps<{
   dbName: string
   aiFlyerProvider?: AiFlyerProvider | null
   aiFlyerModel?: string | null
+  aiFlyerOpenAiBaseUrl?: string | null
   aiFlyerApiKeyConfigured?: boolean
   aiFlyerApiKeyPrefix?: string | null
   aiFlyerBrandGuidelines?: AiFlyerBrandGuidelines | null
@@ -21,6 +23,7 @@ const emit = defineEmits<{
 const initial = computed(() => ({
   aiFlyerProvider: props.aiFlyerProvider ?? null,
   aiFlyerModel: props.aiFlyerModel ?? null,
+  aiFlyerOpenAiBaseUrl: props.aiFlyerOpenAiBaseUrl ?? null,
   aiFlyerApiKeyConfigured: props.aiFlyerApiKeyConfigured === true,
   aiFlyerApiKeyPrefix: props.aiFlyerApiKeyPrefix ?? null,
   aiFlyerBrandGuidelines: props.aiFlyerBrandGuidelines ?? null
@@ -30,6 +33,9 @@ const {
   brand,
   provider,
   model,
+  openAiBaseUrl,
+  isOpenAi,
+  openAiBaseUrlValid,
   apiKey,
   clearKey,
   saving,
@@ -145,6 +151,13 @@ async function onSave() {
         </div>
       </div>
 
+      <AdminAiFlyerOpenAiEndpointField
+        v-if="isOpenAi"
+        v-model="openAiBaseUrl"
+        :valid="openAiBaseUrlValid"
+        :disabled="saving"
+      />
+
       <div>
         <label for="ai-flyer-api-key" class="block text-xs font-medium text-slate-700">
           API key
@@ -203,7 +216,7 @@ async function onSave() {
       <button
         type="button"
         class="inline-flex items-center justify-center rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="!isDirty || saving"
+        :disabled="!isDirty || saving || !openAiBaseUrlValid"
         @click="onSave"
       >
         {{ saving ? 'Saving…' : 'Save AI settings' }}

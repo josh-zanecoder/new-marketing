@@ -41,6 +41,7 @@ export type TenantMeCampaignSender = {
   allowTenantShareFlyers?: boolean
   allowTenantAiFlyers?: boolean
   allowTenantRequireAiFlyerApproval?: boolean
+  allowTenantRetailFlyerContact?: boolean
   allowTenantAiFlyerBrandOverride?: boolean
   aiFlyerProvider?: AiFlyerProvider | null
   aiFlyerApiKeyConfigured?: boolean
@@ -105,6 +106,8 @@ export function useDefaultCampaignSender() {
   const allowTenantAiFlyers = ref(false)
   /** Superadmin gate; false disables AI flyer approval workflow. */
   const allowTenantRequireAiFlyerApproval = ref(false)
+  /** Superadmin setting; true = retail lender (LO flyer contact info + NMLS). */
+  const allowTenantRetailFlyerContact = ref(false)
   /** Superadmin gate; false hides the Create with AI brand settings icon. */
   const allowTenantAiFlyerBrandOverride = ref(false)
   /** Selected AI flyer provider from registry (no secret). */
@@ -210,6 +213,7 @@ export function useDefaultCampaignSender() {
       allowTenantAiFlyers.value = me?.allowTenantAiFlyers === true
       allowTenantRequireAiFlyerApproval.value =
         me?.allowTenantRequireAiFlyerApproval === true
+      allowTenantRetailFlyerContact.value = me?.allowTenantRetailFlyerContact === true
       allowTenantAiFlyerBrandOverride.value = me?.allowTenantAiFlyerBrandOverride === true
       aiFlyerProvider.value = parseAiFlyerProvider(me?.aiFlyerProvider)
       aiFlyerApiKeyConfigured.value = me?.aiFlyerApiKeyConfigured === true
@@ -273,6 +277,7 @@ export function useDefaultCampaignSender() {
       allowTenantShareFlyers.value = false
       allowTenantAiFlyers.value = false
       allowTenantRequireAiFlyerApproval.value = false
+      allowTenantRetailFlyerContact.value = false
       allowTenantAiFlyerBrandOverride.value = false
       aiFlyerProvider.value = null
       aiFlyerApiKeyConfigured.value = false
@@ -318,6 +323,7 @@ export function useDefaultCampaignSender() {
     allowTenantShareFlyers,
     allowTenantAiFlyers,
     allowTenantRequireAiFlyerApproval,
+    allowTenantRetailFlyerContact,
     allowTenantAiFlyerBrandOverride,
     aiFlyerProvider,
     aiFlyerApiKeyConfigured,

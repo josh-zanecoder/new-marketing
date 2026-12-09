@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, Paperclip, Settings, Sparkles, X } from 'lucide-vue-next'
+import { Images, Paperclip, Settings, Sparkles, X } from 'lucide-vue-next'
 import {
   AI_FLYER_BRAND_OVERRIDE_BUTTON_LABEL,
   AI_FLYER_BRAND_OVERRIDE_HINT
@@ -38,9 +38,11 @@ import {
   AI_FLYER_REVISE_SUBMITTING_LABEL
 } from '~~/shared/constants/aiFlyerReviseCopy'
 import { AI_FLYER_CREATE_MODAL_TRANSITION } from '~~/shared/constants/aiFlyerCreateModalMotion'
+import { AI_FLYER_LIBRARY_REFERENCE_PICK_LABEL } from '~~/shared/constants/aiFlyerLibraryReference'
 import { FLYER_FILE_INPUT_ACCEPT } from '~~/shared/constants/flyerUpload'
 import type { AiFlyerReferenceAttachment } from '~/composables/useCreateAiFlyerModal'
 import { useAiFlyerReferenceDropzone } from '~/composables/useAiFlyerReferenceDropzone'
+import type { AiFlyerLibraryReference } from '~/utils/aiFlyerLibraryReferenceOptions'
 
 const props = defineProps<{
   open: boolean
@@ -50,6 +52,8 @@ const props = defineProps<{
   selectedCategoryId: string
   prompt: string
   referenceAttachments: ReadonlyArray<AiFlyerReferenceAttachment>
+  libraryRefs: ReadonlyArray<AiFlyerLibraryReference>
+  referenceCount: number
   categoryAssignOptions: ReadonlyArray<{ value: string; label: string }>
   categoriesManagePath: string
   hasCategories: boolean
@@ -70,6 +74,8 @@ const emit = defineEmits<{
   'update:prompt': [value: string]
   referenceFiles: [files: FileList | File[] | null]
   removeReference: [id: string]
+  removeLibraryReference: [id: string]
+  pickLibrary: []
   submit: []
   'brand-settings': []
 }>()
@@ -326,16 +332,27 @@ function onFileInputChange(event: Event) {
                   <p class="mt-1 text-xs text-slate-500">
                     {{ AI_FLYER_CREATE_DROPZONE_HINT }}
                   </p>
-                  <button
-                    type="button"
-                    class="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                    :disabled="dropDisabled"
-                    @click="pickReferences"
-                  >
-                    {{ AI_FLYER_CREATE_REFERENCES_ADD_LABEL }}
-                  </button>
+                  <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      :disabled="dropDisabled"
+                      @click="pickReferences"
+                    >
+                      {{ AI_FLYER_CREATE_REFERENCES_ADD_LABEL }}
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 shadow-sm transition hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      :disabled="pending"
+                      @click="emit('pickLibrary')"
+                    >
+                      <Images class="h-3.5 w-3.5" aria-hidden="true" />
+                      {{ AI_FLYER_LIBRARY_REFERENCE_PICK_LABEL }}
+                    </button>
+                  </div>
                   <p class="mt-2 text-[11px] tabular-nums text-slate-400">
-                    {{ referenceAttachments.length }} / {{ AI_FLYER_CREATE_REFERENCES_MAX }} attached
+                    {{ referenceCount }} / {{ AI_FLYER_CREATE_REFERENCES_MAX }} attached
                   </p>
                 </div>
                 <input
@@ -349,49 +366,13 @@ function onFileInputChange(event: Event) {
                 >
               </div>
 
-              <ul
-                v-if="referenceAttachments.length"
-                class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3"
-              >
-                <li
-                  v-for="attachment in referenceAttachments"
-                  :key="attachment.id"
-                  class="group relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-                >
-                  <div class="aspect-[4/3] bg-slate-50">
-                    <img
-                      v-if="attachment.previewUrl"
-                      :src="attachment.previewUrl"
-                      :alt="attachment.name"
-                      class="h-full w-full object-cover"
-                    >
-                    <div
-                      v-else
-                      class="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400"
-                    >
-                      <FileText class="h-5 w-5" aria-hidden="true" />
-                      <span class="text-[10px] font-semibold uppercase tracking-wide">PDF</span>
-                    </div>
-                  </div>
-                  <div class="space-y-0.5 px-2.5 py-2">
-                    <p class="truncate text-xs font-medium text-slate-800" :title="attachment.name">
-                      {{ attachment.name }}
-                    </p>
-                    <p class="text-[11px] text-slate-500">
-                      {{ attachment.sizeLabel }}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    class="absolute right-1.5 top-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/95 text-slate-600 shadow-sm ring-1 ring-slate-200/80 transition hover:bg-white hover:text-slate-900 disabled:opacity-60"
-                    :disabled="pending"
-                    :aria-label="`Remove ${attachment.name}`"
-                    @click="emit('removeReference', attachment.id)"
-                  >
-                    <X class="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </li>
-              </ul>
+              <TenantAiFlyerReferenceAttachmentGrid
+                :attachments="referenceAttachments"
+                :library-refs="libraryRefs"
+                :disabled="pending"
+                @remove-upload="emit('removeReference', $event)"
+                @remove-library="emit('removeLibraryReference', $event)"
+              />
             </div>
           </div>
 

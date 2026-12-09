@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_CONTACT_OWNER_EMAILS_IN_SESSION } from "@server/constants/contactOwnerScope.constants";
+import { HANDOFF_AE_NMLS_MAX_LENGTH } from "@server/constants/handoffAes.constants";
 import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
 import { normalizeHandoffCrmAppUrl } from "./normalizeHandoffCrmAppUrl";
 import { parseHandoffAes } from "./parseHandoffAes";
@@ -51,6 +52,8 @@ export type HandoffParseResult = {
   firstName?: string;
   lastName?: string;
   phone?: string;
+  /** Launcher's NMLS id (Retail LOs). */
+  nmls?: string;
   role?: string;
   permissions?: string[];
   /** CRM / tenant app base URL from the handoff issuer (e.g. Retail origin). */
@@ -97,6 +100,10 @@ export function parseMarketingHandoffToken(token: string): HandoffParseResult {
     typeof payload.lastName === "string" ? payload.lastName.trim() : "";
   const phoneRaw =
     typeof payload.phone === "string" ? payload.phone.trim() : "";
+  const nmlsRaw =
+    typeof payload.nmls === "string"
+      ? payload.nmls.trim().slice(0, HANDOFF_AE_NMLS_MAX_LENGTH)
+      : "";
   const roleRaw = typeof payload.role === "string" ? payload.role.trim() : "";
   const crmFromJwt = normalizeHandoffCrmAppUrl(payload.crmAppUrl);
 
@@ -110,6 +117,7 @@ export function parseMarketingHandoffToken(token: string): HandoffParseResult {
     ...(firstNameRaw ? { firstName: firstNameRaw } : {}),
     ...(lastNameRaw ? { lastName: lastNameRaw } : {}),
     ...(phoneRaw ? { phone: phoneRaw } : {}),
+    ...(nmlsRaw ? { nmls: nmlsRaw } : {}),
     ...(roleRaw ? { role: roleRaw } : {}),
     ...(crmFromJwt ? { crmAppUrl: crmFromJwt } : {}),
   };

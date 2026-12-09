@@ -10,8 +10,8 @@ describe('parseHandoffAes', () => {
         ['sam@acme.com', '', '']
       ])
     ).toEqual([
-      { email: 'hans@mortdash.com', name: 'Hans Archer', phone: '(639) 936-0320' },
-      { email: 'sam@acme.com', name: '', phone: '' }
+      { email: 'hans@mortdash.com', name: 'Hans Archer', phone: '(639) 936-0320', nmls: '' },
+      { email: 'sam@acme.com', name: '', phone: '', nmls: '' }
     ])
   })
 
@@ -25,7 +25,7 @@ describe('parseHandoffAes', () => {
         ['DANA@acme.com', 'Dana Again', ''],
         [42, 'Number', '']
       ])
-    ).toEqual([{ email: 'dana@acme.com', name: 'Dana', phone: '' }])
+    ).toEqual([{ email: 'dana@acme.com', name: 'Dana', phone: '', nmls: '' }])
   })
 
   it('ignores anything that is not an array', () => {
@@ -45,8 +45,26 @@ describe('parseHandoffAes', () => {
     expect(parsed[0]?.name).toHaveLength(80)
   })
 
+  it('reads the optional 4th NMLS slot from Retail', () => {
+    expect(parseHandoffAes([['lo@acme.com', 'Lo Officer', '', ' 123456 ']])).toEqual([
+      { email: 'lo@acme.com', name: 'Lo Officer', phone: '', nmls: '123456' }
+    ])
+  })
+
+  it('stores NMLS in the session tuple only when present', () => {
+    expect(
+      serializeHandoffAes([
+        { email: 'lo@acme.com', name: 'Lo', phone: '', nmls: '123456' },
+        { email: 'ae@acme.com', name: 'Ae', phone: '', nmls: '' }
+      ])
+    ).toEqual([
+      ['lo@acme.com', 'Lo', '', '123456'],
+      ['ae@acme.com', 'Ae', '']
+    ])
+  })
+
   it('round-trips through the session tuple form', () => {
-    const entries = [{ email: 'hans@mortdash.com', name: 'Hans', phone: '' }]
+    const entries = [{ email: 'hans@mortdash.com', name: 'Hans', phone: '', nmls: '' }]
     expect(parseHandoffAes(serializeHandoffAes(entries))).toEqual(entries)
   })
 })

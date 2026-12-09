@@ -119,6 +119,7 @@
           :db-name="tenant.dbName"
           :ai-flyer-provider="tenant.aiFlyerProvider ?? null"
           :ai-flyer-model="tenant.aiFlyerModel ?? null"
+          :ai-flyer-open-ai-base-url="tenant.aiFlyerOpenAiBaseUrl ?? null"
           :ai-flyer-api-key-configured="tenant.aiFlyerApiKeyConfigured === true"
           :ai-flyer-api-key-prefix="tenant.aiFlyerApiKeyPrefix ?? null"
           :ai-flyer-brand-guidelines="tenant.aiFlyerBrandGuidelines ?? null"
@@ -1410,9 +1411,11 @@ interface TenantDetail {
   allowTenantShareFlyers?: boolean
   allowTenantAiFlyers?: boolean
   allowTenantRequireAiFlyerApproval?: boolean
+  allowTenantRetailFlyerContact?: boolean
   allowTenantAiFlyerBrandOverride?: boolean
   aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
   aiFlyerModel?: string | null
+  aiFlyerOpenAiBaseUrl?: string | null
   aiFlyerApiKeyConfigured?: boolean
   aiFlyerApiKeyPrefix?: string | null
   aiFlyerBrandGuidelines?: {
@@ -1502,6 +1505,8 @@ function applyAiFlyerConfig(next: Record<string, unknown>) {
       (next.aiFlyerProvider as TenantDetail['aiFlyerProvider']) ?? null,
     aiFlyerModel:
       typeof next.aiFlyerModel === 'string' ? next.aiFlyerModel : null,
+    aiFlyerOpenAiBaseUrl:
+      typeof next.aiFlyerOpenAiBaseUrl === 'string' ? next.aiFlyerOpenAiBaseUrl : null,
     aiFlyerApiKeyConfigured: next.aiFlyerApiKeyConfigured === true,
     aiFlyerApiKeyPrefix:
       typeof next.aiFlyerApiKeyPrefix === 'string' ? next.aiFlyerApiKeyPrefix : null,

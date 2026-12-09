@@ -32,6 +32,8 @@ export type TenantApiKeyAuthContext = {
   tenantUserFirstName?: string;
   tenantUserLastName?: string;
   tenantUserPhone?: string;
+  /** Launcher's NMLS id from the handoff (Retail LOs) — flyer NMLS field. */
+  tenantUserNmls?: string;
   /** Tenant role display name for templates / UI (not Marketing `role: 'tenant'`). */
   tenantUserRole?: string;
   /** Permission codes from the user's active CRM role (handoff sessions only). */

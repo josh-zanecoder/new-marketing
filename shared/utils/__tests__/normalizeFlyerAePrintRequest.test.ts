@@ -23,9 +23,9 @@ describe('normalizeFlyerAePrintRequest', () => {
     expect(
       normalizeFlyerAePrintRequest({
         source: 'manual',
-        values: { name: '  Dana\n Lee ', phone: 42, email: '' }
+        values: { name: '  Dana\n Lee ', phone: 42, email: '', nmls: '' }
       })
-    ).toEqual({ source: 'manual', values: { name: 'Dana Lee', phone: '', email: '' } })
+    ).toEqual({ source: 'manual', values: { name: 'Dana Lee', phone: '', email: '', nmls: '' } })
 
     expect(() =>
       normalizeFlyerAePrintRequest({ source: 'manual', values: { name: '  ' } })
@@ -36,9 +36,18 @@ describe('normalizeFlyerAePrintRequest', () => {
     expect(
       normalizeFlyerAePrintRequest({
         source: 'manual',
-        values: { name: 'Dana', phone: '(213) 123-123123123123', email: '' }
+        values: { name: 'Dana', phone: '(213) 123-123123123123', email: '', nmls: '' }
       })
-    ).toEqual({ source: 'manual', values: { name: 'Dana', phone: '(213) 123-1231', email: '' } })
+    ).toEqual({ source: 'manual', values: { name: 'Dana', phone: '(213) 123-1231', email: '', nmls: '' } })
+  })
+
+  it('prints typed NMLS ids as "NMLS #id"', () => {
+    expect(
+      normalizeFlyerAePrintRequest({
+        source: 'manual',
+        values: { name: '', phone: '', email: '', nmls: 'nmls 123456' }
+      })
+    ).toEqual({ source: 'manual', values: { name: '', phone: '', email: '', nmls: 'NMLS #123456' } })
   })
 
   it('rejects malformed requests', () => {

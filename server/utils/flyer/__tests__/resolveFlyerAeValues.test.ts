@@ -17,8 +17,21 @@ describe('resolveFlyerAeValuesFromAuth', () => {
     ).toEqual({
       name: 'Lane Thompson',
       phone: '(555) 010-1234',
-      email: 'lane.thompson@fcltpo.com'
+      email: 'lane.thompson@fcltpo.com',
+      nmls: ''
     })
+  })
+
+  it('prints the handoff NMLS id as "NMLS #id"', () => {
+    expect(
+      resolveFlyerAeValuesFromAuth({
+        type: 'tenantApiKey',
+        role: 'tenant',
+        tenantName: 'fcl',
+        dbName: 'tenant_fcl',
+        tenantUserNmls: '123456'
+      }).nmls
+    ).toBe('NMLS #123456')
   })
 
   it('returns empty strings when the session has no profile', () => {
@@ -29,6 +42,6 @@ describe('resolveFlyerAeValuesFromAuth', () => {
         tenantName: 'fcl',
         dbName: 'tenant_fcl'
       })
-    ).toEqual({ name: '', phone: '', email: '' })
+    ).toEqual({ name: '', phone: '', email: '', nmls: '' })
   })
 })

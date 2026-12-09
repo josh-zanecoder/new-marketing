@@ -50,7 +50,8 @@ describe('resolveTenantAiFlyerApiKey', () => {
     expect(resolved).toEqual({
       provider: 'anthropic',
       apiKey: 'sk-live-test',
-      model: 'claude-sonnet-5-5'
+      model: 'claude-sonnet-5-5',
+      openAiBaseUrl: 'https://api.openai.com/v1'
     })
   })
 })

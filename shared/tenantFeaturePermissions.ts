@@ -23,6 +23,7 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantAiFlyers',
   'allowTenantRequireAiFlyerApproval',
   'allowTenantAiFlyerBrandOverride',
+  'allowTenantRetailFlyerContact',
   'allowTenantStatusCampaignRules',
   'allowTenantTracking',
   'allowTenantCustomMarketing',
@@ -285,6 +286,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-ai-flyer-brand-override'
   },
   {
+    key: 'allowTenantRetailFlyerContact',
+    code: 'flyers:retail-lo-contact',
+    label: 'Retail lender (LO flyer contact info)',
+    description:
+      'On: this tenant is a retail lender — flyer contact info is the loan officer ("Add LO info", LO name, NMLS #) and Retail sends the LOs each user may print for. Off (default): wholesale — flyer contact info is the AE ("Add AE info").',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-retail-flyer-contact'
+  },
+  {
     key: 'allowTenantStatusCampaignRules',
     code: 'campaigns:status-rules',
     label: 'Status-based campaign triggers',
@@ -376,6 +387,7 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantAiFlyers: false,
     allowTenantRequireAiFlyerApproval: false,
     allowTenantAiFlyerBrandOverride: false,
+    allowTenantRetailFlyerContact: false,
     allowTenantStatusCampaignRules: false,
     // Default ON — Tracking was always available before this flag existed.
     allowTenantTracking: true,

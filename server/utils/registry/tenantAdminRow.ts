@@ -15,6 +15,7 @@ import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbS
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantRequireAiFlyerApproval } from '~~/shared/allowTenantRequireAiFlyerApproval'
+import { parseAllowTenantRetailFlyerContact } from '~~/shared/allowTenantRetailFlyerContact'
 import { parseAllowTenantAiFlyerBrandOverride } from '~~/shared/allowTenantAiFlyerBrandOverride'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
@@ -92,6 +93,10 @@ export function parseRegistryAllowTenantTemplateApproval(doc: RegistryTenantDoc)
 
 export function parseRegistryAllowTenantRequireAiFlyerApproval(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantRequireAiFlyerApproval(doc.allowTenantRequireAiFlyerApproval)
+}
+
+export function parseRegistryAllowTenantRetailFlyerContact(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantRetailFlyerContact(doc.allowTenantRetailFlyerContact)
 }
 
 export function parseRegistryAllowTenantAiFlyerBrandOverride(doc: RegistryTenantDoc): boolean {
@@ -467,6 +472,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantLoRecipientLists = parseRegistryAllowTenantLoRecipientLists(doc)
   const allowTenantTemplateApproval = parseRegistryAllowTenantTemplateApproval(doc)
   const allowTenantRequireAiFlyerApproval = parseRegistryAllowTenantRequireAiFlyerApproval(doc)
+  const allowTenantRetailFlyerContact = parseRegistryAllowTenantRetailFlyerContact(doc)
   const allowTenantAiFlyerBrandOverride = parseRegistryAllowTenantAiFlyerBrandOverride(doc)
   const allowTenantImages = parseRegistryAllowTenantImages(doc)
   const allowTenantAddContactType = parseRegistryAllowTenantAddContactType(doc)
@@ -515,6 +521,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
     allowTenantRequireAiFlyerApproval,
+    allowTenantRetailFlyerContact,
     allowTenantAiFlyerBrandOverride,
     allowTenantImages,
     allowTenantAddContactType,
@@ -523,6 +530,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantAiFlyers: aiFlyer.allowTenantAiFlyers,
     aiFlyerProvider: aiFlyer.aiFlyerProvider,
     aiFlyerModel: aiFlyer.aiFlyerModel,
+    aiFlyerOpenAiBaseUrl: aiFlyer.aiFlyerOpenAiBaseUrl,
     aiFlyerApiKeyConfigured: aiFlyer.aiFlyerApiKeyConfigured,
     aiFlyerApiKeyPrefix: aiFlyer.aiFlyerApiKeyPrefix,
     aiFlyerBrandGuidelines: aiFlyer.aiFlyerBrandGuidelines,

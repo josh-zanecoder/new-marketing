@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  Clock,
   History,
   Printer,
   Share2,
@@ -9,10 +8,6 @@ import {
   UserPen,
   X,
 } from "lucide-vue-next";
-import {
-  FLYER_PENDING_APPROVAL_NOTE_BODY,
-  FLYER_PENDING_APPROVAL_NOTE_TITLE,
-} from "~~/shared/constants/flyerApprovalCopy";
 import { isFlyerImageMime, isFlyerPdfMime } from "~~/shared/utils/flyerUpload";
 import { flyerHasAeInfo } from "~~/shared/utils/flyerAePrintNeeds";
 import type { FlyerGroupItem } from "~~/shared/utils/groupFlyersByCategory";
@@ -104,10 +99,13 @@ const showAeEdit = computed(
 const showHistory = computed(
   () => !isViewOnly.value && props.canHistory === true && props.open,
 );
+const { contactCopy } = useFlyerContactCopy();
 const aeEditLabel = computed(() =>
-  displayFlyer.value && flyerHasAeInfo(displayFlyer.value)
-    ? FLYER_AE_EDITOR_EDIT_BUTTON
-    : FLYER_AE_EDITOR_ADD_BUTTON,
+  contactCopy(
+    displayFlyer.value && flyerHasAeInfo(displayFlyer.value)
+      ? FLYER_AE_EDITOR_EDIT_BUTTON
+      : FLYER_AE_EDITOR_ADD_BUTTON,
+  ),
 );
 const showRevise = computed(
   () => !isViewOnly.value && props.canRevise === true && props.open,
@@ -162,28 +160,7 @@ onUnmounted(() => {
         <div
           class="flyer-preview-lightbox__chrome pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3 sm:p-4"
         >
-          <div
-            class="pointer-events-auto flex max-w-[min(100%,28rem)] flex-col items-start gap-2"
-          >
-            <div
-              v-if="pendingApproval"
-              class="flex max-w-[17rem] items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-2.5 shadow-lg ring-1 ring-amber-200"
-              role="status"
-            >
-              <span
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100"
-              >
-                <Clock class="h-4 w-4 text-amber-700" aria-hidden="true" />
-              </span>
-              <div class="min-w-0">
-                <p class="text-xs font-semibold text-amber-950">
-                  {{ FLYER_PENDING_APPROVAL_NOTE_TITLE }}
-                </p>
-                <p class="mt-0.5 text-[11px] leading-snug text-amber-900">
-                  {{ FLYER_PENDING_APPROVAL_NOTE_BODY }}
-                </p>
-              </div>
-            </div>
+          <div class="pointer-events-auto max-w-[min(100%,28rem)]">
             <div class="flex flex-wrap items-center gap-2">
               <button
                 v-if="showPrintButton"
@@ -263,6 +240,11 @@ onUnmounted(() => {
             <span>{{ FLYER_PREVIEW_CLOSE_LABEL }}</span>
           </button>
         </div>
+
+        <TenantFlyerPendingApprovalNote
+          v-if="pendingApproval"
+          class="flyer-preview-lightbox__chrome pointer-events-auto absolute bottom-3 left-3 z-10 sm:bottom-4 sm:left-4"
+        />
 
         <div
           class="flyer-preview-lightbox__stage flex max-h-[100dvh] max-w-[100vw] items-center justify-center"

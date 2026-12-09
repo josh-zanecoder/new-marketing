@@ -69,8 +69,13 @@ describe('ai flyer approval wiring', () => {
       resolve(root, 'app/pages/tenant/flyers/approvals.vue'),
       'utf8'
     )
-    expect(page).toContain('FLYER_APPROVAL_FULL_VIEW_LABEL')
-    expect(page).toContain('openFullView')
+    expect(page).toContain('<TenantFlyerApprovalCard')
+    expect(page).toContain('@full-view="openFullView(row)"')
+    expect(page).toContain('<TenantFlyerApprovalCardSkeleton')
+    const card = readFileSync(resolve(root, 'app/components/tenant/FlyerApprovalCard.vue'), 'utf8')
+    expect(card).toContain('FLYER_APPROVAL_FULL_VIEW_LABEL')
+    expect(card).toContain("emit('approve')")
+    expect(card).toContain(':disabled="disabled || !notesDirty"')
     expect(page).toContain('TenantFlyerPreviewModal')
     expect(page).toContain('view-only')
 

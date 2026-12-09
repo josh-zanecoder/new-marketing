@@ -1,25 +1,19 @@
 <script setup lang="ts">
-import {
-  Check,
-  ClipboardCheck,
-  Clock3,
-  Expand,
-  FileSearch,
-  LayoutGrid,
-  Loader2,
-  StickyNote,
-  X
-} from 'lucide-vue-next'
+import { ClipboardCheck, Clock3, FileSearch, LayoutGrid, Loader2, X } from 'lucide-vue-next'
 import type { TenantFlyerRow } from '~/composables/useFlyerApi'
 import { clearNuxtPayloadCache } from '~/composables/useNuxtPayloadCache'
 import {
-  FLYER_APPROVAL_FULL_VIEW_LABEL,
-  FLYER_APPROVAL_NOTES_LABEL,
   FLYER_APPROVAL_NOTES_MAX_LENGTH,
   FLYER_APPROVAL_NOTES_PLACEHOLDER,
-  FLYER_APPROVAL_NOTES_SAVE_LABEL,
-  FLYER_APPROVAL_NOTES_SAVED_TOAST
+  FLYER_APPROVAL_NOTES_SAVED_TOAST,
+  FLYER_APPROVAL_REJECT_LABEL
 } from '~~/shared/constants/flyerApprovalCopy'
+import {
+  FLYER_APPROVAL_ACTION_APPROVE,
+  FLYER_APPROVAL_ACTION_REJECT,
+  FLYER_APPROVAL_ACTION_SAVE_NOTE,
+  type FlyerApprovalAction
+} from '~~/shared/constants/flyerApprovalAction'
 import { TENANT_FLYERS_CACHE_KEY } from '~~/shared/constants/flyerCategory'
 
 definePageMeta({ layout: 'default' })
@@ -27,11 +21,14 @@ definePageMeta({ layout: 'default' })
 const flyerApi = useFlyerApi()
 const toast = useAppToast()
 const {
+  allowTenantRetailFlyerContact,
   allowTenantRequireAiFlyerApproval,
   allowTenantMarketingFlyers,
   loadDefaultCampaignSender,
   loaded: tenantFlagsLoaded
 } = useDefaultCampaignSender()
+const { setRetailFlag } = useFlyerContactCopy()
+watch(allowTenantRetailFlyerContact, setRetailFlag, { immediate: true })
 void loadDefaultCampaignSender()
 
 const { canApproveFlyers } = useMarketingFlyersPermissions()
@@ -42,6 +39,7 @@ const loadError = ref('')
 const flyers = ref<TenantFlyerRow[]>([])
 const searchQuery = ref('')
 const actionId = ref('')
+const actionKind = ref<FlyerApprovalAction | null>(null)
 const notesById = ref<Record<string, string>>({})
 const rejectOpen = ref(false)
 const rejectTarget = ref<TenantFlyerRow | null>(null)
@@ -88,6 +86,10 @@ function notesFor(row: TenantFlyerRow): string {
   return notesById.value[row.id] ?? row.approvalNotes ?? ''
 }
 
+function notesDirty(row: TenantFlyerRow): boolean {
+  return notesFor(row).trim() !== (row.approvalNotes?.trim() || '')
+}
+
 function setNotes(row: TenantFlyerRow, value: string) {
   notesById.value = { ...notesById.value, [row.id]: value }
 }
@@ -131,6 +133,7 @@ async function loadApprovals() {
 async function approve(row: TenantFlyerRow) {
   if (actionId.value) return
   actionId.value = row.id
+  actionKind.value = FLYER_APPROVAL_ACTION_APPROVE
   try {
     await flyerApi.approveFlyer(row.id, notesFor(row))
     toast.success('Flyer approved')
@@ -145,12 +148,14 @@ async function approve(row: TenantFlyerRow) {
     toast.error(msg || 'Could not approve flyer')
   } finally {
     actionId.value = ''
+    actionKind.value = null
   }
 }
 
 async function saveNotes(row: TenantFlyerRow) {
   if (actionId.value) return
   actionId.value = row.id
+  actionKind.value = FLYER_APPROVAL_ACTION_SAVE_NOTE
   try {
     const res = await flyerApi.saveFlyerApprovalNotes(row.id, notesFor(row))
     const updated = res.flyer
@@ -173,6 +178,7 @@ async function saveNotes(row: TenantFlyerRow) {
     toast.error(msg || 'Could not save note')
   } finally {
     actionId.value = ''
+    actionKind.value = null
   }
 }
 
@@ -192,6 +198,7 @@ async function confirmReject() {
   const row = rejectTarget.value
   if (!row || actionId.value) return
   actionId.value = row.id
+  actionKind.value = FLYER_APPROVAL_ACTION_REJECT
   try {
     await flyerApi.rejectFlyer(row.id, rejectReason.value)
     toast.success('Flyer rejected')
@@ -207,6 +214,7 @@ async function confirmReject() {
     toast.error(msg || 'Could not reject flyer')
   } finally {
     actionId.value = ''
+    actionKind.value = null
   }
 }
 
@@ -294,13 +302,9 @@ onMounted(() => {
         {{ loadError }}
       </div>
 
-      <div v-if="pending" class="space-y-3">
-        <div
-          v-for="n in 4"
-          :key="n"
-          class="h-36 animate-pulse rounded-2xl border border-amber-100 bg-gradient-to-r from-white to-amber-50/40"
-        />
-      </div>
+      <ul v-if="pending" class="space-y-4">
+        <TenantFlyerApprovalCardSkeleton v-for="n in 3" :key="n" />
+      </ul>
 
       <div
         v-else-if="!filteredFlyers.length"
@@ -318,121 +322,21 @@ onMounted(() => {
       </div>
 
       <ul v-else class="space-y-4">
-        <li
+        <TenantFlyerApprovalCard
           v-for="row in filteredFlyers"
           :key="row.id"
-          class="overflow-hidden rounded-2xl border border-amber-200/80 bg-white shadow-sm ring-1 ring-amber-100/60"
-        >
-          <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-stretch sm:p-5">
-            <button
-              type="button"
-              class="relative shrink-0 overflow-hidden rounded-xl bg-slate-100 text-left ring-1 ring-slate-200 transition hover:ring-primary-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-              :aria-label="`${FLYER_APPROVAL_FULL_VIEW_LABEL}: ${row.name}`"
-              :title="FLYER_APPROVAL_FULL_VIEW_LABEL"
-              @click="openFullView(row)"
-            >
-              <img
-                v-if="row.imageUrl"
-                :src="row.imageUrl"
-                :alt="row.name"
-                class="h-36 w-full object-cover sm:h-full sm:w-40"
-              >
-              <div
-                class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
-              >
-                <Clock3 class="h-3 w-3" aria-hidden="true" />
-                Pending
-              </div>
-              <span
-                class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-semibold text-slate-800 shadow-md ring-1 ring-slate-200"
-              >
-                <Expand class="h-3 w-3" aria-hidden="true" />
-                {{ FLYER_APPROVAL_FULL_VIEW_LABEL }}
-              </span>
-            </button>
-
-            <div class="min-w-0 flex-1 space-y-3.5">
-              <div class="space-y-1.5">
-                <div class="flex flex-wrap items-center gap-2">
-                  <p class="truncate text-base font-semibold text-slate-900">{{ row.name }}</p>
-                  <TenantFlyerApprovalBadge :status="row.approvalStatus" />
-                </div>
-                <p class="text-xs text-slate-500">
-                  {{ row.categoryName || 'Uncategorized' }} · Submitted
-                  {{ formatSubmitted(row.approvalSubmittedAt) }}
-                </p>
-              </div>
-
-              <div>
-                <div class="flex items-baseline justify-between gap-2">
-                  <label
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
-                    :for="`flyer-approval-notes-${row.id}`"
-                  >
-                    <StickyNote class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                    {{ FLYER_APPROVAL_NOTES_LABEL }}
-                  </label>
-                  <span class="text-[11px] tabular-nums text-slate-400">
-                    {{ notesFor(row).length }} / {{ FLYER_APPROVAL_NOTES_MAX_LENGTH }}
-                  </span>
-                </div>
-                <textarea
-                  :id="`flyer-approval-notes-${row.id}`"
-                  :value="notesFor(row)"
-                  rows="2"
-                  :maxlength="FLYER_APPROVAL_NOTES_MAX_LENGTH"
-                  :placeholder="FLYER_APPROVAL_NOTES_PLACEHOLDER"
-                  class="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                  :disabled="actionId === row.id"
-                  @input="setNotes(row, ($event.target as HTMLTextAreaElement).value)"
-                />
-              </div>
-
-              <div class="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
-                  @click="openFullView(row)"
-                >
-                  <Expand class="h-3.5 w-3.5" aria-hidden="true" />
-                  {{ FLYER_APPROVAL_FULL_VIEW_LABEL }}
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-50"
-                  :disabled="actionId === row.id"
-                  @click="approve(row)"
-                >
-                  <Loader2
-                    v-if="actionId === row.id"
-                    class="h-3.5 w-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
-                  <Check v-else class="h-3.5 w-3.5" aria-hidden="true" />
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
-                  :disabled="actionId === row.id"
-                  @click="saveNotes(row)"
-                >
-                  <StickyNote class="h-3.5 w-3.5" aria-hidden="true" />
-                  {{ FLYER_APPROVAL_NOTES_SAVE_LABEL }}
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800 shadow-sm transition hover:bg-red-100 disabled:opacity-50"
-                  :disabled="actionId === row.id"
-                  @click="openReject(row)"
-                >
-                  <X class="h-3.5 w-3.5" aria-hidden="true" />
-                  Reject
-                </button>
-              </div>
-            </div>
-          </div>
-        </li>
+          :flyer="row"
+          :notes="notesFor(row)"
+          :notes-dirty="notesDirty(row)"
+          :submitted-label="formatSubmitted(row.approvalSubmittedAt)"
+          :busy-action="actionId === row.id ? actionKind : null"
+          :locked="Boolean(actionId) && actionId !== row.id"
+          @update:notes="setNotes(row, $event)"
+          @full-view="openFullView(row)"
+          @approve="approve(row)"
+          @save-note="saveNotes(row)"
+          @reject="openReject(row)"
+        />
       </ul>
     </template>
 
@@ -476,19 +380,25 @@ onMounted(() => {
           <div class="mt-4 flex justify-end gap-2">
             <button
               type="button"
-              class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              :disabled="Boolean(actionId)"
               @click="closeReject"
             >
               Cancel
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50"
+              class="inline-flex min-w-[7.5rem] items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-red-600/25 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
               :disabled="Boolean(actionId)"
               @click="confirmReject"
             >
-              <X class="h-4 w-4" aria-hidden="true" />
-              Reject
+              <Loader2
+                v-if="actionKind === FLYER_APPROVAL_ACTION_REJECT"
+                class="h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
+              <X v-else class="h-4 w-4" aria-hidden="true" />
+              {{ FLYER_APPROVAL_REJECT_LABEL }}
             </button>
           </div>
         </div>

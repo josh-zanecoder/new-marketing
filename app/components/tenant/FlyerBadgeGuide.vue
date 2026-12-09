@@ -12,6 +12,7 @@ import {
 } from '~~/shared/constants/flyerBadgeGuideCopy'
 
 const { open, panelId, toggle } = useFlyerBadgeGuide()
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
@@ -33,8 +34,8 @@ const { open, panelId, toggle } = useFlyerBadgeGuide()
         <Info class="h-5 w-5" aria-hidden="true" />
       </span>
       <span class="min-w-0 flex-1">
-        <span class="block text-sm font-semibold text-zinc-900">{{ FLYER_BADGE_GUIDE_TITLE }}</span>
-        <span class="block text-xs text-zinc-500">{{ FLYER_BADGE_GUIDE_SUBTITLE }}</span>
+        <span class="block text-sm font-semibold text-zinc-900">{{ contactCopy(FLYER_BADGE_GUIDE_TITLE) }}</span>
+        <span class="block text-xs text-zinc-500">{{ contactCopy(FLYER_BADGE_GUIDE_SUBTITLE) }}</span>
       </span>
       <ChevronDown
         class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-300 motion-reduce:transition-none"
@@ -56,12 +57,12 @@ const { open, panelId, toggle } = useFlyerBadgeGuide()
           class="space-y-4 border-t border-zinc-100 px-4 pb-4 pt-4 transition-all duration-300 ease-out motion-reduce:transition-none"
           :class="open ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0'"
         >
-          <p class="text-sm text-zinc-600">{{ FLYER_BADGE_GUIDE_INTRO }}</p>
+          <p class="text-sm text-zinc-600">{{ contactCopy(FLYER_BADGE_GUIDE_INTRO) }}</p>
 
           <div class="grid gap-3 lg:grid-cols-2">
             <div class="space-y-3 rounded-xl bg-zinc-50 p-4 ring-1 ring-zinc-100">
               <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                {{ FLYER_BADGE_GUIDE_VERSION_HEADING }}
+                {{ contactCopy(FLYER_BADGE_GUIDE_VERSION_HEADING) }}
               </h3>
               <ul class="space-y-3">
                 <li
@@ -74,14 +75,14 @@ const { open, panelId, toggle } = useFlyerBadgeGuide()
                   >
                     {{ item.badge }}
                   </span>
-                  <p class="text-sm text-zinc-600">{{ item.meaning }}</p>
+                  <p class="text-sm text-zinc-600">{{ contactCopy(item.meaning) }}</p>
                 </li>
               </ul>
             </div>
 
             <div class="space-y-3 rounded-xl bg-zinc-50 p-4 ring-1 ring-zinc-100">
               <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                {{ FLYER_BADGE_GUIDE_SOURCE_HEADING }}
+                {{ contactCopy(FLYER_BADGE_GUIDE_SOURCE_HEADING) }}
               </h3>
               <ul class="space-y-3">
                 <li
@@ -89,15 +90,15 @@ const { open, panelId, toggle } = useFlyerBadgeGuide()
                   :key="item.source"
                   class="space-y-1"
                 >
-                  <TenantFlyerAeSourceBadge :label="item.badge" />
-                  <p class="text-sm text-zinc-600">{{ item.meaning }}</p>
+                  <TenantFlyerAeSourceBadge :label="contactCopy(item.badge)" />
+                  <p class="text-sm text-zinc-600">{{ contactCopy(item.meaning) }}</p>
                 </li>
               </ul>
             </div>
           </div>
 
           <p class="rounded-lg bg-primary-50/60 px-3 py-2 text-xs text-primary-800 ring-1 ring-primary-100">
-            {{ FLYER_BADGE_GUIDE_FOOTER }}
+            {{ contactCopy(FLYER_BADGE_GUIDE_FOOTER) }}
           </p>
         </div>
       </div>

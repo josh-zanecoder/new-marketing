@@ -7,6 +7,7 @@ import { resolveFlyerErrorMessage } from '~/utils/resolveFlyerErrorMessage'
 /** "My info" values + AEs the signed-in user may print for (loaded once per page visit). */
 export function useFlyerAeDirectory() {
   const flyerApi = useFlyerApi()
+  const { contactCopy } = useFlyerContactCopy()
 
   const self = ref<FlyerAeValues>(emptyFlyerAeValues())
   const aes = ref<FlyerAeDirectoryEntry[]>([])
@@ -26,7 +27,7 @@ export function useFlyerAeDirectory() {
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e)
       console.error('[flyerAePrint] AE directory load failed', { error: message })
-      error.value = resolveFlyerErrorMessage(e, FLYER_AE_PRINT_DIRECTORY_FAILED)
+      error.value = contactCopy(resolveFlyerErrorMessage(e, FLYER_AE_PRINT_DIRECTORY_FAILED))
     } finally {
       pending.value = false
     }

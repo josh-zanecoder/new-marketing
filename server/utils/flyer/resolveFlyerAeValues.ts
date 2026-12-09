@@ -1,11 +1,14 @@
+import { isTenantApiKeyAuthContext } from '@server/tenant/registry-auth'
 import { tenantUserFieldsFromAuth } from '@server/utils/emailMerge/tenantUserFromAuth'
 import {
   FLYER_AE_FIELD_EMAIL,
   FLYER_AE_FIELD_NAME,
+  FLYER_AE_FIELD_NMLS,
   FLYER_AE_FIELD_PHONE
 } from '~~/shared/constants/flyerAePlacement'
 import type { FlyerAeValues } from '~~/shared/types/flyerAePlacement'
 import { formatPersonDisplayName } from '~~/shared/formatPersonDisplayName'
+import { formatFlyerNmls } from '~~/shared/utils/formatFlyerNmls'
 import { formatUsPhoneNumber } from '~~/shared/utils/formatUsPhoneNumber'
 
 /**
@@ -20,6 +23,9 @@ export function resolveFlyerAeValuesFromAuth(auth: unknown): FlyerAeValues {
       lastName: user?.lastName
     }),
     [FLYER_AE_FIELD_PHONE]: formatUsPhoneNumber(user?.phone?.trim() ?? ''),
-    [FLYER_AE_FIELD_EMAIL]: user?.email?.trim() ?? ''
+    [FLYER_AE_FIELD_EMAIL]: user?.email?.trim() ?? '',
+    [FLYER_AE_FIELD_NMLS]: formatFlyerNmls(
+      isTenantApiKeyAuthContext(auth) ? auth.tenantUserNmls : ''
+    )
   }
 }

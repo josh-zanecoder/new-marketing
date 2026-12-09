@@ -20,6 +20,7 @@ const emit = defineEmits<{
   resizeStart: [event: PointerEvent]
   remove: []
 }>()
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
@@ -31,7 +32,7 @@ const emit = defineEmits<{
         : 'outline outline-1 outline-dashed outline-slate-400 hover:outline-primary-400'
     "
     :style="flyerAeBoxStyle(placement, pageWidthPt)"
-    :title="FLYER_AE_FIELD_LABELS[placement.field]"
+    :title="contactCopy(FLYER_AE_FIELD_LABELS[placement.field])"
     @pointerdown="emit('moveStart', $event)"
   >
     <span :class="value?.trim() ? '' : 'opacity-50'">{{ value?.trim() || FLYER_AE_FIELD_SAMPLES[placement.field] }}</span>
@@ -39,11 +40,11 @@ const emit = defineEmits<{
       class="absolute bottom-full left-0 mb-1 flex items-center gap-1 rounded bg-primary-600 py-0.5 pl-1.5 pr-0.5 text-[10px] font-semibold leading-none text-white"
       :class="selected ? 'opacity-100' : 'pointer-events-none opacity-0 group-hover:opacity-100'"
     >
-      {{ FLYER_AE_FIELD_LABELS[placement.field] }}
+      {{ contactCopy(FLYER_AE_FIELD_LABELS[placement.field]) }}
       <button
         type="button"
         class="flex h-4 w-4 items-center justify-center rounded bg-red-600 hover:bg-red-700"
-        :aria-label="`Remove ${FLYER_AE_FIELD_LABELS[placement.field]}`"
+        :aria-label="`Remove ${contactCopy(FLYER_AE_FIELD_LABELS[placement.field])}`"
         title="Remove field"
         @pointerdown.stop
         @click.stop="emit('remove')"

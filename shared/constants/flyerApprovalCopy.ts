@@ -32,3 +32,16 @@ export const AI_FLYER_CREATED_PENDING_APPROVAL_TOAST =
 
 /** Open pending flyer in the full-screen preview lightbox. */
 export const FLYER_APPROVAL_FULL_VIEW_LABEL = 'Full view' as const
+export const FLYER_APPROVAL_APPROVE_LABEL = 'Approve' as const
+
+export const FLYER_APPROVAL_APPROVING_LABEL = 'Approving…' as const
+
+export const FLYER_APPROVAL_REJECT_LABEL = 'Reject' as const
+
+export const FLYER_APPROVAL_NOTES_SAVING_LABEL = 'Saving…' as const
+
+export const FLYER_APPROVAL_NOTES_SAVED_LABEL = 'Saved' as const
+
+export const FLYER_APPROVAL_UNCATEGORIZED_LABEL = 'Uncategorized' as const
+
+export const FLYER_APPROVAL_SUBMITTED_PREFIX = 'Submitted' as const

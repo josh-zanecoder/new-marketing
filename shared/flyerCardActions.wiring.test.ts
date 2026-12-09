@@ -104,7 +104,10 @@ describe('flyer card actions wiring', () => {
   it('pending flyers show an approval-first note in the preview and create toast', () => {
     const modal = readFileSync(resolve(root, 'app/components/tenant/FlyerPreviewModal.vue'), 'utf8')
     expect(modal).toContain('v-if="pendingApproval"')
-    expect(modal).toContain('FLYER_PENDING_APPROVAL_NOTE_BODY')
+    expect(modal).toContain('<TenantFlyerPendingApprovalNote')
+    expect(modal).toContain('absolute bottom-3 left-3')
+    const note = readFileSync(resolve(root, 'app/components/tenant/FlyerPendingApprovalNote.vue'), 'utf8')
+    expect(note).toContain('FLYER_PENDING_APPROVAL_NOTE_BODY')
     const page = readFileSync(resolve(root, 'app/pages/tenant/flyers/index.vue'), 'utf8')
     expect(page).toContain(':pending-approval="previewFlyerPendingApproval"')
     const create = readFileSync(resolve(root, 'app/composables/useCreateAiFlyerModal.ts'), 'utf8')

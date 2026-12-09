@@ -9,12 +9,15 @@ import {
   type AiFlyerModelId
 } from '~~/shared/constants/aiFlyerGenerateModels'
 import { isAiFlyerSecretEnvelope } from '~~/shared/constants/aiFlyerKms'
+import { parseAiFlyerOpenAiBaseUrl } from '~~/shared/constants/aiFlyerOpenAiBaseUrl'
 import { getAiFlyerSecretCipher } from './aiFlyerSecretCipher'
 
 export type ResolvedTenantAiFlyerApiKey = {
   provider: AiFlyerProvider
   apiKey: string
   model: AiFlyerModelId
+  /** OpenAI only: API base URL (data-residency projects need their regional host). */
+  openAiBaseUrl: string
 }
 
 /**
@@ -47,6 +50,7 @@ export async function resolveTenantAiFlyerApiKey(
   return {
     provider,
     apiKey,
-    model: parseAiFlyerModel(provider, doc?.aiFlyerModel)
+    model: parseAiFlyerModel(provider, doc?.aiFlyerModel),
+    openAiBaseUrl: parseAiFlyerOpenAiBaseUrl(doc?.aiFlyerOpenAiBaseUrl)
   }
 }

@@ -20,12 +20,16 @@ export default defineEventHandler(async (event) => {
   const contactIds = Array.isArray(body?.contactIds)
     ? body.contactIds.map((id) => String(id ?? ''))
     : []
+  const recipientListIds = Array.isArray(body?.recipientListIds)
+    ? body.recipientListIds.map((id) => String(id ?? ''))
+    : []
   const subject = typeof body?.subject === 'string' ? body.subject : undefined
 
   const conn = await getTenantConnectionFromEvent(event)
   return shareFlyerEmailToContacts(conn, auth, {
     flyerId: rawId,
     contactIds,
+    recipientListIds,
     subject
   })
 })

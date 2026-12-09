@@ -1,8 +1,8 @@
+import { defaultAiFlyerModelForProvider } from '~~/shared/constants/aiFlyerGenerateModels'
 import {
-  AI_FLYER_OPENAI_IMAGES_EDITS_URL,
-  AI_FLYER_OPENAI_IMAGES_GENERATIONS_URL,
-  defaultAiFlyerModelForProvider
-} from '~~/shared/constants/aiFlyerGenerateModels'
+  AI_FLYER_OPENAI_DEFAULT_BASE_URL,
+  aiFlyerOpenAiImagesUrl
+} from '~~/shared/constants/aiFlyerOpenAiBaseUrl'
 import { AI_FLYER_OPENAI_API_SIZE } from '~~/shared/constants/aiFlyerFormat'
 import type {
   AiFlyerGeneratedImage,
@@ -37,8 +37,11 @@ export async function generateOpenAiFlyerImage(input: {
   prompt: string
   referenceImages: AiFlyerReferenceImage[]
   model?: string
+  /** e.g. `https://us.api.openai.com/v1` for US data-residency projects. */
+  openAiBaseUrl?: string
 }): Promise<AiFlyerGeneratedImage> {
   const model = input.model?.trim() || defaultAiFlyerModelForProvider('openai')
+  const baseUrl = input.openAiBaseUrl || AI_FLYER_OPENAI_DEFAULT_BASE_URL
   const images = normalizeAiFlyerOpenAiReferenceImages(input.referenceImages)
 
   if (images.length > 0) {
@@ -50,7 +53,7 @@ export async function generateOpenAiFlyerImage(input: {
     form.append('quality', 'high')
     appendOpenAiFlyerEditImages(form, images)
 
-    const res = await fetch(AI_FLYER_OPENAI_IMAGES_EDITS_URL, {
+    const res = await fetch(aiFlyerOpenAiImagesUrl(baseUrl, 'edits'), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${input.apiKey}`
@@ -66,7 +69,7 @@ export async function generateOpenAiFlyerImage(input: {
     }
   }
 
-  const res = await fetch(AI_FLYER_OPENAI_IMAGES_GENERATIONS_URL, {
+  const res = await fetch(aiFlyerOpenAiImagesUrl(baseUrl, 'generations'), {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${input.apiKey}`,

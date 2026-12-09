@@ -16,7 +16,7 @@ const self = defaultFlyerAeSource()
 const dana: FlyerAeSource = {
   source: 'ae',
   aeEmail: 'dana@acme.com',
-  values: { name: 'Dana Lee', phone: '555-0101', email: 'dana@acme.com' }
+  values: { name: 'Dana Lee', phone: '555-0101', email: 'dana@acme.com', nmls: '' }
 }
 
 describe('buildFlyerAeSaveUpdate', () => {

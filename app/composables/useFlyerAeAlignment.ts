@@ -25,6 +25,8 @@ export function useFlyerAeAlignment(options: {
   selectedField: () => FlyerAeField | null
   getPageRects: () => FlyerAePageRect[]
 }) {
+  const { contactCopy } = useFlyerContactCopy()
+
   function findPlacement(field: FlyerAeField): FlyerAePlacement | undefined {
     return options
       .pages()
@@ -38,7 +40,7 @@ export function useFlyerAeAlignment(options: {
       .filter((placement) => placement.field !== except)
       .map((placement) => ({
         box: flyerAeBoxOf(placement, pageHeightPt),
-        label: buildFlyerAeAlignedWithLabel(FLYER_AE_FIELD_LABELS[placement.field])
+        label: buildFlyerAeAlignedWithLabel(contactCopy(FLYER_AE_FIELD_LABELS[placement.field]))
       }))
   }
 

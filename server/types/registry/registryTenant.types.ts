@@ -85,6 +85,8 @@ export interface RegistryTenantDoc {
    * When true, AI-created / AI-revised flyers require approval before print.
    */
   allowTenantRequireAiFlyerApproval?: unknown
+  /** True = retail lender (LO flyer contact info + NMLS); missing/false = wholesale (AE). */
+  allowTenantRetailFlyerContact?: unknown
   /** When true, tenant users (with marketing:flyers:ai-config) may edit AI flyer brand guidelines. */
   allowTenantAiFlyerBrandOverride?: unknown
   /** AI flyer provider: `openai` | `anthropic` | `gemini`. */
@@ -94,6 +96,8 @@ export interface RegistryTenantDoc {
    * Missing / unknown → provider default (`parseAiFlyerModel`).
    */
   aiFlyerModel?: unknown
+  /** OpenAI API base URL (e.g. `https://us.api.openai.com/v1`); missing → global default. */
+  aiFlyerOpenAiBaseUrl?: unknown
   /** KMS (or local) envelope ciphertext for the provider API key. Never return to clients. */
   aiFlyerApiKeyCiphertext?: unknown
   /** Masked API key prefix for admin display (non-secret). */
@@ -292,12 +296,16 @@ export interface TenantAdminRow {
   allowTenantAiFlyers: boolean
   /** When true, AI flyers require approval before print. */
   allowTenantRequireAiFlyerApproval: boolean
+  /** True = retail lender (LO flyer contact info + NMLS); false = wholesale (AE). */
+  allowTenantRetailFlyerContact: boolean
   /** When true, tenant users may edit AI flyer brand guidelines (not provider / model / key). */
   allowTenantAiFlyerBrandOverride: boolean
   /** Selected AI flyer provider, or null when unset. */
   aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
   /** Selected generation model for the provider, or null when provider unset. */
   aiFlyerModel: string | null
+  /** OpenAI API base URL used for generation (default `https://api.openai.com/v1`). */
+  aiFlyerOpenAiBaseUrl: string
   /** True when a KMS-encrypted provider API key is stored. */
   aiFlyerApiKeyConfigured: boolean
   /** Masked prefix of the AI provider key (never the full secret). */

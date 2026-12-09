@@ -48,7 +48,9 @@ List/get flyer responses include approval fields when the flag is on: `approvalS
 
 - `TenantFlyerApprovalBadge.vue` on library flyer cards when the flag is on — **Pending** / **Rejected** only; approved flyers show no badge. The Flyer approvals page still shows every status.
 - Sidebar **Flyer approvals** (`/tenant/flyers/approvals`, after Marketing Flyers) with pending count badge — requires tenant AI-flyer-approval flag + `marketing:flyers:approve` (and flyers read).
-- Approvals queue: thumbnail or **Full view** opens the view-only preview lightbox (`FlyerPreviewModal` with `viewOnly`).
+- Approvals queue: each row is `FlyerApprovalCard.vue` (first load: `FlyerApprovalCardSkeleton.vue`, same layout). Portrait thumbnail — hover shows **Full view**, click opens the view-only preview lightbox (`FlyerPreviewModal` with `viewOnly`). Meta line shows category + submitted time; status badge top-right.
+- Notes: textarea with an inline **Save note** link under it — enabled only when the note changed, shows **Saving…** then **Saved**.
+- Actions (right-aligned): **Reject** (outline, opens reason dialog) and primary **Approve** (shows **Approving…** with a spinner). Spinners are per action (`shared/constants/flyerApprovalAction.ts`); while one card is busy, the others lock.
 - `TenantPermissionsPanel` nests the require-approval toggle under AI flyers.
 
 ## Tests
@@ -75,5 +77,5 @@ See also: [AI flyers](./ai-flyers.md).
 When approval is required, a newly generated AI flyer is **Pending**. After **Create with AI**:
 
 - Toast: **"Flyer generated and sent for approval first"** (instead of "Flyer generated").
-- The preview opens automatically and shows a compact amber **Waiting for approval** notice at the top-left, directly above the action buttons (status first, then actions; it sits over the dark margin so it never covers the flyer): *"This flyer needs approval first. An approver will review it before it can be printed."* Print stays disabled until approved.
+- The preview opens automatically and shows a compact amber **Waiting for approval** notice pinned to the **bottom-left** corner (`FlyerPendingApprovalNote.vue`), away from the top action toolbar and over the dark margin so it never covers the flyer: *"This flyer needs approval first. An approver will review it before it can be printed."* Print stays disabled until approved.
 - The note shows for any pending flyer opened in the gallery preview (`FlyerPreviewModal` prop `pendingApproval`, copy in `flyerApprovalCopy.ts`). It is not shown on the approver review page.

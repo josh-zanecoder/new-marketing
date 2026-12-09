@@ -16,6 +16,7 @@ import {
   normalizeAiFlyerApiKeyInput
 } from '@server/utils/aiFlyer/maskAiFlyerApiKeyPrefix'
 import { toTenantAdminRow } from '@server/utils/registry/tenantAdminRow'
+import { aiFlyerOpenAiBaseUrlUpdate } from '@server/utils/aiFlyer/aiFlyerOpenAiBaseUrlUpdate'
 import {
   isAiFlyerBrandGuidelinesConfigured,
   parseAiFlyerBrandGuidelines
@@ -25,6 +26,8 @@ type AiFlyerConfigBody = {
   aiFlyerProvider?: unknown
   /** Allowlisted model id for the (next) provider. */
   aiFlyerModel?: unknown
+  /** OpenAI API base URL (https on openai.com); blank / default clears. */
+  aiFlyerOpenAiBaseUrl?: unknown
   /** New plaintext key to encrypt; omit to leave unchanged; null/'' to clear. */
   aiFlyerApiKey?: string | null
   clearAiFlyerApiKey?: boolean
@@ -33,7 +36,7 @@ type AiFlyerConfigBody = {
 }
 
 /**
- * Superadmin-only: set AI flyer provider, model, KMS-encrypted API key, and/or brand guidelines.
+ * Superadmin-only: set AI flyer provider, model, OpenAI base URL, KMS-encrypted API key, and/or brand guidelines.
  */
 export default defineEventHandler(async (event) => {
   const auth = event.context.auth as unknown
@@ -53,12 +56,13 @@ export default defineEventHandler(async (event) => {
   const hasKey = Object.prototype.hasOwnProperty.call(body, 'aiFlyerApiKey')
   const clearKey = body.clearAiFlyerApiKey === true
   const hasBrand = Object.prototype.hasOwnProperty.call(body, 'aiFlyerBrandGuidelines')
+  const hasBaseUrl = Object.prototype.hasOwnProperty.call(body, 'aiFlyerOpenAiBaseUrl')
 
-  if (!hasProvider && !hasModel && !hasKey && !clearKey && !hasBrand) {
+  if (!hasProvider && !hasModel && !hasKey && !clearKey && !hasBrand && !hasBaseUrl) {
     throw createError({
       statusCode: 400,
       message:
-        'Provide aiFlyerProvider, aiFlyerModel, aiFlyerApiKey (or clearAiFlyerApiKey), and/or aiFlyerBrandGuidelines'
+        'Provide aiFlyerProvider, aiFlyerModel, aiFlyerOpenAiBaseUrl, aiFlyerApiKey (or clearAiFlyerApiKey), and/or aiFlyerBrandGuidelines'
     })
   }
 
@@ -130,6 +134,12 @@ export default defineEventHandler(async (event) => {
   if (nextModel !== undefined) {
     if (nextModel === null) $unset.aiFlyerModel = ''
     else $set.aiFlyerModel = nextModel
+  }
+
+  if (hasBaseUrl) {
+    const baseUrl = aiFlyerOpenAiBaseUrlUpdate(body.aiFlyerOpenAiBaseUrl)
+    if ('set' in baseUrl) $set.aiFlyerOpenAiBaseUrl = baseUrl.set
+    else $unset.aiFlyerOpenAiBaseUrl = ''
   }
 
   if (clearKey) {

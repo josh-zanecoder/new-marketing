@@ -26,6 +26,7 @@ Handoff JWT filtering includes these codes. Firebase / legacy sessions without a
 | --- | --- | --- |
 | `allowTenantShareFlyers` | `flyers:share-contacts` | Enables **Share flyers with contacts** (email) for the tenant. Off by default. Users still need `marketing:flyers:share`. |
 | `allowTenantAiFlyerBrandOverride` | `flyers:ai-brand-override` | Lets tenant users edit AI flyer brand guidelines from Create with AI. Off by default. Users still need `marketing:flyers:ai-config`. Provider / model / API key stay superadmin-only. |
+| `allowTenantRetailFlyerContact` | `flyers:retail-lo-contact` | **Retail lender** (e.g. retail-origination): flyer contact info is for **Loan Officers** instead of AEs. Off by default (wholesale / AE). See *Wholesale (AE) vs Retail (LO)* below. `PATCH …/allow-tenant-retail-flyer-contact` `{ "allowTenantRetailFlyerContact": boolean }`. |
 
 `PATCH /api/v1/admin/tenants/db/:dbName/allow-tenant-share-flyers` `{ "allowTenantShareFlyers": boolean }`.
 
@@ -117,10 +118,29 @@ Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** v
 | Page logic | `app/composables/useMarketingFlyersPage.ts` |
 | API client | `app/composables/useFlyerApi.ts` |
 | Group helper | `shared/utils/groupFlyersByCategory.ts` (only categories with ≥1 flyer) |
-| Share to contacts | Tenant `allowTenantShareFlyers` + CRM `marketing:flyers:share` + `POST /api/v1/tenant/flyers/:id/share` (emails flyer via default campaign sender; subject is the flyer name with no prefix; body is only the flyer image (or PDF link) with no name text; the image is centered and capped at **600px** wide (`FLYER_SHARE_EMAIL_IMAGE_WIDTH_PX`) — without a cap, Gmail stretched the ~1088px AI image across the whole pane and Retina screens upscaled it, so it looked blurry; gated by AI approval when required) |
+| Share to contacts / recipient lists | Tenant `allowTenantShareFlyers` + CRM `marketing:flyers:share` + `POST /api/v1/tenant/flyers/:id/share` body `{ contactIds, recipientListIds }`. The Share modal is a fixed-height `max-w-3xl` panel (no height jump while contacts load; 1:1 `ShareFlyerRecipientRowsSkeleton.vue` instead of a spinner) that opens with the same backdrop fade + panel rise as Create with AI (`FLYER_SHARE_MODAL_TRANSITION` → `ai-flyer-create-modal.css`, reduced-motion aware). It has a **Contacts** / **Recipient lists** switch (`ShareFlyerRecipientModeTabs.vue`, modes in `shared/constants/flyerShareRecipientMode.ts`); both selections are kept and sent together (up to **25 contacts** + **5 lists**, footer shows both counts). Lists come from the same `GET /api/v1/tenant/recipient-list` call as contacts (owner-scoped; lists with 0 contacts are hidden; `useShareFlyerRecipientLists.ts` + `ShareFlyerRecipientListRows.vue`). Each list row has a chevron (**Show recipients**) that expands a **Recipients (N)** panel under it (initials avatar, name over email, divided rows), loaded 50 at a time from `GET /api/v1/tenant/recipient-list/:id` with **Load more** (`useShareFlyerListMembers.ts`, `ShareFlyerListMembers.vue`, 1:1 `ShareFlyerListMembersSkeleton.vue` on first load, **Try again** on error). Server: `resolveFlyerShareRecipientEmails` checks each list is visible to the session (`assertRecipientListVisible`), expands members (`resolveRecipientListEmails`, marketable contacts only), merges with picked contacts and dedupes by email; more than **200** unique recipients is rejected (`FLYER_SHARE_MAX_RECIPIENTS` — send a campaign instead). Tests: `server/utils/flyer/__tests__/resolveFlyerShareRecipientEmails.test.ts`, `app/composables/__tests__/useShareFlyerRecipientLists.test.ts`, `app/composables/__tests__/useShareFlyerListMembers.test.ts`, `shared/__tests__/flyerShareRecipientMode.test.ts`, `shared/constants/__tests__/flyerShareModalMotion.test.ts`, `shared/flyerShare.wiring.test.ts`. Emails the flyer via default campaign sender; subject is the flyer name with no prefix; body is only the flyer image (or PDF link) with no name text; the image is centered and capped at **600px** wide (`FLYER_SHARE_EMAIL_IMAGE_WIDTH_PX`) — without a cap, Gmail stretched the ~1088px AI image across the whole pane and Retina screens upscaled it, so it looked blurry; gated by AI approval when required) **Send feedback:** while sending, `FlyerShareSendingLoader.vue` covers the modal (flyer name + "3 contacts · 1 recipient list"); then `FlyerShareResultModal.vue` shows **Flyer sent** (success), **Flyer sent with some issues** (partial — lists up to 5 undelivered addresses) or **Flyer not sent** (server message, **Try again** resends with the selection still open underneath). Result content: `shared/utils/flyerShareResult.ts`; copy: `shared/constants/flyerShareFeedbackCopy.ts`; overlay source `flyer-share-result`. Test: `shared/utils/__tests__/flyerShareResult.test.ts`. |
 | Admin trash | `useAdminDeletedFlyers.ts`, `TenantAdminDeletedFlyersPanel`, `TenantTabsDeletedFlyersTab` |
 
 Deep-link filter: `/tenant/flyers?category=<id>` or `?category=uncategorized`. Empty categories are hidden from the gallery sections (filter dropdown still lists all Template categories). Admin trash: `/admin/tenants/:dbName?tab=deletedFlyers`.
+
+## Wholesale (AE) vs Retail (LO)
+
+Copy is written for wholesale lenders (Mortdash CRM, "AE"). When the superadmin flag `allowTenantRetailFlyerContact` is on, the same feature reads **LO** everywhere: card / preview buttons (**Add LO info**), editor title and palette (**LO name**), **A specific LO** source, the picker badge / empty / search copy, version history, badge guide, toasts and errors.
+
+| Piece | Path |
+| --- | --- |
+| Audience constants | `shared/constants/flyerContactAudience.ts` |
+| Flag → audience, `AE`→`LO` copy, offered fields | `shared/utils/flyerContactAudience.ts` |
+| Shared state (`useState`) | `app/composables/useFlyerContactCopy.ts` (`contactCopy(text)`, `contactFields`, `isRetail`, `setRetailFlag`); synced from `/me` on `tenant/flyers/index.vue` and `approvals.vue` |
+| Flag | registry `allowTenantRetailFlyerContact` → `tenant-me.ts` → `useDefaultCampaignSender` |
+
+**NMLS #** is a fourth contact field (`FLYER_AE_FIELD_NMLS`). Retail tenants see it in the palette and the type-it-in form; wholesale tenants keep name / phone / email (`FLYER_AE_WHOLESALE_FIELDS`), and the server accepts NMLS for both so wholesale can opt in later. Values:
+
+- **Whoever prints it**: handoff `nmls` claim → session `tenantNmls` → `auth.tenantUserNmls` → `resolveFlyerAeValuesFromAuth`.
+- **A specific LO**: optional 4th slot of each handoff `aes` tuple (`FlyerAeDirectoryEntry.nmls`); also searchable in the picker.
+- **Type it in**: typed value.
+
+Every source prints as `NMLS #123456` (`shared/utils/formatFlyerNmls.ts`). Versions saved before NMLS existed read back with an empty NMLS (`normalizeStoredFlyerAeSource`), so they do not create a new version on an unchanged save. Each field is placed at most once, so `FLYER_AE_MAX_PLACEMENTS` is now 4.
 
 ## AE info on PDF and image flyers (edited versions)
 
@@ -178,6 +198,14 @@ Data lives in the **tenant** DB (`flyers`, `contacts`); no main-DB sync. Printin
 cd new-marketing
 npm run test -- \
   shared/constants/__tests__/flyerAePlacement.test.ts \
+  shared/utils/__tests__/flyerContactAudience.test.ts \
+  shared/utils/__tests__/formatFlyerNmls.test.ts \
+  shared/__tests__/allowTenantRetailFlyerContact.test.ts \
+  shared/tenantFeaturePermissions.test.ts \
+  app/composables/__tests__/useFlyerContactCopy.test.ts \
+  server/utils/auth/__tests__/parseHandoffAes.test.ts \
+  server/utils/auth/__tests__/marketingHandoffAesClaim.test.ts \
+  server/utils/flyer/__tests__/finalizeFlyerAeDirectoryEntries.test.ts \
   shared/constants/__tests__/flyerAeFont.test.ts \
   shared/constants/__tests__/flyerAePrintSource.test.ts \
   shared/utils/__tests__/normalizeFlyerAePlacements.test.ts \

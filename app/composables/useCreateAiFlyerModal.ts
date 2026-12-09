@@ -30,6 +30,8 @@ import { readFlyerFileAsDataUrl } from '~/utils/readFlyerFileAsDataUrl'
 import { fetchErrorMessage } from '~/utils/fetchErrorMessage'
 import type { TenantFlyerRow } from '~/composables/useFlyerApi'
 import { useMarketingEmbedOverlay } from '~/composables/useMarketingEmbedOverlay'
+import { useAiFlyerLibraryReferences } from '~/composables/useAiFlyerLibraryReferences'
+import { AI_FLYER_LIBRARY_REFERENCE_BODY_KEY } from '~~/shared/constants/aiFlyerLibraryReference'
 
 export type AiFlyerReferenceAttachment = {
   id: string
@@ -47,6 +49,8 @@ function newAttachmentId(): string {
 export function useCreateAiFlyerModal(options: {
   aiFlyerApiKeyConfigured: Ref<boolean> | ComputedRef<boolean>
   aiFlyerProvider: Ref<AiFlyerProvider | null> | ComputedRef<AiFlyerProvider | null>
+  /** Tenant flyer library — source for "Choose from my flyers". */
+  libraryFlyers: Ref<ReadonlyArray<TenantFlyerRow>> | ComputedRef<ReadonlyArray<TenantFlyerRow>>
   onCreated?: (flyer: TenantFlyerRow) => void | Promise<void>
   onRevised?: (flyer: TenantFlyerRow) => void | Promise<void>
 }) {
@@ -63,6 +67,14 @@ export function useCreateAiFlyerModal(options: {
   const selectedCategoryId = ref('')
   const prompt = ref('')
   const referenceAttachments = ref<AiFlyerReferenceAttachment[]>([])
+  const library = useAiFlyerLibraryReferences({
+    flyers: options.libraryFlyers,
+    slotsForLibrary: computed(() => AI_FLYER_CREATE_REFERENCES_MAX - referenceAttachments.value.length),
+    excludeId: reviseFlyerId
+  })
+  const referenceCount = computed(
+    () => referenceAttachments.value.length + library.selected.value.length
+  )
 
   /** Hide CRM Back/header for the modal and the generate loader. */
   const embedOverlayOpen = computed(() => open.value || pending.value)
@@ -90,9 +102,7 @@ export function useCreateAiFlyerModal(options: {
     )
   })
 
-  const canAttachMore = computed(
-    () => referenceAttachments.value.length < AI_FLYER_CREATE_REFERENCES_MAX
-  )
+  const canAttachMore = computed(() => referenceCount.value < AI_FLYER_CREATE_REFERENCES_MAX)
 
   function revokeAttachmentPreview(attachment: AiFlyerReferenceAttachment) {
     if (!attachment.previewUrl) return
@@ -104,6 +114,7 @@ export function useCreateAiFlyerModal(options: {
       revokeAttachmentPreview(attachment)
     }
     referenceAttachments.value = []
+    library.clear()
   }
 
   function resetFormFields() {
@@ -172,7 +183,7 @@ export function useCreateAiFlyerModal(options: {
         type: file.type,
         size: file.size
       })),
-      { existingCount: referenceAttachments.value.length }
+      { existingCount: referenceCount.value }
     )
     if (!validated.ok) {
       formError.value = validated.message
@@ -241,7 +252,8 @@ export function useCreateAiFlyerModal(options: {
               name: validated.name,
               prompt: validated.prompt,
               categoryId: selectedCategoryId.value || null,
-              references
+              references,
+              [AI_FLYER_LIBRARY_REFERENCE_BODY_KEY]: library.selectedIds.value
             },
             timeout: 180000
           })
@@ -261,7 +273,8 @@ export function useCreateAiFlyerModal(options: {
               name: validated.name,
               prompt: validated.prompt,
               categoryId: selectedCategoryId.value || null,
-              references
+              references,
+              [AI_FLYER_LIBRARY_REFERENCE_BODY_KEY]: library.selectedIds.value
             },
             timeout: 180000
           })
@@ -306,6 +319,8 @@ export function useCreateAiFlyerModal(options: {
     selectedCategoryId,
     prompt,
     referenceAttachments,
+    referenceCount,
+    library,
     providerLabel,
     canSubmit,
     canAttachMore,

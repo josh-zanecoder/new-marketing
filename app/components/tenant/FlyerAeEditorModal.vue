@@ -99,6 +99,7 @@ watch(
 onUnmounted(() => {
   if (import.meta.client) window.removeEventListener('keydown', onKeydown)
 })
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
@@ -117,9 +118,9 @@ onUnmounted(() => {
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <div class="min-w-0">
             <h3 id="flyer-ae-editor-title" class="truncate text-base font-semibold text-slate-900">
-              {{ FLYER_AE_EDITOR_TITLE }} — {{ flyer.name }}
+              {{ contactCopy(FLYER_AE_EDITOR_TITLE) }} — {{ flyer.name }}
             </h3>
-            <p class="mt-0.5 text-xs text-slate-500">{{ FLYER_AE_EDITOR_SUBTITLE }}</p>
+            <p class="mt-0.5 text-xs text-slate-500">{{ contactCopy(FLYER_AE_EDITOR_SUBTITLE) }}</p>
             <p v-if="baseNote" class="mt-0.5 text-xs font-medium text-primary-700">{{ baseNote }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-2">
@@ -194,7 +195,7 @@ onUnmounted(() => {
                   @patch="patchField"
                 />
               </div>
-              <p class="text-xs text-slate-400">{{ FLYER_AE_EDITOR_VALUES_NOTES[source] }}</p>
+              <p class="text-xs text-slate-400">{{ contactCopy(FLYER_AE_EDITOR_VALUES_NOTES[source]) }}</p>
             </template>
           </div>
 
@@ -221,7 +222,7 @@ onUnmounted(() => {
               @drag-start="startPaletteDrag"
               @add="addFieldToCenter"
             />
-            <p class="text-xs text-slate-500">{{ FLYER_AE_EDITOR_HINT }}</p>
+            <p class="text-xs text-slate-500">{{ contactCopy(FLYER_AE_EDITOR_HINT) }}</p>
             <TenantFlyerAeFieldStylePanel
               :placement="selectedPlacement"
               @patch="patchField"

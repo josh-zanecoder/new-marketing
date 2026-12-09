@@ -26,6 +26,7 @@ const SOURCE_ICONS = {
   [FLYER_AE_PRINT_SOURCE_AE]: Users,
   [FLYER_AE_PRINT_SOURCE_MANUAL]: Keyboard
 } as const
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
@@ -56,8 +57,8 @@ const SOURCE_ICONS = {
       >
         <component :is="SOURCE_ICONS[source]" class="h-4 w-4" aria-hidden="true" />
       </span>
-      <span class="text-sm font-semibold text-slate-900">{{ FLYER_AE_PRINT_SOURCE_LABELS[source] }}</span>
-      <span class="text-xs leading-snug text-slate-500">{{ FLYER_AE_PRINT_SOURCE_DESCRIPTIONS[source] }}</span>
+      <span class="text-sm font-semibold text-slate-900">{{ contactCopy(FLYER_AE_PRINT_SOURCE_LABELS[source]) }}</span>
+      <span class="text-xs leading-snug text-slate-500">{{ contactCopy(FLYER_AE_PRINT_SOURCE_DESCRIPTIONS[source]) }}</span>
     </button>
   </div>
 </template>

@@ -16,7 +16,6 @@ import { serializeFlyer } from '@server/utils/flyer/flyerSerialize'
 import { uploadFlyerDataUrlToGcs } from '@server/utils/flyer/uploadFlyerFileToGcs'
 import { hostedImageOwnershipFromAuth } from '@server/utils/hostedImage/hostedImageAccessFromAuth'
 import { MARKETING_FLYERS_AI_REVISE_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
-import { AI_FLYER_CREATE_REFERENCES_MAX } from '~~/shared/constants/aiFlyerCreateCopy'
 import {
   AI_FLYER_CREATE_RATE_LIMIT_MESSAGE
 } from '~~/shared/constants/aiFlyerCreateSecurity'
@@ -32,10 +31,9 @@ import { validateAiFlyerCreateInput } from '~~/shared/utils/validateAiFlyerCreat
 import { isFlyerImageMime } from '~~/shared/utils/flyerUpload'
 import { requireTenantAiFlyers } from '@server/utils/aiFlyer/requireTenantAiFlyers'
 import { resolveTenantAiFlyerApiKey } from '@server/utils/aiFlyer/resolveTenantAiFlyerApiKey'
-import { parseAiFlyerReferenceDataUrl } from '@server/utils/aiFlyer/parseAiFlyerReferenceDataUrl'
-import { sanitizeAiFlyerReferenceFileName } from '@server/utils/aiFlyer/sanitizeAiFlyerReferenceFileName'
 import {
   aiFlyerProviderErrorLogMessage,
+  aiFlyerProviderErrorStatusCode,
   sanitizeAiFlyerProviderErrorForClient
 } from '@server/utils/aiFlyer/sanitizeAiFlyerProviderError'
 import { assertAiFlyerCreateContentLength } from '@server/utils/aiFlyer/assertAiFlyerCreateContentLength'
@@ -45,14 +43,13 @@ import {
   type AiFlyerReferenceImage
 } from '@server/utils/aiFlyer/aiFlyerGenerateTypes'
 import { generateAiFlyerImage } from '@server/utils/aiFlyer/generateAiFlyerImage'
+import { resolveAiFlyerRequestReferences } from '@server/utils/aiFlyer/resolveAiFlyerRequestReferences'
 import { resolveAiFlyerBrandLogoReferenceForGenerate } from '@server/utils/aiFlyer/resolveAiFlyerBrandLogoReference'
 import { buildAiFlyerReferenceFromBuffer } from '@server/utils/aiFlyer/buildAiFlyerReferenceFromBuffer'
 import {
   flyerApprovalApiPayload,
   flyerApprovalFieldsOnAiMutation
 } from '@server/utils/flyer/flyerApproval'
-
-type ReferenceBody = { dataUrl?: unknown; fileName?: unknown }
 
 /**
  * Tenant: revise an existing AI Marketing Flyer in place (new image + same Mongo id).
@@ -138,34 +135,11 @@ export default defineEventHandler(async (event) => {
         : 'current-flyer.png'
   })
 
-  const rawRefs = Array.isArray(body.references) ? body.references : []
-  if (rawRefs.length > AI_FLYER_CREATE_REFERENCES_MAX) {
-    throw createError({
-      statusCode: 400,
-      message: `At most ${AI_FLYER_CREATE_REFERENCES_MAX} reference files are allowed`
-    })
-  }
-
-  const extraReferences: AiFlyerReferenceImage[] = []
-  for (const item of rawRefs as ReferenceBody[]) {
-    const dataUrl = typeof item?.dataUrl === 'string' ? item.dataUrl.trim() : ''
-    const fileName = sanitizeAiFlyerReferenceFileName(item?.fileName)
-    const parsed = parseAiFlyerReferenceDataUrl(dataUrl)
-    if (!parsed) {
-      throw createError({
-        statusCode: 400,
-        message: 'Each reference must be a valid PDF or image data URL under 4MB'
-      })
-    }
-    if (parsed.isImage) {
-      extraReferences.push({
-        dataUrl,
-        fileName,
-        mime: parsed.mime,
-        base64: parsed.base64
-      })
-    }
-  }
+  const { images: extraReferences } = await resolveAiFlyerRequestReferences({
+    body,
+    Flyer: flyerModel,
+    auth
+  })
 
   const brandGuidelines = parseAiFlyerBrandGuidelines(registryDoc.aiFlyerBrandGuidelines)
   const brandLogoRef = await resolveAiFlyerBrandLogoReferenceForGenerate(
@@ -188,6 +162,7 @@ export default defineEventHandler(async (event) => {
       provider: credentials.provider,
       apiKey: credentials.apiKey,
       model: credentials.model,
+      openAiBaseUrl: credentials.openAiBaseUrl,
       prompt: fullPrompt,
       referenceImages: generateReferenceImages
     })
@@ -200,7 +175,7 @@ export default defineEventHandler(async (event) => {
       error: aiFlyerProviderErrorLogMessage(error)
     })
     throw createError({
-      statusCode: 502,
+      statusCode: aiFlyerProviderErrorStatusCode(error),
       message: sanitizeAiFlyerProviderErrorForClient(error)
     })
   }

@@ -1,6 +1,7 @@
 import { fetchErrorMessage } from '~/utils/fetchErrorMessage'
 import { useAiFlyerBrandGuidelinesForm } from '~/composables/useAiFlyerBrandGuidelinesForm'
 import {
+  AI_FLYER_PROVIDER_OPENAI,
   AI_FLYER_PROVIDER_LABELS,
   AI_FLYER_PROVIDERS,
   parseAiFlyerProvider,
@@ -13,6 +14,10 @@ import {
   type AiFlyerModelId
 } from '~~/shared/constants/aiFlyerGenerateModels'
 import {
+  isAiFlyerOpenAiBaseUrlInputValid,
+  savedAiFlyerOpenAiBaseUrl
+} from '~/utils/aiFlyerOpenAiBaseUrlInput'
+import {
   emptyAiFlyerBrandGuidelines,
   type AiFlyerBrandGuidelines
 } from '~~/shared/utils/parseAiFlyerBrandGuidelines'
@@ -20,18 +25,20 @@ import {
 export type AdminTenantAiFlyerConfigValue = {
   aiFlyerProvider?: AiFlyerProvider | null
   aiFlyerModel?: string | null
+  aiFlyerOpenAiBaseUrl?: string | null
   aiFlyerApiKeyConfigured?: boolean
   aiFlyerApiKeyPrefix?: string | null
   aiFlyerBrandGuidelines?: AiFlyerBrandGuidelines | null
 }
 
-/** Superadmin AI Flyers tab: provider, model, KMS API key + the shared brand guidelines form. */
+/** Superadmin AI Flyers tab: provider, model, OpenAI base URL, KMS API key + the shared brand guidelines form. */
 export function useAdminTenantAiFlyerConfig(
   dbName: Ref<string> | ComputedRef<string> | string,
   initial: Ref<AdminTenantAiFlyerConfigValue | null | undefined>
 ) {
   const provider = ref<AiFlyerProvider | ''>('')
   const model = ref<AiFlyerModelId | ''>('')
+  const openAiBaseUrl = ref('')
   const apiKey = ref('')
   const clearKey = ref(false)
   const saving = ref(false)
@@ -49,6 +56,10 @@ export function useAdminTenantAiFlyerConfig(
     value,
     label: AI_FLYER_PROVIDER_LABELS[value]
   }))
+  const isOpenAi = computed(() => provider.value === AI_FLYER_PROVIDER_OPENAI)
+  const openAiBaseUrlValid = computed(
+    () => !isOpenAi.value || isAiFlyerOpenAiBaseUrlInputValid(openAiBaseUrl.value)
+  )
   const modelOptions = computed(() =>
     provider.value ? aiFlyerModelOptionsForProvider(provider.value) : []
   )
@@ -57,6 +68,7 @@ export function useAdminTenantAiFlyerConfig(
     const parsed = parseAiFlyerProvider(initial.value?.aiFlyerProvider)
     provider.value = parsed ?? ''
     model.value = parsed ? parseAiFlyerModel(parsed, initial.value?.aiFlyerModel) : ''
+    openAiBaseUrl.value = savedAiFlyerOpenAiBaseUrl(initial.value?.aiFlyerOpenAiBaseUrl)
     apiKey.value = ''
     clearKey.value = false
     brand.syncFromSaved()
@@ -85,13 +97,19 @@ export function useAdminTenantAiFlyerConfig(
       ? parseAiFlyerModel(savedProvider, initial.value?.aiFlyerModel)
       : ''
     if (model.value !== savedModel) return true
+    if (
+      isOpenAi.value &&
+      openAiBaseUrl.value.trim() !== savedAiFlyerOpenAiBaseUrl(initial.value?.aiFlyerOpenAiBaseUrl)
+    ) {
+      return true
+    }
     if (clearKey.value) return true
     if (apiKey.value.trim()) return true
     return brand.isDirty.value
   })
 
   async function save(onSaved?: (tenant: Record<string, unknown>) => void) {
-    if (!isDirty.value || saving.value) return
+    if (!isDirty.value || saving.value || !openAiBaseUrlValid.value) return
     const name = typeof dbName === 'string' ? dbName : dbName.value
     if (!name) return
 
@@ -102,6 +120,7 @@ export function useAdminTenantAiFlyerConfig(
       const body: {
         aiFlyerProvider: AiFlyerProvider | null
         aiFlyerModel: AiFlyerModelId | null
+        aiFlyerOpenAiBaseUrl?: string
         aiFlyerApiKey?: string | null
         clearAiFlyerApiKey?: boolean
         aiFlyerBrandGuidelines: AiFlyerBrandGuidelines
@@ -110,6 +129,7 @@ export function useAdminTenantAiFlyerConfig(
         aiFlyerModel: provider.value && model.value ? model.value : null,
         aiFlyerBrandGuidelines: brand.draftGuidelines.value
       }
+      if (isOpenAi.value) body.aiFlyerOpenAiBaseUrl = openAiBaseUrl.value.trim()
       if (clearKey.value) {
         body.clearAiFlyerApiKey = true
         body.aiFlyerApiKey = null
@@ -137,6 +157,9 @@ export function useAdminTenantAiFlyerConfig(
     brand,
     provider,
     model,
+    openAiBaseUrl,
+    isOpenAi,
+    openAiBaseUrlValid,
     apiKey,
     clearKey,
     saving,

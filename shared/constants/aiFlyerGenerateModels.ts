@@ -93,10 +93,6 @@ export const AI_FLYER_GEMINI_IMAGE_MODEL =
 export const AI_FLYER_ANTHROPIC_TEXT_MODEL =
   AI_FLYER_DEFAULT_MODEL_BY_PROVIDER.anthropic
 
-export const AI_FLYER_OPENAI_IMAGES_GENERATIONS_URL =
-  'https://api.openai.com/v1/images/generations' as const
-export const AI_FLYER_OPENAI_IMAGES_EDITS_URL =
-  'https://api.openai.com/v1/images/edits' as const
 export const AI_FLYER_ANTHROPIC_MESSAGES_URL =
   'https://api.anthropic.com/v1/messages' as const
 export const AI_FLYER_ANTHROPIC_VERSION = '2023-06-01' as const

@@ -18,6 +18,8 @@ export async function generateAiFlyerImage(input: {
   prompt: string
   referenceImages: AiFlyerReferenceImage[]
   model?: string
+  /** OpenAI only; default `https://api.openai.com/v1`. */
+  openAiBaseUrl?: string
 }): Promise<AiFlyerGeneratedImage> {
   switch (input.provider) {
     case AI_FLYER_PROVIDER_OPENAI:

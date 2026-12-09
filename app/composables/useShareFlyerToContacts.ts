@@ -4,15 +4,23 @@ import {
   FLYER_SHARE_FORBIDDEN_MESSAGE,
   FLYER_SHARE_MAX_CONTACTS,
   FLYER_SHARE_NO_CONTACTS_MESSAGE,
-  FLYER_SHARE_SUCCESS_TOAST,
   FLYER_SHARE_TENANT_DISABLED_MESSAGE,
   FLYER_SHARE_TOO_MANY_CONTACTS_MESSAGE
 } from '~~/shared/constants/flyerShareCopy'
+import {
+  FLYER_SHARE_RECIPIENT_MODE_CONTACTS,
+  type FlyerShareRecipientMode
+} from '~~/shared/constants/flyerShareRecipientMode'
 import { isFlyerShareAllowedByApproval } from '~~/shared/utils/assertFlyerShareAllowed'
+import {
+  flyerShareErrorResult,
+  flyerShareSentResult,
+  type FlyerShareResult
+} from '~~/shared/utils/flyerShareResult'
 
 type ShareContactRow = { id: string; name: string; email: string }
 
-/** Modal + send flow for Share flyer to contact. */
+/** Modal + send flow for Share flyer to contacts and / or recipient lists. */
 export function useShareFlyerToContacts() {
   const flyerApi = useFlyerApi()
   const marketingApi = useTenantMarketingApi()
@@ -31,9 +39,12 @@ export function useShareFlyerToContacts() {
   const contacts = ref<ShareContactRow[]>([])
   const selectedIds = ref<string[]>([])
   const searchQuery = ref('')
+  const mode = ref<FlyerShareRecipientMode>(FLYER_SHARE_RECIPIENT_MODE_CONTACTS)
+  const recipientLists = useShareFlyerRecipientLists(searchQuery)
   const pendingLoad = ref(false)
   const pendingSend = ref(false)
   const loadError = ref('')
+  const shareResult = ref<FlyerShareResult | null>(null)
 
   const shareFeatureEnabled = computed(
     () => tenantFlagsLoaded.value && allowTenantShareFlyers.value === true
@@ -62,6 +73,14 @@ export function useShareFlyerToContacts() {
   })
 
   const selectedCount = computed(() => selectedIds.value.length)
+  const hasSelection = computed(
+    () => selectedCount.value > 0 || recipientLists.selectedListCount.value > 0
+  )
+
+  function setMode(next: FlyerShareRecipientMode) {
+    mode.value = next
+    searchQuery.value = ''
+  }
 
   function toggleContact(id: string) {
     const set = new Set(selectedIds.value)
@@ -93,6 +112,7 @@ export function useShareFlyerToContacts() {
           name: String(c.name || '').trim(),
           email: String(c.email || '').trim()
         }))
+      recipientLists.setLists(res.lists)
     } catch (err: unknown) {
       const msg =
         err && typeof err === 'object' && 'data' in err
@@ -100,6 +120,7 @@ export function useShareFlyerToContacts() {
           : ''
       loadError.value = msg || 'Could not load contacts.'
       contacts.value = []
+      recipientLists.setLists([])
     } finally {
       pendingLoad.value = false
     }
@@ -117,7 +138,8 @@ export function useShareFlyerToContacts() {
     }
     flyer.value = row
     selectedIds.value = []
-    searchQuery.value = ''
+    recipientLists.resetListSelection()
+    setMode(FLYER_SHARE_RECIPIENT_MODE_CONTACTS)
     open.value = true
     void loadContacts()
   }
@@ -127,6 +149,7 @@ export function useShareFlyerToContacts() {
     open.value = false
     flyer.value = null
     selectedIds.value = []
+    recipientLists.resetListSelection()
     searchQuery.value = ''
     loadError.value = ''
   }
@@ -134,28 +157,37 @@ export function useShareFlyerToContacts() {
   async function sendShare() {
     const target = flyer.value
     if (!target || pendingSend.value) return
-    if (!selectedIds.value.length) {
+    if (!hasSelection.value) {
       toast.error(FLYER_SHARE_NO_CONTACTS_MESSAGE)
       return
     }
     pendingSend.value = true
     try {
       const res = await flyerApi.shareFlyerToContacts(target.id, {
-        contactIds: selectedIds.value
+        contactIds: selectedIds.value,
+        recipientListIds: recipientLists.selectedListIds.value
       })
-      const suffix =
-        res.failed > 0 ? ` (${res.sent} sent, ${res.failed} failed)` : ` to ${res.sent}`
-      toast.success(`${FLYER_SHARE_SUCCESS_TOAST}${suffix}`)
       pendingSend.value = false
       closeShare()
+      shareResult.value = flyerShareSentResult(res)
     } catch (err: unknown) {
-      const msg =
-        err && typeof err === 'object' && 'data' in err
-          ? String((err as { data?: { message?: string } }).data?.message || '')
-          : ''
-      toast.error(msg || 'Could not share flyer')
+      console.error('[flyerShare] send failed', {
+        flyerId: target.id,
+        error: err instanceof Error ? err.message : String(err)
+      })
       pendingSend.value = false
+      shareResult.value = flyerShareErrorResult(err)
     }
+  }
+
+  function dismissShareResult() {
+    shareResult.value = null
+  }
+
+  /** Error modal "Try again": the Share modal (and selection) is still open underneath. */
+  function retryShare() {
+    dismissShareResult()
+    void sendShare()
   }
 
   return {
@@ -165,10 +197,20 @@ export function useShareFlyerToContacts() {
     filteredContacts,
     selectedIds,
     selectedCount,
+    hasSelection,
     searchQuery,
+    mode,
+    setMode,
+    filteredLists: recipientLists.filteredLists,
+    selectedListCount: recipientLists.selectedListCount,
+    toggleList: recipientLists.toggleList,
+    isListSelected: recipientLists.isListSelected,
     pendingLoad,
     pendingSend,
     loadError,
+    shareResult,
+    dismissShareResult,
+    retryShare,
     canShareFlyers,
     canShareFlyerRow,
     openShare,

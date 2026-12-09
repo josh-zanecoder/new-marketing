@@ -132,7 +132,7 @@ export function useFlyerApi() {
 
   async function shareFlyerToContacts(
     flyerId: string,
-    body: { contactIds: string[]; subject?: string }
+    body: { contactIds: string[]; recipientListIds?: string[]; subject?: string }
   ) {
     return $fetch<{ ok: boolean; sent: number; failed: number; errors: string[] }>(
       `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/share`,

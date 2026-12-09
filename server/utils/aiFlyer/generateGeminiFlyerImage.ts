@@ -14,8 +14,17 @@ type GeminiPart = {
 }
 
 type GeminiResponse = {
-  candidates?: Array<{ content?: { parts?: GeminiPart[] } }>
+  candidates?: Array<{ content?: { parts?: GeminiPart[] }; finishReason?: string }>
+  promptFeedback?: { blockReason?: string }
   error?: { message?: string }
+}
+
+/** "blockReason=SAFETY" / "finishReason=IMAGE_SAFETY" so safety blocks are classifiable. */
+function geminiNoImageReason(json: GeminiResponse): string {
+  const blockReason = json.promptFeedback?.blockReason
+  if (blockReason) return ` (blockReason=${blockReason})`
+  const finishReason = json.candidates?.[0]?.finishReason
+  return finishReason ? ` (finishReason=${finishReason})` : ''
 }
 
 /**
@@ -79,5 +88,5 @@ export async function generateGeminiFlyerImage(input: {
     }
   }
 
-  throw new Error('Gemini response did not include an image')
+  throw new Error(`Gemini response did not include an image${geminiNoImageReason(json)}`)
 }

@@ -1,4 +1,4 @@
-import { FLYER_AE_FIELD_PHONE, FLYER_AE_FIELDS } from '../constants/flyerAePlacement'
+import { FLYER_AE_FIELD_NMLS, FLYER_AE_FIELD_PHONE, FLYER_AE_FIELDS } from '../constants/flyerAePlacement'
 import {
   FLYER_AE_MANUAL_VALUE_MAX_LENGTH,
   FLYER_AE_PRINT_SOURCE_AE,
@@ -7,6 +7,7 @@ import {
 } from '../constants/flyerAePrintSource'
 import type { FlyerAeValues } from '../types/flyerAePlacement'
 import type { FlyerAePrintRequest } from '../types/flyerAePrint'
+import { formatFlyerNmls } from './formatFlyerNmls'
 import { formatUsPhoneNumber } from './formatUsPhoneNumber'
 
 export class FlyerAePrintRequestError extends Error {
@@ -34,7 +35,9 @@ function normalizeManualValues(input: unknown): FlyerAeValues {
   const values = Object.fromEntries(
     FLYER_AE_FIELDS.map((field) => {
       const value = cleanFlyerAeManualValue(raw[field])
-      return [field, field === FLYER_AE_FIELD_PHONE ? formatUsPhoneNumber(value) : value]
+      if (field === FLYER_AE_FIELD_PHONE) return [field, formatUsPhoneNumber(value)]
+      if (field === FLYER_AE_FIELD_NMLS) return [field, formatFlyerNmls(value)]
+      return [field, value]
     })
   ) as FlyerAeValues
   if (!FLYER_AE_FIELDS.some((field) => values[field])) {

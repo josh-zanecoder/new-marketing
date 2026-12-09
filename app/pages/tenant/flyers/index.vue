@@ -3,6 +3,7 @@ import {
   FLYER_VERSION_USE_CONFIRM_TEXT,
   FLYER_VERSION_USE_CONFIRM_TITLE
 } from '~~/shared/constants/flyerVersionHistoryCopy'
+import { flyerShareSendingSummary } from '~~/shared/constants/flyerShareFeedbackCopy'
 import { AI_FLYER_APPROVAL_PENDING } from '~~/shared/aiFlyerApproval'
 import { canReviseAiFlyer } from '~~/shared/utils/canReviseAiFlyer'
 import { isFlyerAeEditableMime } from '~~/shared/utils/flyerUpload'
@@ -98,6 +99,7 @@ const {
 
 const router = useRouter()
 const {
+  allowTenantRetailFlyerContact,
   allowTenantMarketingFlyers,
   allowTenantAiFlyers,
   allowTenantAiFlyerBrandOverride,
@@ -106,6 +108,8 @@ const {
   loadDefaultCampaignSender,
   loaded: flyersFlagLoaded
 } = useDefaultCampaignSender()
+const { setRetailFlag } = useFlyerContactCopy()
+watch(allowTenantRetailFlyerContact, setRetailFlag, { immediate: true })
 void loadDefaultCampaignSender()
 
 const canUseMarketingFlyers = computed(
@@ -125,10 +129,20 @@ const {
   contacts: shareContacts,
   filteredContacts: shareFilteredContacts,
   selectedCount: shareSelectedCount,
+  hasSelection: shareHasSelection,
+  mode: shareMode,
+  setMode: setShareMode,
+  filteredLists: shareFilteredLists,
+  selectedListCount: shareSelectedListCount,
+  toggleList: toggleShareList,
+  isListSelected: isShareListSelected,
   searchQuery: shareSearchQuery,
   pendingLoad: sharePendingLoad,
   pendingSend: sharePendingSend,
   loadError: shareLoadError,
+  shareResult,
+  dismissShareResult,
+  retryShare,
   canShareFlyerRow,
   openShare,
   closeShare,
@@ -172,6 +186,8 @@ const {
   selectedCategoryId: aiSelectedCategoryId,
   prompt: aiPrompt,
   referenceAttachments: aiReferenceAttachments,
+  referenceCount: aiReferenceCount,
+  library: aiReferenceLibrary,
   providerLabel: aiProviderLabel,
   canSubmit: canSubmitAiFlyer,
   canAttachMore: canAttachAiReferences,
@@ -184,6 +200,7 @@ const {
 } = useCreateAiFlyerModal({
   aiFlyerApiKeyConfigured,
   aiFlyerProvider,
+  libraryFlyers: flyers,
   onCreated: async (flyer) => {
     await loadAll({ force: true })
     openFlyerPreview(flyer)
@@ -437,6 +454,8 @@ onActivated(() => {
       :selected-category-id="aiSelectedCategoryId"
       :prompt="aiPrompt"
       :reference-attachments="aiReferenceAttachments"
+      :library-refs="aiReferenceLibrary.selected.value"
+      :reference-count="aiReferenceCount"
       :category-assign-options="categoryAssignOptions"
       :categories-manage-path="categoriesManagePath"
       :has-categories="categories.length > 0"
@@ -454,7 +473,21 @@ onActivated(() => {
       @update:prompt="aiPrompt = $event"
       @reference-files="addAiReferenceFiles"
       @remove-reference="removeAiReferenceAttachment"
+      @remove-library-reference="aiReferenceLibrary.remove"
+      @pick-library="aiReferenceLibrary.openPicker"
       @submit="submitAiFlyerCreate"
+    />
+
+    <TenantAiFlyerLibraryReferencePicker
+      v-model:search-query="aiReferenceLibrary.searchQuery.value"
+      :open="aiReferenceLibrary.pickerOpen.value"
+      :options="aiReferenceLibrary.filtered.value"
+      :has-any="aiReferenceLibrary.available.value.length > 0"
+      :draft-ids="aiReferenceLibrary.draftIds.value"
+      :remaining="aiReferenceLibrary.draftRemaining.value"
+      @toggle="aiReferenceLibrary.toggleDraft"
+      @confirm="aiReferenceLibrary.confirmPicker"
+      @close="aiReferenceLibrary.closePicker"
     />
 
     <TenantAiFlyerBrandSettingsModal
@@ -508,6 +541,11 @@ onActivated(() => {
       :contacts="shareContacts"
       :filtered-contacts="shareFilteredContacts"
       :selected-count="shareSelectedCount"
+      :has-selection="shareHasSelection"
+      :mode="shareMode"
+      :filtered-lists="shareFilteredLists"
+      :selected-list-count="shareSelectedListCount"
+      :is-list-selected="isShareListSelected"
       :search-query="shareSearchQuery"
       :pending-load="sharePendingLoad"
       :pending-send="sharePendingSend"
@@ -518,6 +556,20 @@ onActivated(() => {
       @refresh="refreshShareContacts"
       @update:search-query="shareSearchQuery = $event"
       @toggle="toggleShareContact"
+      @toggle-list="toggleShareList"
+      @update:mode="setShareMode"
+    />
+
+    <TenantFlyerShareSendingLoader
+      :open="sharePendingSend"
+      :flyer-name="shareFlyer?.name || ''"
+      :summary="flyerShareSendingSummary(shareSelectedCount, shareSelectedListCount)"
+    />
+
+    <TenantFlyerShareResultModal
+      :result="shareResult"
+      @close="dismissShareResult"
+      @retry="retryShare"
     />
 
     <TenantFlyerPrintPreviewModal

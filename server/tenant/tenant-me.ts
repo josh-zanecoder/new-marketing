@@ -29,6 +29,7 @@ import { parseAllowTenantContacts } from '~~/shared/allowTenantContacts'
 import { parseAllowTenantShareFlyers } from '~~/shared/allowTenantShareFlyers'
 import { parseAllowTenantAiFlyers } from '~~/shared/allowTenantAiFlyers'
 import { parseAllowTenantRequireAiFlyerApproval } from '~~/shared/allowTenantRequireAiFlyerApproval'
+import { parseAllowTenantRetailFlyerContact } from '~~/shared/allowTenantRetailFlyerContact'
 import { parseAllowTenantAiFlyerBrandOverride } from '~~/shared/allowTenantAiFlyerBrandOverride'
 import { parseAiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
 import { isAiFlyerSecretEnvelope } from '~~/shared/constants/aiFlyerKms'
@@ -163,6 +164,10 @@ export async function buildTenantMeResponse(event: H3Event) {
     /** When false/omitted, AI flyers skip the approval workflow. */
     allowTenantRequireAiFlyerApproval: parseAllowTenantRequireAiFlyerApproval(
       registryDoc?.allowTenantRequireAiFlyerApproval
+    ),
+    /** True = retail lender (LO flyer contact info + NMLS); false/omitted = wholesale (AE). */
+    allowTenantRetailFlyerContact: parseAllowTenantRetailFlyerContact(
+      registryDoc?.allowTenantRetailFlyerContact
     ),
     /** When false/omitted, the Create with AI brand settings icon stays hidden. */
     allowTenantAiFlyerBrandOverride: parseAllowTenantAiFlyerBrandOverride(

@@ -3,9 +3,9 @@ import {
   FLYER_AE_FIELD_EMAIL,
   FLYER_AE_FIELD_LABELS,
   FLYER_AE_FIELD_NAME,
+  FLYER_AE_FIELD_NMLS,
   FLYER_AE_FIELD_PHONE,
   FLYER_AE_FIELD_SAMPLES,
-  FLYER_AE_FIELDS,
   type FlyerAeField
 } from '~~/shared/constants/flyerAePlacement'
 import { FLYER_AE_PRINT_MANUAL_HINT, FLYER_AE_PRINT_TYPED_IN_HINT } from '~~/shared/constants/flyerAePrintCopy'
@@ -28,7 +28,8 @@ const emit = defineEmits<{
 const INPUT_TYPES: Record<FlyerAeField, string> = {
   [FLYER_AE_FIELD_NAME]: 'text',
   [FLYER_AE_FIELD_PHONE]: 'tel',
-  [FLYER_AE_FIELD_EMAIL]: 'email'
+  [FLYER_AE_FIELD_EMAIL]: 'email',
+  [FLYER_AE_FIELD_NMLS]: 'text'
 }
 
 /** Contact numbers show and save in US format `(123) 123-1234`. */
@@ -43,17 +44,18 @@ function onInput(field: FlyerAeField, event: Event) {
   if (input.value !== value) input.value = value
   emit('update', field, value)
 }
+const { contactCopy, contactFields } = useFlyerContactCopy()
 </script>
 
 <template>
   <div class="space-y-3">
     <p class="text-xs text-slate-500">
-      {{ source === FLYER_AE_PRINT_SOURCE_MANUAL ? FLYER_AE_PRINT_TYPED_IN_HINT : FLYER_AE_PRINT_MANUAL_HINT }}
+      {{ source === FLYER_AE_PRINT_SOURCE_MANUAL ? contactCopy(FLYER_AE_PRINT_TYPED_IN_HINT) : contactCopy(FLYER_AE_PRINT_MANUAL_HINT) }}
     </p>
-    <label v-for="field in FLYER_AE_FIELDS" :key="field" class="block">
+    <label v-for="field in contactFields" :key="field" class="block">
       <span class="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
         <component :is="FLYER_AE_FIELD_ICONS[field]" class="h-3.5 w-3.5 text-primary-600" aria-hidden="true" />
-        {{ FLYER_AE_FIELD_LABELS[field] }}
+        {{ contactCopy(FLYER_AE_FIELD_LABELS[field]) }}
       </span>
       <input
         :type="INPUT_TYPES[field]"
