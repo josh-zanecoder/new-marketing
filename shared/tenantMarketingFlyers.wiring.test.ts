@@ -67,8 +67,10 @@ describe('tenant Marketing Flyers (Marketing Flyers flag path)', () => {
   it('shows Create with AI when allowTenantAiFlyers is on', () => {
     const page = readFileSync(resolve(root, 'app/pages/tenant/flyers/index.vue'), 'utf8')
     expect(page).toContain('allowTenantAiFlyers')
-    expect(page).toContain('canShowAiFlyerCreate')
-    expect(page).toContain('AI_FLYER_CREATE_BUTTON_LABEL')
+    expect(page).toContain(':show-ai-create="canShowAiFlyerCreate"')
+    expect(
+      readFileSync(resolve(root, 'app/components/tenant/FlyersPageHeaderActions.vue'), 'utf8')
+    ).toContain('AI_FLYER_CREATE_BUTTON_LABEL')
     expect(page).toContain('TenantCreateAiFlyerModal')
   })
 

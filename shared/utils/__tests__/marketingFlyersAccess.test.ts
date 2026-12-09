@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   MARKETING_FLYERS_ADD_PERMISSION,
+  MARKETING_FLYERS_AI_CONFIG_PERMISSION,
   MARKETING_FLYERS_APPROVE_PERMISSION,
   MARKETING_FLYERS_DELETE_PERMISSION,
   MARKETING_FLYERS_EDIT_PERMISSION,
@@ -24,7 +25,8 @@ describe('resolveMarketingFlyersAccess', () => {
       canApproveFlyers: false,
       canShareFlyers: true,
       canCreateAiFlyers: true,
-      canReviseAiFlyers: true
+      canReviseAiFlyers: true,
+      canConfigureAiFlyers: true
     })
   })
 
@@ -95,6 +97,17 @@ describe('resolveMarketingFlyersAccess', () => {
       canAddFlyers: false,
       canEditFlyers: true,
     })
+  })
+
+  it('gates AI brand settings on marketing:flyers:ai-config', () => {
+    const access = (permissions: string[]) =>
+      resolveMarketingFlyersAccess({ hasCrmPermissionSnapshot: true, permissions })
+
+    expect(access([MARKETING_FLYERS_READ_PERMISSION]).canConfigureAiFlyers).toBe(false)
+    expect(
+      access([MARKETING_FLYERS_READ_PERMISSION, MARKETING_FLYERS_AI_CONFIG_PERMISSION])
+        .canConfigureAiFlyers
+    ).toBe(true)
   })
 
   it('denies read when the CRM snapshot lacks flyers read', () => {

@@ -1,6 +1,6 @@
 /** Limits for per-tenant AI flyer brand guidelines (no tenant-specific brand values). */
 export const AI_FLYER_BRAND_NAME_MAX_LENGTH = 120
-export const AI_FLYER_BRAND_FONTS_MAX = 12
+export const AI_FLYER_BRAND_FONTS_MAX = 30
 export const AI_FLYER_BRAND_FONT_NAME_MAX_LENGTH = 80
 export const AI_FLYER_BRAND_COLORS_PRIMARY_MAX = 8
 export const AI_FLYER_BRAND_COLORS_SECONDARY_MAX = 12
@@ -24,7 +24,8 @@ export const AI_FLYER_BRAND_ADD_FONT_LABEL = 'Add more fonts'
 export const AI_FLYER_BRAND_ADD_PRIMARY_COLOR_LABEL = 'Add more primary colors'
 export const AI_FLYER_BRAND_ADD_SECONDARY_COLOR_LABEL = 'Add more secondary colors'
 export const AI_FLYER_BRAND_REMOVE_ROW_LABEL = 'Remove'
-export const AI_FLYER_BRAND_FONT_PLACEHOLDER = 'e.g. Lexend'
+export const AI_FLYER_BRAND_FONT_PLACEHOLDER = 'Pick or type a font, e.g. Lexend'
+export const AI_FLYER_BRAND_COLOR_PICKER_LABEL = 'Pick color'
 export const AI_FLYER_BRAND_PRIMARY_COLOR_PLACEHOLDER = '#BE1E2D'
 export const AI_FLYER_BRAND_SECONDARY_COLOR_PLACEHOLDER = '#231F1F'
 

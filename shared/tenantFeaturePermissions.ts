@@ -22,6 +22,7 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantShareFlyers',
   'allowTenantAiFlyers',
   'allowTenantRequireAiFlyerApproval',
+  'allowTenantAiFlyerBrandOverride',
   'allowTenantStatusCampaignRules',
   'allowTenantTracking',
   'allowTenantCustomMarketing',
@@ -274,6 +275,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-require-ai-flyer-approval'
   },
   {
+    key: 'allowTenantAiFlyerBrandOverride',
+    code: 'flyers:ai-brand-override',
+    label: 'Tenant can edit AI flyer brand',
+    description:
+      'Shows a settings icon in Create with AI so tenant users with marketing:flyers:ai-config can override the brand name, logo, fonts, colors, color notes, and compliance wording. Provider, model, and API key stay superadmin-only.',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-ai-flyer-brand-override'
+  },
+  {
     key: 'allowTenantStatusCampaignRules',
     code: 'campaigns:status-rules',
     label: 'Status-based campaign triggers',
@@ -364,6 +375,7 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantShareFlyers: false,
     allowTenantAiFlyers: false,
     allowTenantRequireAiFlyerApproval: false,
+    allowTenantAiFlyerBrandOverride: false,
     allowTenantStatusCampaignRules: false,
     // Default ON — Tracking was always available before this flag existed.
     allowTenantTracking: true,

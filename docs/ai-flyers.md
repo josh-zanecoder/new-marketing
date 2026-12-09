@@ -89,14 +89,35 @@ Limits live in `shared/constants/aiFlyerCreateSecurity.ts`.
 | --- | --- |
 | Brand name | Company / brand title (also accepts stored aliases `companyName` / `title`); injected into AI prompts |
 | Logo | PNG/JPEG/GIF/WebP upload (≤2MB) **or** public https image URL; attached on every AI create/revise |
-| Fonts | One input per font + **Add more fonts** (max 12) |
-| Primary / secondary colors | One hex input per color + **Add more … colors** |
+| Fonts | One row per font + **Add more fonts** (max **30**, counter shown). Each row is a searchable dropdown that opens **directly under the input** (`AiFlyerBrandFontCombobox.vue` + `useAiFlyerBrandFontCombobox.ts`): groups **Microsoft Office & system** (Word fonts like Calibri, Aptos, Century Gothic + macOS fonts — `officeSystemFonts.ts`) then **every Google Fonts family** by category (~1,900 — `googleFontFamilies.json`). Type to filter (prefix matches first, max 150 shown — `filterAiFlyerBrandFontGroups.ts`), arrow keys + Enter to pick, or type any other font name and press Enter. Fonts used in other rows are hidden; names render in their own font when installed |
+| Primary / secondary colors | One row per color + **Add more … colors**. Each row has a **color swatch** (native picker) synced with the hex text input — pick a color or type the hex (`#RGB` / `#RRGGBB`); picks are saved uppercase (`toAiFlyerBrandColorInputValue.ts`) |
 | Color notes | Free text |
 | Compliance wording | Required disclaimer text |
 
 Sample / reference flyers: tenants **upload attachments** in Create with AI (not admin IDs).
 
 Empty guidelines → field unset. Invalid hex colors are dropped on parse. Prompt helper: `shared/utils/buildAiFlyerBrandPromptSection.ts`.
+
+## Tenant brand override (settings icon in Create with AI)
+
+Tenants can edit **their own brand guidelines** (brand name, logo, fonts, colors, color notes, compliance wording) without superadmin help. **Provider, model, and OpenAI API key stay superadmin-only** — tenant endpoints never read, return, or write them.
+
+| Gate | Where |
+| --- | --- |
+| Superadmin flag | `clients.allowTenantAiFlyerBrandOverride` — **Tenant permissions → "Tenant can edit AI flyer brand"** (`flyers:ai-brand-override`, PATCH `/api/v1/admin/tenants/db/:dbName/allow-tenant-ai-flyer-brand-override`). Default `false` |
+| AI flyers on | `allowTenantAiFlyers` must also be `true` |
+| Role permission | `marketing:flyers:ai-config` from the CRM handoff (mortdash-crm role, or retail `marketing-flyers:ai-config` mapped on handoff). No permission snapshot (direct tenant login) → allowed |
+
+UI: a **Settings (gear) icon** in the **Create with AI** header (next to close) + a "You can override your brand name, logo, fonts, colors and compliance wording." link on the left of the modal footer (beside Cancel / Generate) (`CreateAiFlyerModal.vue`, `canConfigureBrand`). Opens `AiFlyerBrandSettingsModal.vue` (1:1 `AiFlyerBrandSettingsSkeleton.vue` on first load; hides CRM Back/header via `MARKETING_EMBED_OVERLAY_AI_FLYER_BRAND_SETTINGS`). Logic: `useTenantAiFlyerBrandSettings.ts` → `useAiFlyerBrandApi.ts`.
+
+The brand form is shared with the superadmin AI Flyers tab: `useAiFlyerBrandGuidelinesForm.ts` + `AiFlyerBrandGuidelinesFields.vue`.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/v1/tenant/flyers/ai-brand` | `{ ok, aiFlyerBrandGuidelines }` |
+| `PATCH /api/v1/tenant/flyers/ai-brand` | Body `{ aiFlyerBrandGuidelines }` only; `$set` / `$unset` of `aiFlyerBrandGuidelines` (`saveTenantAiFlyerBrandGuidelines.ts`). Other keys ignored |
+
+Both use `requireTenantAiFlyerBrandOverride` (AI flyers on → brand override flag → `marketing:flyers:ai-config`); 403 otherwise.
 
 ## KMS / encryption
 
@@ -135,7 +156,7 @@ Local `.env` / `.env.production` include `GCP_KMS_AI_FLYER_*`. Mirror the same v
 
 ## Tenant `/me`
 
-Exposes `allowTenantAiFlyers`, `aiFlyerProvider`, `aiFlyerApiKeyConfigured` (no secret, no need to ship full brand text to every page load until generate UI needs it).
+Exposes `allowTenantAiFlyers`, `allowTenantAiFlyerBrandOverride`, `aiFlyerProvider`, `aiFlyerApiKeyConfigured` (no secret, no need to ship full brand text to every page load until generate UI needs it).
 
 ## Tests
 
@@ -182,5 +203,22 @@ npm run test -- \
   server/utils/aiFlyer/__tests__/parseAiFlyerReferenceDataUrl.test.ts \
   server/utils/aiFlyer/__tests__/sanitizeAiFlyerProviderError.test.ts \
   server/utils/aiFlyer/__tests__/sanitizeAiFlyerReferenceFileName.test.ts \
-  server/utils/admin/__tests__/adminTenantProxyRestrictions.test.ts
+  server/utils/admin/__tests__/adminTenantProxyRestrictions.test.ts \
+  shared/__tests__/allowTenantAiFlyerBrandOverride.test.ts \
+  shared/constants/__tests__/aiFlyerBrandOverrideCopy.test.ts \
+  shared/constants/__tests__/marketingFlyersPermissions.test.ts \
+  shared/utils/__tests__/marketingFlyersAccess.test.ts \
+  server/utils/aiFlyer/__tests__/saveTenantAiFlyerBrandGuidelines.test.ts \
+  server/utils/aiFlyer/__tests__/tenantAiFlyerBrandOverride.wiring.test.ts \
+  app/composables/__tests__/useTenantAiFlyerBrandSettings.test.ts
 ```
+
+### Regenerating the Google Fonts list
+
+`shared/constants/googleFontFamilies.json` (family names grouped by category) is generated from the `google-font-metadata` **dev** dependency so the app does not ship the 57MB package:
+
+```bash
+npm run fonts:google:generate
+```
+
+Font picker tests: `shared/constants/__tests__/aiFlyerBrandFontSuggestions.test.ts`, `shared/constants/__tests__/aiFlyerBrandFontPickerCopy.test.ts`, `shared/utils/__tests__/filterAiFlyerBrandFontGroups.test.ts`, `shared/utils/__tests__/toAiFlyerBrandColorInputValue.test.ts`, `app/composables/admin/__tests__/useAiFlyerBrandFontCombobox.test.ts`.

@@ -75,5 +75,5 @@ See also: [AI flyers](./ai-flyers.md).
 When approval is required, a newly generated AI flyer is **Pending**. After **Create with AI**:
 
 - Toast: **"Flyer generated and sent for approval first"** (instead of "Flyer generated").
-- The preview opens automatically and shows an amber **Waiting for approval** note at the bottom: *"This flyer needs approval first. An approver will review it before it can be printed."* Print stays disabled until approved.
+- The preview opens automatically and shows a compact amber **Waiting for approval** notice at the top-left, directly above the action buttons (status first, then actions; it sits over the dark margin so it never covers the flyer): *"This flyer needs approval first. An approver will review it before it can be printed."* Print stays disabled until approved.
 - The note shows for any pending flyer opened in the gallery preview (`FlyerPreviewModal` prop `pendingApproval`, copy in `flyerApprovalCopy.ts`). It is not shown on the approver review page.

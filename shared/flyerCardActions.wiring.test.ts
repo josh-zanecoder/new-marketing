@@ -66,7 +66,7 @@ describe('flyer card actions wiring', () => {
     )
     expect(card).toContain('flex h-full w-full flex-col')
     expect(card).toContain('flex flex-1 flex-col gap-2.5')
-    expect(card).toContain('mt-auto inline-flex w-full')
+    expect(card).toContain('<div class="mt-auto h-px bg-zinc-100" aria-hidden="true" />')
 
     const page = readFileSync(resolve(root, 'app/pages/tenant/flyers/index.vue'), 'utf8')
     expect(page).toContain('<li v-for="flyer in group.items" :key="flyer.id" class="flex">')

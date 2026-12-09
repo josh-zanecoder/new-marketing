@@ -2,6 +2,7 @@ import { createError, type H3Event } from 'h3'
 import { isTenantApiKeyAuthContext } from '@server/tenant/registry-auth'
 import type {
   MARKETING_FLYERS_ADD_PERMISSION,
+  MARKETING_FLYERS_AI_CONFIG_PERMISSION,
   MARKETING_FLYERS_AI_CREATE_PERMISSION,
   MARKETING_FLYERS_AI_REVISE_PERMISSION,
   MARKETING_FLYERS_APPROVE_PERMISSION,
@@ -20,6 +21,7 @@ type FlyersPermission =
   | typeof MARKETING_FLYERS_SHARE_PERMISSION
   | typeof MARKETING_FLYERS_AI_CREATE_PERMISSION
   | typeof MARKETING_FLYERS_AI_REVISE_PERMISSION
+  | typeof MARKETING_FLYERS_AI_CONFIG_PERMISSION
 
 /**
  * Enforce CRM handoff flyers permissions when the session carries a permission snapshot.

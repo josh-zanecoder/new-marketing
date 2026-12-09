@@ -12,3 +12,5 @@ export const FLYER_CARD_OPEN_PREVIEW_HINT = 'Open preview' as const
 export const FLYER_CARD_PRINT_BLOCKED_HINT =
   'Approve this flyer before printing' as const
 export const FLYER_CARD_ACTIONS_GROUP_LABEL = 'Flyer actions' as const
+/** Small heading above the Print button and action row. */
+export const FLYER_CARD_ACTIONS_HEADING = 'Actions' as const

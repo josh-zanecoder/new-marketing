@@ -26,5 +26,6 @@ export function useMarketingFlyersPermissions() {
     canShareFlyers: computed(() => access.value.canShareFlyers),
     canCreateAiFlyers: computed(() => access.value.canCreateAiFlyers),
     canReviseAiFlyers: computed(() => access.value.canReviseAiFlyers),
+    canConfigureAiFlyers: computed(() => access.value.canConfigureAiFlyers),
   }
 }

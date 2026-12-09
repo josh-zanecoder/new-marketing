@@ -15,6 +15,7 @@ import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbS
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantRequireAiFlyerApproval } from '~~/shared/allowTenantRequireAiFlyerApproval'
+import { parseAllowTenantAiFlyerBrandOverride } from '~~/shared/allowTenantAiFlyerBrandOverride'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
 import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
@@ -91,6 +92,10 @@ export function parseRegistryAllowTenantTemplateApproval(doc: RegistryTenantDoc)
 
 export function parseRegistryAllowTenantRequireAiFlyerApproval(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantRequireAiFlyerApproval(doc.allowTenantRequireAiFlyerApproval)
+}
+
+export function parseRegistryAllowTenantAiFlyerBrandOverride(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantAiFlyerBrandOverride(doc.allowTenantAiFlyerBrandOverride)
 }
 
 export function parseRegistryAllowTenantImages(doc: RegistryTenantDoc): boolean {
@@ -462,6 +467,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantLoRecipientLists = parseRegistryAllowTenantLoRecipientLists(doc)
   const allowTenantTemplateApproval = parseRegistryAllowTenantTemplateApproval(doc)
   const allowTenantRequireAiFlyerApproval = parseRegistryAllowTenantRequireAiFlyerApproval(doc)
+  const allowTenantAiFlyerBrandOverride = parseRegistryAllowTenantAiFlyerBrandOverride(doc)
   const allowTenantImages = parseRegistryAllowTenantImages(doc)
   const allowTenantAddContactType = parseRegistryAllowTenantAddContactType(doc)
   const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
@@ -509,6 +515,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
     allowTenantRequireAiFlyerApproval,
+    allowTenantAiFlyerBrandOverride,
     allowTenantImages,
     allowTenantAddContactType,
     allowTenantMarketingFlyers,

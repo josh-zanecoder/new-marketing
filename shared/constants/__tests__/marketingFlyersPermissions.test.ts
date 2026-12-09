@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   MARKETING_FLYERS_ADD_PERMISSION,
+  MARKETING_FLYERS_AI_CONFIG_PERMISSION,
   MARKETING_FLYERS_APPROVE_PERMISSION,
   MARKETING_FLYERS_DELETE_PERMISSION,
   MARKETING_FLYERS_EDIT_PERMISSION,
@@ -25,7 +26,12 @@ describe('marketingFlyersPermissions', () => {
       'marketing:flyers:approve',
       'marketing:flyers:share',
       'marketing:flyers:ai-create',
-      'marketing:flyers:ai-revise'
+      'marketing:flyers:ai-revise',
+      'marketing:flyers:ai-config'
     ])
+  })
+
+  it('exposes the AI brand config code (brand only, never provider / model / key)', () => {
+    expect(MARKETING_FLYERS_AI_CONFIG_PERMISSION).toBe('marketing:flyers:ai-config')
   })
 })

@@ -73,6 +73,8 @@ export interface AdminTenantRow {
   allowTenantAiFlyers: boolean
   /** When true, AI flyers require approval before print. */
   allowTenantRequireAiFlyerApproval: boolean
+  /** When true, tenant users may edit AI flyer brand guidelines. */
+  allowTenantAiFlyerBrandOverride: boolean
   /** Selected AI flyer provider, or null when unset. */
   aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
   /** Selected generation model for the provider, or null when provider unset. */

@@ -1410,6 +1410,7 @@ interface TenantDetail {
   allowTenantShareFlyers?: boolean
   allowTenantAiFlyers?: boolean
   allowTenantRequireAiFlyerApproval?: boolean
+  allowTenantAiFlyerBrandOverride?: boolean
   aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
   aiFlyerModel?: string | null
   aiFlyerApiKeyConfigured?: boolean

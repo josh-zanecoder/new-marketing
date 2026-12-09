@@ -100,6 +100,7 @@ const router = useRouter()
 const {
   allowTenantMarketingFlyers,
   allowTenantAiFlyers,
+  allowTenantAiFlyerBrandOverride,
   aiFlyerProvider,
   aiFlyerApiKeyConfigured,
   loadDefaultCampaignSender,
@@ -111,7 +112,8 @@ const canUseMarketingFlyers = computed(
   () => flyersFlagLoaded.value && allowTenantMarketingFlyers.value === true
 )
 
-const { canCreateAiFlyers, canReviseAiFlyers } = useMarketingFlyersPermissions()
+const { canCreateAiFlyers, canReviseAiFlyers, canConfigureAiFlyers } =
+  useMarketingFlyersPermissions()
 
 const { badgeLabel: pendingApprovalsBadgeLabel, refreshPendingCount } =
   usePendingFlyerApprovalsCount()
@@ -142,6 +144,16 @@ const canShowAiFlyerCreate = computed(
     allowTenantAiFlyers.value === true &&
     canCreateAiFlyers.value
 )
+
+const canConfigureAiFlyerBrand = computed(
+  () =>
+    canUseMarketingFlyers.value &&
+    allowTenantAiFlyers.value === true &&
+    allowTenantAiFlyerBrandOverride.value === true &&
+    canConfigureAiFlyers.value
+)
+
+const aiBrandSettings = useTenantAiFlyerBrandSettings()
 
 const canShowAiFlyerRevise = computed(
   () =>
@@ -434,13 +446,27 @@ onActivated(() => {
       :can-attach-more="canAttachAiReferences"
       :pending="aiCreatePending"
       :form-error="aiCreateFormError"
+      :can-configure-brand="canConfigureAiFlyerBrand"
       @close="closeAiCreateModal"
+      @brand-settings="aiBrandSettings.openSettings"
       @update:flyer-name="aiFlyerName = $event"
       @update:selected-category-id="aiSelectedCategoryId = $event"
       @update:prompt="aiPrompt = $event"
       @reference-files="addAiReferenceFiles"
       @remove-reference="removeAiReferenceAttachment"
       @submit="submitAiFlyerCreate"
+    />
+
+    <TenantAiFlyerBrandSettingsModal
+      :open="aiBrandSettings.open.value"
+      :form="aiBrandSettings.form"
+      :loading="aiBrandSettings.loading.value"
+      :has-loaded-once="aiBrandSettings.hasLoadedOnce.value"
+      :saving="aiBrandSettings.saving.value"
+      :can-save="aiBrandSettings.canSave.value"
+      :error="aiBrandSettings.error.value"
+      @close="aiBrandSettings.close"
+      @save="aiBrandSettings.save"
     />
 
     <TenantFlyerUploadLoader

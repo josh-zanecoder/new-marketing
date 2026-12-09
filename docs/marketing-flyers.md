@@ -14,6 +14,7 @@ AI create (provider + KMS-encrypted API key + **Create with AI** button) is docu
 | `marketing:flyers:delete` | Delete flyers |
 | `marketing:flyers:approve` | Approve/reject AI flyers when require-approval is on (see [AI flyer approval](./ai-flyer-approval.md)) |
 | `marketing:flyers:share` | Email flyers to contacts when the tenant share flag is on |
+| `marketing:flyers:ai-config` | Edit the tenant AI flyer **brand** settings (gear icon in Create with AI) when the brand override flag is on — never provider / model / API key (see [AI flyers](./ai-flyers.md#tenant-brand-override-settings-icon-in-create-with-ai)) |
 
 `edit` gates the card / preview **AE info** (Add or Edit AE info) and **History** buttons, every history-row action (View, Print, Edit, Use this version), the AE directory used by the editor, and `GET …/print?revision=n` (`resolveFlyerPrintPermission`). Printing the version in use stays on `read`. Server enforcement is in `requireMarketingFlyersPermission`; FE flag is `canEditFlyers` (`resolveMarketingFlyersAccess`). Existing CRM roles do **not** get `edit` automatically: a superadmin must tick it in the role editor (see CRM `docs/marketing-flyers-permissions.md`).
 
@@ -24,6 +25,7 @@ Handoff JWT filtering includes these codes. Firebase / legacy sessions without a
 | Field | UI code | Purpose |
 | --- | --- | --- |
 | `allowTenantShareFlyers` | `flyers:share-contacts` | Enables **Share flyers with contacts** (email) for the tenant. Off by default. Users still need `marketing:flyers:share`. |
+| `allowTenantAiFlyerBrandOverride` | `flyers:ai-brand-override` | Lets tenant users edit AI flyer brand guidelines from Create with AI. Off by default. Users still need `marketing:flyers:ai-config`. Provider / model / API key stay superadmin-only. |
 
 `PATCH /api/v1/admin/tenants/db/:dbName/allow-tenant-share-flyers` `{ "allowTenantShareFlyers": boolean }`.
 
@@ -115,7 +117,7 @@ Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** v
 | Page logic | `app/composables/useMarketingFlyersPage.ts` |
 | API client | `app/composables/useFlyerApi.ts` |
 | Group helper | `shared/utils/groupFlyersByCategory.ts` (only categories with ≥1 flyer) |
-| Share to contacts | Tenant `allowTenantShareFlyers` + CRM `marketing:flyers:share` + `POST /api/v1/tenant/flyers/:id/share` (emails flyer via default campaign sender; subject is the flyer name with no prefix; body is only the flyer image (or PDF link) with no name text; gated by AI approval when required) |
+| Share to contacts | Tenant `allowTenantShareFlyers` + CRM `marketing:flyers:share` + `POST /api/v1/tenant/flyers/:id/share` (emails flyer via default campaign sender; subject is the flyer name with no prefix; body is only the flyer image (or PDF link) with no name text; the image is centered and capped at **600px** wide (`FLYER_SHARE_EMAIL_IMAGE_WIDTH_PX`) — without a cap, Gmail stretched the ~1088px AI image across the whole pane and Retina screens upscaled it, so it looked blurry; gated by AI approval when required) |
 | Admin trash | `useAdminDeletedFlyers.ts`, `TenantAdminDeletedFlyersPanel`, `TenantTabsDeletedFlyersTab` |
 
 Deep-link filter: `/tenant/flyers?category=<id>` or `?category=uncategorized`. Empty categories are hidden from the gallery sections (filter dropdown still lists all Template categories). Admin trash: `/admin/tenants/:dbName?tab=deletedFlyers`.

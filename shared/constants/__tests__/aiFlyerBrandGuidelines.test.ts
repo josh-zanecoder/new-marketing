@@ -18,7 +18,7 @@ describe('aiFlyerBrandGuidelines', () => {
     expect(AI_FLYER_BRAND_ADD_FONT_LABEL).toBe('Add more fonts')
     expect(AI_FLYER_BRAND_ADD_PRIMARY_COLOR_LABEL).toContain('primary')
     expect(AI_FLYER_BRAND_ADD_SECONDARY_COLOR_LABEL).toContain('secondary')
-    expect(AI_FLYER_BRAND_FONTS_MAX).toBe(12)
+    expect(AI_FLYER_BRAND_FONTS_MAX).toBe(30)
     expect(AI_FLYER_BRAND_LOGO_LABEL).toBe('Brand logo')
     expect(AI_FLYER_BRAND_LOGO_MAX_BYTES).toBe(2 * 1024 * 1024)
     expect(AI_FLYER_BRAND_LOGO_URL_APPLY_LABEL).toBe('Use link')

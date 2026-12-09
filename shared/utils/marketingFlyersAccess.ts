@@ -1,5 +1,6 @@
 import {
   MARKETING_FLYERS_ADD_PERMISSION,
+  MARKETING_FLYERS_AI_CONFIG_PERMISSION,
   MARKETING_FLYERS_AI_CREATE_PERMISSION,
   MARKETING_FLYERS_AI_REVISE_PERMISSION,
   MARKETING_FLYERS_APPROVE_PERMISSION,
@@ -29,6 +30,8 @@ export type MarketingFlyersAccess = {
   canShareFlyers: boolean
   canCreateAiFlyers: boolean
   canReviseAiFlyers: boolean
+  /** Edit AI flyer brand settings (not provider / model / key). */
+  canConfigureAiFlyers: boolean
 }
 
 function hasCode(
@@ -66,5 +69,6 @@ export function resolveMarketingFlyersAccess(
     canShareFlyers: hasCode(granted, MARKETING_FLYERS_SHARE_PERMISSION),
     canCreateAiFlyers: hasCode(granted, MARKETING_FLYERS_AI_CREATE_PERMISSION),
     canReviseAiFlyers: hasCode(granted, MARKETING_FLYERS_AI_REVISE_PERMISSION),
+    canConfigureAiFlyers: hasCode(granted, MARKETING_FLYERS_AI_CONFIG_PERMISSION),
   }
 }

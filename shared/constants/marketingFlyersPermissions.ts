@@ -12,6 +12,8 @@ export const MARKETING_FLYERS_SHARE_PERMISSION = 'marketing:flyers:share' as con
 export const MARKETING_FLYERS_AI_CREATE_PERMISSION = 'marketing:flyers:ai-create' as const
 /** Revise existing image flyers with AI (tenant AI flag must also be on). */
 export const MARKETING_FLYERS_AI_REVISE_PERMISSION = 'marketing:flyers:ai-revise' as const
+/** Edit AI flyer brand settings from Create with AI (tenant brand-override flag must also be on). Never provider / model / API key. */
+export const MARKETING_FLYERS_AI_CONFIG_PERMISSION = 'marketing:flyers:ai-config' as const
 
 export const MARKETING_FLYERS_ACTION_PERMISSIONS = [
   MARKETING_FLYERS_ADD_PERMISSION,
@@ -20,7 +22,8 @@ export const MARKETING_FLYERS_ACTION_PERMISSIONS = [
   MARKETING_FLYERS_APPROVE_PERMISSION,
   MARKETING_FLYERS_SHARE_PERMISSION,
   MARKETING_FLYERS_AI_CREATE_PERMISSION,
-  MARKETING_FLYERS_AI_REVISE_PERMISSION
+  MARKETING_FLYERS_AI_REVISE_PERMISSION,
+  MARKETING_FLYERS_AI_CONFIG_PERMISSION
 ] as const
 
 export const MARKETING_FLYERS_PERMISSIONS = [

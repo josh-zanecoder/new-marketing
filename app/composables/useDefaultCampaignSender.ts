@@ -41,6 +41,7 @@ export type TenantMeCampaignSender = {
   allowTenantShareFlyers?: boolean
   allowTenantAiFlyers?: boolean
   allowTenantRequireAiFlyerApproval?: boolean
+  allowTenantAiFlyerBrandOverride?: boolean
   aiFlyerProvider?: AiFlyerProvider | null
   aiFlyerApiKeyConfigured?: boolean
   allowTenantStatusCampaignRules?: boolean
@@ -104,6 +105,8 @@ export function useDefaultCampaignSender() {
   const allowTenantAiFlyers = ref(false)
   /** Superadmin gate; false disables AI flyer approval workflow. */
   const allowTenantRequireAiFlyerApproval = ref(false)
+  /** Superadmin gate; false hides the Create with AI brand settings icon. */
+  const allowTenantAiFlyerBrandOverride = ref(false)
   /** Selected AI flyer provider from registry (no secret). */
   const aiFlyerProvider = ref<AiFlyerProvider | null>(null)
   /** True when a KMS-encrypted provider key is configured. */
@@ -207,6 +210,7 @@ export function useDefaultCampaignSender() {
       allowTenantAiFlyers.value = me?.allowTenantAiFlyers === true
       allowTenantRequireAiFlyerApproval.value =
         me?.allowTenantRequireAiFlyerApproval === true
+      allowTenantAiFlyerBrandOverride.value = me?.allowTenantAiFlyerBrandOverride === true
       aiFlyerProvider.value = parseAiFlyerProvider(me?.aiFlyerProvider)
       aiFlyerApiKeyConfigured.value = me?.aiFlyerApiKeyConfigured === true
       allowTenantStatusCampaignRules.value = me?.allowTenantStatusCampaignRules === true
@@ -269,6 +273,7 @@ export function useDefaultCampaignSender() {
       allowTenantShareFlyers.value = false
       allowTenantAiFlyers.value = false
       allowTenantRequireAiFlyerApproval.value = false
+      allowTenantAiFlyerBrandOverride.value = false
       aiFlyerProvider.value = null
       aiFlyerApiKeyConfigured.value = false
       allowTenantStatusCampaignRules.value = false
@@ -313,6 +318,7 @@ export function useDefaultCampaignSender() {
     allowTenantShareFlyers,
     allowTenantAiFlyers,
     allowTenantRequireAiFlyerApproval,
+    allowTenantAiFlyerBrandOverride,
     aiFlyerProvider,
     aiFlyerApiKeyConfigured,
     allowTenantStatusCampaignRules,

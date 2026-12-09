@@ -1,3 +1,4 @@
+import { FLYER_SHARE_EMAIL_IMAGE_WIDTH_PX } from '../constants/flyerShareEmailLayout'
 import { emailClientSafeImageHtml } from './emailTemplateHtmlImages'
 
 /**
@@ -21,7 +22,8 @@ export function buildFlyerShareEmailHtml(input: {
     ].join('')
   }
 
-  const raw = `<img src="${escapeAttr(url)}" alt="${name}" style="max-width:100%;height:auto;border:0;display:block;" />`
+  const width = FLYER_SHARE_EMAIL_IMAGE_WIDTH_PX
+  const raw = `<img src="${escapeAttr(url)}" alt="${name}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;margin:0 auto;border:0;" />`
   return emailClientSafeImageHtml(raw)
 }
 

@@ -11,6 +11,7 @@ import {
 import { FLYER_AE_PRINT_SOURCE_DESCRIPTIONS } from '~~/shared/constants/flyerAePrintCopy'
 import {
   FLYER_CARD_ACTIONS_GROUP_LABEL,
+  FLYER_CARD_ACTIONS_HEADING,
   FLYER_CARD_AE_INFO_SHORT_LABEL,
   FLYER_CARD_DELETE_LABEL,
   FLYER_CARD_HISTORY_SHORT_LABEL,
@@ -166,28 +167,31 @@ const secondaryBtnClass = computed(() => [
     </div>
 
     <div class="flex flex-1 flex-col gap-2.5 p-3.5">
-      <div class="space-y-1.5">
-        <div class="flex items-start justify-between gap-2">
-          <p class="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-900" :title="flyer.name">
-            {{ flyer.name }}
-          </p>
-          <TenantFlyerApprovalBadge
-            v-if="showStatusBadge"
-            class="shrink-0"
-            :status="flyer.approvalStatus"
-          />
-        </div>
+      <div class="flex min-w-0 items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-900" :title="flyer.name">
+          {{ flyer.name }}
+        </p>
         <TenantFlyerAeSourceBadge
           v-if="aeSourceLabel"
-          class="max-w-full"
+          class="max-w-[55%] shrink-0"
           :label="aeSourceLabel"
           :hint="aeSourceHint"
         />
+        <TenantFlyerApprovalBadge
+          v-if="showStatusBadge"
+          class="shrink-0"
+          :status="flyer.approvalStatus"
+        />
       </div>
+
+      <div class="mt-auto h-px bg-zinc-100" aria-hidden="true" />
+      <p class="-mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+        {{ FLYER_CARD_ACTIONS_HEADING }}
+      </p>
 
       <button
         type="button"
-        class="mt-auto inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+        class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
         :disabled="!canPrintFlyer"
         :title="canPrintFlyer ? FLYER_CARD_PRINT_LABEL : FLYER_CARD_PRINT_BLOCKED_HINT"
         @click="emit('print')"

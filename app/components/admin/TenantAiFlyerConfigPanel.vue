@@ -1,22 +1,9 @@
 <script setup lang="ts">
 import { useAdminTenantAiFlyerConfig } from '~/composables/admin/tenants/useAdminTenantAiFlyerConfig'
 import AdminAiFlyerModelCostBadge from '~/components/admin/AiFlyerModelCostBadge.vue'
-import AdminAiFlyerBrandListFields from '~/components/admin/AiFlyerBrandListFields.vue'
-import AdminAiFlyerBrandLogoField from '~/components/admin/AiFlyerBrandLogoField.vue'
+import AdminAiFlyerBrandGuidelinesFields from '~/components/admin/AiFlyerBrandGuidelinesFields.vue'
 import type { AiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
 import type { AiFlyerBrandGuidelines } from '~~/shared/utils/parseAiFlyerBrandGuidelines'
-import {
-  AI_FLYER_BRAND_ADD_FONT_LABEL,
-  AI_FLYER_BRAND_ADD_PRIMARY_COLOR_LABEL,
-  AI_FLYER_BRAND_ADD_SECONDARY_COLOR_LABEL,
-  AI_FLYER_BRAND_FONT_PLACEHOLDER,
-  AI_FLYER_BRAND_NAME_HELP,
-  AI_FLYER_BRAND_NAME_LABEL,
-  AI_FLYER_BRAND_NAME_MAX_LENGTH,
-  AI_FLYER_BRAND_NAME_PLACEHOLDER,
-  AI_FLYER_BRAND_PRIMARY_COLOR_PLACEHOLDER,
-  AI_FLYER_BRAND_SECONDARY_COLOR_PLACEHOLDER
-} from '~~/shared/constants/aiFlyerBrandGuidelines'
 
 const props = defineProps<{
   dbName: string
@@ -40,18 +27,11 @@ const initial = computed(() => ({
 }))
 
 const {
+  brand,
   provider,
   model,
   apiKey,
   clearKey,
-  brandName,
-  fonts,
-  primaryColors,
-  secondaryColors,
-  colorNotes,
-  complianceWording,
-  logo,
-  logoUrlDraft,
   saving,
   error,
   savedMessage,
@@ -60,18 +40,6 @@ const {
   providerOptions,
   modelOptions,
   isDirty,
-  addFont,
-  removeFont,
-  addPrimaryColor,
-  removePrimaryColor,
-  addSecondaryColor,
-  removeSecondaryColor,
-  pickLogoFile,
-  applyLogoUrl,
-  clearLogo,
-  fontsMax,
-  primaryColorsMax,
-  secondaryColorsMax,
   save
 } = useAdminTenantAiFlyerConfig(
   computed(() => props.dbName),
@@ -218,101 +186,7 @@ async function onSave() {
         </p>
       </div>
 
-      <div>
-        <label for="ai-flyer-brand-name" class="block text-xs font-medium text-slate-700">
-          {{ AI_FLYER_BRAND_NAME_LABEL }}
-        </label>
-        <p class="mt-0.5 text-[11px] text-slate-500">
-          {{ AI_FLYER_BRAND_NAME_HELP }}
-        </p>
-        <input
-          id="ai-flyer-brand-name"
-          v-model="brandName"
-          type="text"
-          :maxlength="AI_FLYER_BRAND_NAME_MAX_LENGTH"
-          :placeholder="AI_FLYER_BRAND_NAME_PLACEHOLDER"
-          autocomplete="organization"
-          class="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
-          :disabled="saving"
-        >
-      </div>
-
-      <AdminAiFlyerBrandLogoField
-        :logo="logo"
-        :logo-url-draft="logoUrlDraft"
-        :disabled="saving"
-        @pick="pickLogoFile"
-        @clear="clearLogo"
-        @update:logo-url-draft="logoUrlDraft = $event"
-        @apply-url="applyLogoUrl"
-      />
-
-      <AdminAiFlyerBrandListFields
-        v-model:items="fonts"
-        label="Fonts"
-        input-id-prefix="ai-flyer-font"
-        :max-items="fontsMax"
-        :add-label="AI_FLYER_BRAND_ADD_FONT_LABEL"
-        :placeholder="AI_FLYER_BRAND_FONT_PLACEHOLDER"
-        :disabled="saving"
-        @add="addFont"
-        @remove="removeFont"
-      />
-
-      <div class="grid gap-4 sm:grid-cols-2">
-        <AdminAiFlyerBrandListFields
-          v-model:items="primaryColors"
-          label="Primary colors (hex)"
-          input-id-prefix="ai-flyer-primary-color"
-          :max-items="primaryColorsMax"
-          :add-label="AI_FLYER_BRAND_ADD_PRIMARY_COLOR_LABEL"
-          :placeholder="AI_FLYER_BRAND_PRIMARY_COLOR_PLACEHOLDER"
-          mono
-          :disabled="saving"
-          @add="addPrimaryColor"
-          @remove="removePrimaryColor"
-        />
-        <AdminAiFlyerBrandListFields
-          v-model:items="secondaryColors"
-          label="Secondary colors (hex)"
-          input-id-prefix="ai-flyer-secondary-color"
-          :max-items="secondaryColorsMax"
-          :add-label="AI_FLYER_BRAND_ADD_SECONDARY_COLOR_LABEL"
-          :placeholder="AI_FLYER_BRAND_SECONDARY_COLOR_PLACEHOLDER"
-          mono
-          :disabled="saving"
-          @add="addSecondaryColor"
-          @remove="removeSecondaryColor"
-        />
-      </div>
-
-      <div>
-        <label for="ai-flyer-color-notes" class="block text-xs font-medium text-slate-700">
-          Color usage notes
-        </label>
-        <textarea
-          id="ai-flyer-color-notes"
-          v-model="colorNotes"
-          rows="2"
-          placeholder="e.g. Light yellows for backgrounds and design details"
-          class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
-          :disabled="saving"
-        />
-      </div>
-
-      <div>
-        <label for="ai-flyer-compliance" class="block text-xs font-medium text-slate-700">
-          Mandatory compliance wording
-        </label>
-        <textarea
-          id="ai-flyer-compliance"
-          v-model="complianceWording"
-          rows="4"
-          placeholder="Required disclaimer / NMLS / Equal Housing text for every flyer"
-          class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
-          :disabled="saving"
-        />
-      </div>
+      <AdminAiFlyerBrandGuidelinesFields :form="brand" id-prefix="ai-flyer" :disabled="saving" />
 
       <p class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600">
         Sample / reference flyers are attached by the tenant in

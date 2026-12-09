@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { FileText, Paperclip, Sparkles, X } from 'lucide-vue-next'
+import { FileText, Paperclip, Settings, Sparkles, X } from 'lucide-vue-next'
+import {
+  AI_FLYER_BRAND_OVERRIDE_BUTTON_LABEL,
+  AI_FLYER_BRAND_OVERRIDE_HINT
+} from '~~/shared/constants/aiFlyerBrandOverrideCopy'
 import {
   AI_FLYER_CREATE_CANCEL_LABEL,
   AI_FLYER_CREATE_CATEGORY_LABEL,
@@ -55,6 +59,8 @@ const props = defineProps<{
   canAttachMore: boolean
   pending: boolean
   formError: string
+  /** Show the brand settings icon (tenant override flag + marketing:flyers:ai-config). */
+  canConfigureBrand?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -65,6 +71,7 @@ const emit = defineEmits<{
   referenceFiles: [files: FileList | File[] | null]
   removeReference: [id: string]
   submit: []
+  'brand-settings': []
 }>()
 
 const promptCount = computed(() => props.prompt.length)
@@ -164,6 +171,18 @@ function onFileInputChange(event: Event) {
                   </div>
                 </div>
               </div>
+              <div class="flex shrink-0 items-center gap-1">
+              <button
+                v-if="canConfigureBrand"
+                type="button"
+                class="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-primary-700 disabled:opacity-60"
+                :aria-label="AI_FLYER_BRAND_OVERRIDE_BUTTON_LABEL"
+                :title="AI_FLYER_BRAND_OVERRIDE_BUTTON_LABEL"
+                :disabled="pending"
+                @click="emit('brand-settings')"
+              >
+                <Settings class="h-5 w-5" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 class="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-60"
@@ -173,6 +192,7 @@ function onFileInputChange(event: Event) {
               >
                 <X class="h-5 w-5" aria-hidden="true" />
               </button>
+              </div>
             </div>
           </div>
 
@@ -376,6 +396,16 @@ function onFileInputChange(event: Event) {
           </div>
 
           <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-5 py-4 sm:px-6">
+            <button
+              v-if="canConfigureBrand"
+              type="button"
+              class="mr-auto inline-flex min-w-0 max-w-full items-center gap-1.5 text-left text-xs text-slate-500 transition hover:text-primary-700 disabled:opacity-60 sm:max-w-[55%]"
+              :disabled="pending"
+              @click="emit('brand-settings')"
+            >
+              <Settings class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span class="line-clamp-2">{{ AI_FLYER_BRAND_OVERRIDE_HINT }}</span>
+            </button>
             <button
               type="button"
               class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
