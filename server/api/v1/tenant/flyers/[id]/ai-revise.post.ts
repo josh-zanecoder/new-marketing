@@ -15,7 +15,7 @@ import { requireTenantMarketingFlyers } from '@server/utils/requireTenantMarketi
 import { serializeFlyer } from '@server/utils/flyer/flyerSerialize'
 import { uploadFlyerDataUrlToGcs } from '@server/utils/flyer/uploadFlyerFileToGcs'
 import { hostedImageOwnershipFromAuth } from '@server/utils/hostedImage/hostedImageAccessFromAuth'
-import { MARKETING_FLYERS_ADD_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
+import { MARKETING_FLYERS_AI_REVISE_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
 import { AI_FLYER_CREATE_REFERENCES_MAX } from '~~/shared/constants/aiFlyerCreateCopy'
 import {
   AI_FLYER_CREATE_RATE_LIMIT_MESSAGE
@@ -47,6 +47,10 @@ import {
 import { generateAiFlyerImage } from '@server/utils/aiFlyer/generateAiFlyerImage'
 import { resolveAiFlyerBrandLogoReferenceForGenerate } from '@server/utils/aiFlyer/resolveAiFlyerBrandLogoReference'
 import { buildAiFlyerReferenceFromBuffer } from '@server/utils/aiFlyer/buildAiFlyerReferenceFromBuffer'
+import {
+  flyerApprovalApiPayload,
+  flyerApprovalFieldsOnAiMutation
+} from '@server/utils/flyer/flyerApproval'
 
 type ReferenceBody = { dataUrl?: unknown; fileName?: unknown }
 
@@ -56,7 +60,7 @@ type ReferenceBody = { dataUrl?: unknown; fileName?: unknown }
 export default defineEventHandler(async (event) => {
   await requireTenantMarketingFlyers(event)
   const { auth, registryDoc, dbName } = await requireTenantAiFlyers(event)
-  requireMarketingFlyersPermission(event, MARKETING_FLYERS_ADD_PERMISSION)
+  requireMarketingFlyersPermission(event, MARKETING_FLYERS_AI_REVISE_PERMISSION)
 
   assertAiFlyerCreateContentLength(event)
 
@@ -230,6 +234,10 @@ export default defineEventHandler(async (event) => {
   existing.contentType = uploaded.contentType
   existing.size = uploaded.size
   existing.source = FLYER_SOURCE_AI
+  const approvalPatch = flyerApprovalFieldsOnAiMutation(auth)
+  for (const [key, value] of Object.entries(approvalPatch)) {
+    ;(existing as Record<string, unknown>)[key] = value
+  }
   await existing.save()
 
   if (previousObjectPath && previousObjectPath !== uploaded.objectPath) {
@@ -245,9 +253,14 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const approval = flyerApprovalApiPayload(existing, auth)
+
   return {
     ok: true,
-    flyer: serializeFlyer(existing, categoryName),
+    flyer: {
+      ...serializeFlyer(existing, categoryName),
+      ...(approval ?? {})
+    },
     provider: generated.provider,
     model: generated.model
   }

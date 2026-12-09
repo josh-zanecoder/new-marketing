@@ -13,6 +13,13 @@ export interface FlyerDoc {
   source?: 'upload' | 'ai'
   /** Soft-delete timestamp; null = active. */
   deletedAt?: Date | null
+  approvalStatus?: 'pending_approval' | 'approved' | 'rejected'
+  approvalSubmittedAt?: Date | null
+  approvalReviewedAt?: Date | null
+  approvalReviewedBy?: string
+  approvalRejectionReason?: string
+  /** Approver notes (optional; not only on reject). */
+  approvalNotes?: string
   createdAt?: Date
   updatedAt?: Date
 }

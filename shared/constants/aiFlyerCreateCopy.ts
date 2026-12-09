@@ -6,7 +6,11 @@ export const AI_FLYER_CREATE_MODAL_TITLE = 'Create flyer with AI'
 export const AI_FLYER_CREATE_MODAL_SUBTITLE =
   'Describe what you want, attach optional sample flyers, and generate a portrait design.'
 
-export const AI_FLYER_CREATE_FORMAT_CHIP_LABEL = '1080×1350 · 4:5'
+/** Plain-language format chip; exact pixel size lives in `aiFlyerFormat.ts` (prompt only). */
+export const AI_FLYER_CREATE_FORMAT_CHIP_LABEL = 'Portrait · social & print ready'
+
+/** Tooltip on the format chip for users who want the exact size. */
+export const AI_FLYER_CREATE_FORMAT_CHIP_TITLE = 'Standard flyer size (1080 × 1350 px)'
 
 export const AI_FLYER_CREATE_NAME_LABEL = 'Flyer name'
 

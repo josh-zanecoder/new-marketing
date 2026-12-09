@@ -48,7 +48,10 @@ const {
   flyerDeleteConfirmText,
   requestDeleteFlyer,
   cancelDeleteFlyer,
-  confirmDeleteFlyer
+  confirmDeleteFlyer,
+  approvalUiEnabled,
+  canPrintFlyer,
+  canApproveFlyers
 } = useMarketingFlyersPage()
 
 const router = useRouter()
@@ -66,11 +69,39 @@ const canUseMarketingFlyers = computed(
   () => flyersFlagLoaded.value && allowTenantMarketingFlyers.value === true
 )
 
+const { canCreateAiFlyers, canReviseAiFlyers } = useMarketingFlyersPermissions()
+
+const {
+  open: shareOpen,
+  flyer: shareFlyer,
+  contacts: shareContacts,
+  filteredContacts: shareFilteredContacts,
+  selectedCount: shareSelectedCount,
+  searchQuery: shareSearchQuery,
+  pendingLoad: sharePendingLoad,
+  pendingSend: sharePendingSend,
+  loadError: shareLoadError,
+  canShareFlyerRow,
+  openShare,
+  closeShare,
+  toggleContact: toggleShareContact,
+  isSelected: isShareContactSelected,
+  sendShare,
+  loadContacts: refreshShareContacts
+} = useShareFlyerToContacts()
+
 const canShowAiFlyerCreate = computed(
   () =>
     canUseMarketingFlyers.value &&
     allowTenantAiFlyers.value === true &&
-    canAddFlyers.value
+    canCreateAiFlyers.value
+)
+
+const canShowAiFlyerRevise = computed(
+  () =>
+    canUseMarketingFlyers.value &&
+    allowTenantAiFlyers.value === true &&
+    canReviseAiFlyers.value
 )
 
 const {
@@ -106,7 +137,7 @@ const {
 })
 
 function canReviseFlyer(flyer: FlyerGroupItem) {
-  return canShowAiFlyerCreate.value && canReviseAiFlyer(flyer)
+  return canShowAiFlyerRevise.value && canReviseAiFlyer(flyer)
 }
 
 function reviseFlyer(flyer: FlyerGroupItem) {
@@ -121,10 +152,40 @@ function revisePreviewFlyer() {
   reviseFlyer(flyer)
 }
 
+function printPreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  printFlyer(flyer)
+}
+
+function sharePreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  openShare(flyer)
+}
+
+function deletePreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  requestDeleteFlyer(flyer)
+}
+
 const canRevisePreviewFlyer = computed(() => {
   const flyer = previewFlyer.value
   if (!flyer) return false
   return canReviseFlyer(flyer)
+})
+
+const canSharePreviewFlyer = computed(() => {
+  const flyer = previewFlyer.value
+  if (!flyer) return false
+  return canShareFlyerRow(flyer)
+})
+
+const canPrintPreviewFlyer = computed(() => {
+  const flyer = previewFlyer.value
+  if (!flyer) return false
+  return canPrintFlyer(flyer)
 })
 
 watch(
@@ -135,10 +196,17 @@ watch(
       void router.replace('/tenant/dashboard')
       return
     }
-    void loadAll()
+    // Always refetch — approve/reject/create on other pages invalidate the payload cache,
+    // but SPA navigation must not reuse a stale in-memory list.
+    void loadAll({ force: true })
   },
   { immediate: true }
 )
+
+onActivated(() => {
+  if (!flyersFlagLoaded.value || allowTenantMarketingFlyers.value !== true) return
+  void loadAll({ force: true })
+})
 </script>
 
 <template>
@@ -178,6 +246,13 @@ watch(
         >
           Add flyer
         </button>
+        <NuxtLink
+          v-if="approvalUiEnabled && canApproveFlyers"
+          to="/tenant/flyers/approvals"
+          class="inline-flex items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-100"
+        >
+          Flyer approvals
+        </NuxtLink>
         <TenantRefreshIconButton
           label="Refresh flyers"
           :pending="pending"
@@ -250,10 +325,14 @@ watch(
                 :flyer="flyer"
                 :can-delete="canDeleteFlyers"
                 :can-revise="canReviseFlyer(flyer)"
+                :can-print="canPrintFlyer(flyer)"
+                :can-share="canShareFlyerRow(flyer)"
+                :show-approval-badge="approvalUiEnabled"
                 @print="printFlyer(flyer)"
                 @view="openFlyerPreview(flyer)"
                 @delete="requestDeleteFlyer(flyer)"
                 @revise="reviseFlyer(flyer)"
+                @share="openShare(flyer)"
                 @filter-category="setCategoryFilter"
               />
             </li>
@@ -323,8 +402,33 @@ watch(
       :open="previewOpen"
       :flyer="previewFlyer"
       :can-revise="canRevisePreviewFlyer"
+      :can-share="canSharePreviewFlyer"
+      :can-delete="canDeleteFlyers"
+      :can-print="canPrintPreviewFlyer"
       @close="closeFlyerPreview"
       @revise="revisePreviewFlyer"
+      @share="sharePreviewFlyer"
+      @print="printPreviewFlyer"
+      @delete="deletePreviewFlyer"
+    />
+
+    <TenantShareFlyerModal
+      :open="shareOpen"
+      :flyer-name="shareFlyer?.name || ''"
+      :flyer-image-url="shareFlyer?.imageUrl"
+      :contacts="shareContacts"
+      :filtered-contacts="shareFilteredContacts"
+      :selected-count="shareSelectedCount"
+      :search-query="shareSearchQuery"
+      :pending-load="sharePendingLoad"
+      :pending-send="sharePendingSend"
+      :load-error="shareLoadError"
+      :is-selected="isShareContactSelected"
+      @close="closeShare"
+      @send="sendShare"
+      @refresh="refreshShareContacts"
+      @update:search-query="shareSearchQuery = $event"
+      @toggle="toggleShareContact"
     />
 
     <ClientConfirmationModal

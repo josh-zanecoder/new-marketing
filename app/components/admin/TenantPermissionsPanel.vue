@@ -23,6 +23,17 @@ const emit = defineEmits<{
 }>()
 
 const groups = groupTenantFeaturePermissions()
+
+const NESTED_UNDER_AI_FLYERS_KEY =
+  'allowTenantRequireAiFlyerApproval' satisfies TenantFeaturePermissionKey
+
+const nestedUnderAiFlyersPermission = TENANT_FEATURE_PERMISSIONS.find(
+  (permission) => permission.key === NESTED_UNDER_AI_FLYERS_KEY
+)
+
+function visibleGroupPermissions(permissions: TenantFeaturePermission[]) {
+  return permissions.filter((permission) => permission.key !== NESTED_UNDER_AI_FLYERS_KEY)
+}
 const search = ref('')
 const expanded = reactive<Record<string, boolean>>(
   Object.fromEntries(groups.map((group) => [group.key, true]))

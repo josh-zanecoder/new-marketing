@@ -62,10 +62,17 @@ export interface AdminTenantRow {
    */
   allowTenantMarketingFlyers: boolean
   /**
+   * When true, tenant may email Marketing Flyers to contacts.
+   * Default false hides Share to contacts.
+   */
+  allowTenantShareFlyers: boolean
+  /**
    * When true, tenant may create Marketing Flyers with AI.
    * Default false hides AI create.
    */
   allowTenantAiFlyers: boolean
+  /** When true, AI flyers require approval before print. */
+  allowTenantRequireAiFlyerApproval: boolean
   /** Selected AI flyer provider, or null when unset. */
   aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
   /** Selected generation model for the provider, or null when provider unset. */
@@ -76,6 +83,7 @@ export interface AdminTenantRow {
   aiFlyerApiKeyPrefix: string | null
   /** Per-tenant brand guidelines for AI flyer generation. */
   aiFlyerBrandGuidelines: {
+    brandName: string
     fonts: string[]
     colors: { primary: string[]; secondary: string[] }
     colorNotes: string

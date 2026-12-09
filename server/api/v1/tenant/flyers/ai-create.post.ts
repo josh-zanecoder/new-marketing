@@ -12,7 +12,7 @@ import { requireTenantMarketingFlyers } from '@server/utils/requireTenantMarketi
 import { serializeFlyer } from '@server/utils/flyer/flyerSerialize'
 import { uploadFlyerDataUrlToGcs } from '@server/utils/flyer/uploadFlyerFileToGcs'
 import { hostedImageOwnershipFromAuth } from '@server/utils/hostedImage/hostedImageAccessFromAuth'
-import { MARKETING_FLYERS_ADD_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
+import { MARKETING_FLYERS_AI_CREATE_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
 import { AI_FLYER_CREATE_REFERENCES_MAX } from '~~/shared/constants/aiFlyerCreateCopy'
 import {
   AI_FLYER_CREATE_RATE_LIMIT_MESSAGE
@@ -37,6 +37,10 @@ import {
 import { generateAiFlyerImage } from '@server/utils/aiFlyer/generateAiFlyerImage'
 import { resolveAiFlyerBrandLogoReferenceForGenerate } from '@server/utils/aiFlyer/resolveAiFlyerBrandLogoReference'
 import { FLYER_SOURCE_AI } from '~~/shared/constants/flyerSource'
+import {
+  flyerApprovalApiPayload,
+  flyerApprovalFieldsOnAiMutation
+} from '@server/utils/flyer/flyerApproval'
 
 type ReferenceBody = { dataUrl?: unknown; fileName?: unknown }
 
@@ -47,7 +51,7 @@ type ReferenceBody = { dataUrl?: unknown; fileName?: unknown }
 export default defineEventHandler(async (event) => {
   await requireTenantMarketingFlyers(event)
   const { auth, registryDoc, dbName } = await requireTenantAiFlyers(event)
-  requireMarketingFlyersPermission(event, MARKETING_FLYERS_ADD_PERMISSION)
+  requireMarketingFlyersPermission(event, MARKETING_FLYERS_AI_CREATE_PERMISSION)
 
   assertAiFlyerCreateContentLength(event)
 
@@ -181,12 +185,18 @@ export default defineEventHandler(async (event) => {
     fileName: uploaded.objectPath.split('/').pop() || `${name}.png`,
     contentType: uploaded.contentType,
     size: uploaded.size,
-    source: FLYER_SOURCE_AI
+    source: FLYER_SOURCE_AI,
+    ...flyerApprovalFieldsOnAiMutation(auth)
   })
+
+  const approval = flyerApprovalApiPayload(doc, auth)
 
   return {
     ok: true,
-    flyer: serializeFlyer(doc, categoryName),
+    flyer: {
+      ...serializeFlyer(doc, categoryName),
+      ...(approval ?? {})
+    },
     provider: generated.provider,
     model: generated.model
   }

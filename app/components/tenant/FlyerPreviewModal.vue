@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { Sparkles, X } from 'lucide-vue-next'
+import { Printer, Share2, Sparkles, Trash2, X } from 'lucide-vue-next'
 import { isFlyerImageMime, isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
 import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
+import {
+  FLYER_CARD_DELETE_LABEL,
+  FLYER_CARD_PRINT_BLOCKED_HINT,
+  FLYER_CARD_PRINT_LABEL
+} from '~~/shared/constants/flyerCardActionsCopy'
 import { FLYER_PREVIEW_CLOSE_LABEL } from '~~/shared/constants/flyerPreviewCopy'
 import { FLYER_PREVIEW_LIGHTBOX_TRANSITION } from '~~/shared/constants/flyerPreviewLightboxMotion'
 import { AI_FLYER_REVISE_BUTTON_LABEL } from '~~/shared/constants/aiFlyerReviseCopy'
+import { FLYER_SHARE_BUTTON_LABEL } from '~~/shared/constants/flyerShareCopy'
 import { useFlyerPreviewOverlay } from '~/composables/useFlyerPreviewOverlay'
 
 const props = defineProps<{
@@ -12,6 +18,14 @@ const props = defineProps<{
   flyer: FlyerGroupItem | null
   /** Show Revise with AI in the chrome (AI image flyers only). */
   canRevise?: boolean
+  /** Show Share in the chrome. */
+  canShare?: boolean
+  /** Show Delete in the chrome. */
+  canDelete?: boolean
+  /** When false, Print is disabled (still shown unless viewOnly). */
+  canPrint?: boolean
+  /** Approvals / review: hide Print / Share / Revise / Delete — Close only. */
+  viewOnly?: boolean
   /** Optional PDF file URL override (admin trash). */
   fileUrl?: string
 }>()
@@ -19,6 +33,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   revise: []
+  share: []
+  print: []
+  delete: []
 }>()
 
 /** Keep last flyer through leave so the exit animation still has content. */
@@ -40,7 +57,18 @@ const isPdf = computed(() => isFlyerPdfMime(displayFlyer.value?.contentType || '
 const pdfPreviewActive = computed(
   () => props.open && Boolean(displayFlyer.value?.id) && isPdf.value
 )
-const showRevise = computed(() => props.canRevise === true && props.open)
+const isViewOnly = computed(() => props.viewOnly === true)
+const showRevise = computed(
+  () => !isViewOnly.value && props.canRevise === true && props.open
+)
+const showShare = computed(
+  () => !isViewOnly.value && props.canShare === true && props.open
+)
+const showDelete = computed(
+  () => !isViewOnly.value && props.canDelete === true && props.open
+)
+const showPrint = computed(() => !isViewOnly.value && props.open)
+const canPrintFlyer = computed(() => props.canPrint !== false)
 
 function onAfterLeave() {
   if (!props.open) displayFlyer.value = null
@@ -69,27 +97,60 @@ onUnmounted(() => {
     <Transition :name="FLYER_PREVIEW_LIGHTBOX_TRANSITION" @after-leave="onAfterLeave">
       <div
         v-if="showLightbox && displayFlyer"
-        class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-950/90 backdrop-blur-[2px]"
+        class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-950"
         role="dialog"
         aria-modal="true"
         :aria-label="displayFlyer.name"
         @click.self="emit('close')"
       >
         <div class="flyer-preview-lightbox__chrome pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3 sm:p-4">
+          <div class="pointer-events-auto flex max-w-[min(100%,28rem)] flex-wrap items-center gap-2">
+            <button
+              v-if="showPrint"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-lg ring-1 ring-primary-500/40 hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+              :disabled="!canPrintFlyer"
+              :aria-label="FLYER_CARD_PRINT_LABEL"
+              :title="canPrintFlyer ? FLYER_CARD_PRINT_LABEL : FLYER_CARD_PRINT_BLOCKED_HINT"
+              @click="emit('print')"
+            >
+              <Printer class="h-4 w-4" aria-hidden="true" />
+              <span>{{ FLYER_CARD_PRINT_LABEL }}</span>
+            </button>
+            <button
+              v-if="showShare"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-sky-800 shadow-lg ring-1 ring-slate-200 hover:bg-slate-50"
+              :aria-label="FLYER_SHARE_BUTTON_LABEL"
+              @click="emit('share')"
+            >
+              <Share2 class="h-4 w-4" aria-hidden="true" />
+              <span>{{ FLYER_SHARE_BUTTON_LABEL }}</span>
+            </button>
+            <button
+              v-if="showRevise"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-primary-700 shadow-lg ring-1 ring-slate-200 hover:bg-slate-50"
+              :aria-label="AI_FLYER_REVISE_BUTTON_LABEL"
+              @click="emit('revise')"
+            >
+              <Sparkles class="h-4 w-4" aria-hidden="true" />
+              <span>{{ AI_FLYER_REVISE_BUTTON_LABEL }}</span>
+            </button>
+            <button
+              v-if="showDelete"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-red-700 shadow-lg ring-1 ring-slate-200 hover:bg-slate-50"
+              :aria-label="`${FLYER_CARD_DELETE_LABEL} ${displayFlyer.name}`"
+              @click="emit('delete')"
+            >
+              <Trash2 class="h-4 w-4" aria-hidden="true" />
+              <span>{{ FLYER_CARD_DELETE_LABEL }}</span>
+            </button>
+          </div>
           <button
-            v-if="showRevise"
             type="button"
-            class="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-lg ring-1 ring-primary-500/40 hover:bg-primary-700"
-            :aria-label="AI_FLYER_REVISE_BUTTON_LABEL"
-            @click="emit('revise')"
-          >
-            <Sparkles class="h-4 w-4" aria-hidden="true" />
-            <span>{{ AI_FLYER_REVISE_BUTTON_LABEL }}</span>
-          </button>
-          <span v-else class="pointer-events-none flex-1" aria-hidden="true" />
-          <button
-            type="button"
-            class="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white/95 px-3 py-2 text-xs font-semibold text-slate-800 shadow-lg ring-1 ring-white/40 backdrop-blur hover:bg-white"
+            class="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 hover:bg-slate-50"
             :aria-label="FLYER_PREVIEW_CLOSE_LABEL"
             @click="emit('close')"
           >
@@ -103,7 +164,7 @@ onUnmounted(() => {
             v-if="isImage"
             :src="displayFlyer.imageUrl"
             :alt="displayFlyer.name"
-            class="max-h-[100dvh] max-w-[100vw] object-contain"
+            class="max-h-[100dvh] max-w-[100vw] bg-white object-contain shadow-2xl"
           >
           <ClientOnly v-else-if="isPdf && displayFlyer.id">
             <div class="h-[100dvh] w-[100vw] overflow-auto p-2 sm:p-4">

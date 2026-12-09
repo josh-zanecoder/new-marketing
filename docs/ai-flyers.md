@@ -1,18 +1,18 @@
 # AI Marketing Flyers (control plane)
 
-Superadmin can allow a tenant to **create Marketing Flyers with AI**, pick a provider (**OpenAI**, **Anthropic**, or **Gemini**), choose an **allowlisted generation model**, store a provider API key **encrypted with GCP KMS**, and set **per-tenant brand guidelines** (**logo**, fonts, colors, compliance wording).
+Superadmin can allow a tenant to **create Marketing Flyers with AI**, pick a provider (**OpenAI**, **Anthropic**, or **Gemini**), choose an **allowlisted generation model**, store a provider API key **encrypted with GCP KMS**, and set **per-tenant brand guidelines** (**brand name**, logo, fonts, colors, compliance wording).
 
 Brand values are **never hardcoded** in the app — each tenant stores its own guidelines. The brand **logo** is a first-class image asset (PNG/JPEG/GIF/WebP, ≤2MB): **upload** a file or paste a public **https image link**. On create/revise the server attaches it as the first reference image (URL logos are fetched server-side at generate time). **SVG** logo links are rasterized to PNG before OpenAI (and other providers that need a raster) so CDN SVG logos work.
 
 ## Tenant UI
 
-When `allowTenantAiFlyers` is on (and the user has `marketing:flyers:add`), Marketing Flyers shows a **Create with AI** button next to **Add flyer**. It opens a focused prompt modal (`CreateAiFlyerModal.vue`): header with format/provider chips, name + category row, large prompt field, and a drag-and-drop reference dropzone (PDF/image, up to 5). Open/close uses `ai-flyer-create-modal.css`. In a CRM iframe, the modal (and generate loader) posts `marketing:overlay` via `useMarketingEmbedOverlay` so the host hides **Back**/header. While generating, the create form hides and an animated overlay (`AiFlyerGenerateLoader.vue`) shows rotating status hints (form returns on error). On success, the new flyer **auto-opens** in the full-view preview lightbox.
+When `allowTenantAiFlyers` is on (and the user has `marketing:flyers:add`), Marketing Flyers shows a **Create with AI** button next to **Add flyer**. It opens a focused prompt modal (`CreateAiFlyerModal.vue`): header with a plain-language format chip (“Portrait · social & print ready”; exact px in the tooltip) and provider chip, name + category row, large prompt field, and a drag-and-drop reference dropzone (PDF/image, up to 5). Open/close uses `ai-flyer-create-modal.css`. In a CRM iframe, the modal (and generate loader) posts `marketing:overlay` via `useMarketingEmbedOverlay` so the host hides **Back**/header. While generating, the create form hides and an animated overlay (`AiFlyerGenerateLoader.vue`) shows rotating status hints (form returns on error). On success, the new flyer **auto-opens** in the full-view preview lightbox.
 
 ### Revise with AI
 
-AI-created image flyers (`source: 'ai'`) can be revised in place. From the preview lightbox or the flyer card, **Revise with AI** opens the same modal in revise mode: current flyer thumbnail, revision notes prompt, optional extra references. `POST /api/v1/tenant/flyers/:id/ai-revise` loads the existing GCS image as the base reference, regenerates with brand guidelines, replaces the stored file, and keeps the same flyer id. Upload-only flyers and PDFs are not revisable this way. Admin tenant proxy blocks `ai-revise` the same as `ai-create`.
+AI-created image flyers (`source: 'ai'`) can be revised in place. From the preview lightbox, **Revise with AI** opens the same modal in revise mode: current flyer thumbnail, revision notes prompt, optional extra references. `POST /api/v1/tenant/flyers/:id/ai-revise` loads the existing GCS image as the base reference, regenerates with brand guidelines, replaces the stored file, and keeps the same flyer id. Upload-only flyers and PDFs are not revisable this way. Admin tenant proxy blocks `ai-revise` the same as `ai-create`.
 
-**Standard format:** `1080×1350` px (portrait **4:5**) — `shared/constants/aiFlyerFormat.ts`. Injected into every generate prompt. OpenAI API uses `1088×1360` (same 4:5; edges must be multiples of 16). Gemini uses `aspectRatio: 4:5`. Anthropic SVG is authored and rasterized at 1080×1350.
+**Standard format:** `1080×1350` px (portrait **4:5**) — `shared/constants/aiFlyerFormat.ts`. Injected into every generate prompt. User-facing copy (modal chip, loader hints) avoids pixel jargon. OpenAI API uses `1088×1360` (same 4:5; edges must be multiples of 16). Gemini uses `aspectRatio: 4:5`. Anthropic SVG is authored and rasterized at 1080×1350.
 
 `POST /api/v1/tenant/flyers/ai-create` generates with the tenant’s configured provider **and model**:
 
@@ -23,6 +23,8 @@ AI-created image flyers (`source: 'ai'`) can be revised in place. From the previ
 | Anthropic | No native image API — Claude Messages designs SVG at 1080×1350, rasterized to PNG via `@resvg/resvg-js` |
 
 Brand guidelines are injected via `buildAiFlyerGeneratePrompt` / `buildAiFlyerBrandPromptSection`. The PNG is uploaded to GCS and saved in the flyers library.
+
+Optional **approval before print** (AI create/revise only): see [AI flyer approval](./ai-flyer-approval.md).
 
 ## Selectable models (from provider docs)
 
@@ -45,7 +47,7 @@ Admin model picker shows pill badges (**Cheap** emerald / **Expensive** amber). 
 | `aiFlyerModel` | Allowlisted model id for the provider (default if missing) |
 | `aiFlyerApiKeyCiphertext` | KMS/local envelope (`__NMAIFLYER1__:…`) — never returned to clients |
 | `aiFlyerApiKeyPrefix` | Masked prefix for admin display only |
-| `aiFlyerBrandGuidelines` | `{ logo?, fonts, colors.primary, colors.secondary, colorNotes, complianceWording }` (per-tenant; no hardcoded brand) |
+| `aiFlyerBrandGuidelines` | `{ brandName?, logo?, fonts, colors.primary, colors.secondary, colorNotes, complianceWording }` (per-tenant; no hardcoded brand) |
 
 Admin list/detail rows expose flags, provider, model, key configured/prefix, brand guidelines object, and `aiFlyerBrandGuidelinesConfigured`.
 
@@ -77,7 +79,7 @@ Limits live in `shared/constants/aiFlyerCreateSecurity.ts`.
 ## Admin UI
 
 - **Permissions** tab: toggle **Create flyers with AI** (`flyers:ai-create`); when enabled, a **Configure provider & brand** button opens the **AI Flyers** tab
-- **AI Flyers** tab (`?tab=aiFlyers`): **AI flyer provider & brand** panel (provider, **model**, API key, **logo**, fonts, hex colors, notes, compliance)
+- **AI Flyers** tab (`?tab=aiFlyers`): **AI flyer provider & brand** panel (provider, **model**, API key, **brand name**, logo, fonts, hex colors, notes, compliance)
 - Tenant **Create with AI**: attach sample/reference flyers in the prompt (upload), not Mongo IDs
 - **Overview** tab: status summary (on/off, provider, model, key, brand guidelines)
 
@@ -85,6 +87,7 @@ Limits live in `shared/constants/aiFlyerCreateSecurity.ts`.
 
 | Field | Example input style |
 | --- | --- |
+| Brand name | Company / brand title (also accepts stored aliases `companyName` / `title`); injected into AI prompts |
 | Logo | PNG/JPEG/GIF/WebP upload (≤2MB) **or** public https image URL; attached on every AI create/revise |
 | Fonts | One input per font + **Add more fonts** (max 12) |
 | Primary / secondary colors | One hex input per color + **Add more … colors** |

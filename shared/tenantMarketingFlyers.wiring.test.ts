@@ -72,11 +72,13 @@ describe('tenant Marketing Flyers (Marketing Flyers flag path)', () => {
     expect(page).toContain('TenantCreateAiFlyerModal')
   })
 
-  it('wires Revise with AI from card and preview into the create modal revise mode', () => {
+  it('wires Revise with AI from preview into the create modal revise mode', () => {
     const page = readFileSync(resolve(root, 'app/pages/tenant/flyers/index.vue'), 'utf8')
     expect(page).toContain('openReviseModal')
     expect(page).toContain('reviseFlyer')
     expect(page).toContain('canReviseFlyer')
+    expect(page).toContain('canRevisePreviewFlyer')
+    expect(page).toContain('@revise="revisePreviewFlyer"')
     expect(page).toContain('is-revise-mode')
     expect(page).toContain('onRevised')
 
@@ -93,10 +95,6 @@ describe('tenant Marketing Flyers (Marketing Flyers flag path)', () => {
     )
     expect(preview).toContain('AI_FLYER_REVISE_BUTTON_LABEL')
     expect(preview).toContain("revise: []")
-
-    const card = readFileSync(resolve(root, 'app/components/tenant/FlyerCard.vue'), 'utf8')
-    expect(card).toContain('AI_FLYER_REVISE_BUTTON_LABEL')
-    expect(card).toContain('canRevise')
   })
 
   it('keeps AI flyer provider config on its own admin tenant tab', () => {

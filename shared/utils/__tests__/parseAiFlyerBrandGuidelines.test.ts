@@ -15,6 +15,7 @@ describe('parseAiFlyerBrandGuidelines', () => {
 
   it('normalizes fonts, hex colors, and text fields', () => {
     const parsed = parseAiFlyerBrandGuidelines({
+      brandName: '  Sistar Mortgage  ',
       fonts: [' Lexend ', 'Poppins', 'lexend', ''],
       colors: {
         primary: ['#be1e2d', 'not-a-color', '#FBB040'],
@@ -24,6 +25,7 @@ describe('parseAiFlyerBrandGuidelines', () => {
       complianceWording: ' Equal Housing Lender ',
       referenceFlyerIds: ['abc', 'abc', ' def ']
     })
+    expect(parsed.brandName).toBe('Sistar Mortgage')
     expect(parsed.fonts).toEqual(['Lexend', 'Poppins'])
     expect(parsed.colors.primary).toEqual(['#BE1E2D', '#FBB040'])
     expect(parsed.colors.secondary).toEqual(['#231F1F', '#FFF6E9'])
@@ -32,6 +34,18 @@ describe('parseAiFlyerBrandGuidelines', () => {
     expect(parsed.referenceFlyerIds).toEqual(['abc', 'def'])
     expect(parsed.logo).toBeNull()
     expect(isAiFlyerBrandGuidelinesConfigured(parsed)).toBe(true)
+  })
+
+  it('accepts companyName or title aliases for brand name', () => {
+    expect(parseAiFlyerBrandGuidelines({ companyName: 'Acme Lending' }).brandName).toBe(
+      'Acme Lending'
+    )
+    expect(parseAiFlyerBrandGuidelines({ title: 'Acme Title' }).brandName).toBe('Acme Title')
+    expect(
+      isAiFlyerBrandGuidelinesConfigured(
+        parseAiFlyerBrandGuidelines({ brandName: 'Only Name' })
+      )
+    ).toBe(true)
   })
 
   it('treats a brand logo alone as configured', () => {

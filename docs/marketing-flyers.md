@@ -11,8 +11,18 @@ AI create (provider + KMS-encrypted API key + **Create with AI** button) is docu
 | `marketing:flyers:read` | Show the **Marketing Flyers** tab and list |
 | `marketing:flyers:add` | Upload/add flyers |
 | `marketing:flyers:delete` | Delete flyers |
+| `marketing:flyers:approve` | Approve/reject AI flyers when require-approval is on (see [AI flyer approval](./ai-flyer-approval.md)) |
+| `marketing:flyers:share` | Email flyers to contacts when the tenant share flag is on |
 
-Handoff JWT filtering includes all three codes. Firebase / legacy sessions without a CRM permission snapshot keep full access.
+Handoff JWT filtering includes these codes. Firebase / legacy sessions without a CRM permission snapshot keep full access.
+
+### Superadmin tenant flag (Permissions → Marketing Flyers)
+
+| Field | UI code | Purpose |
+| --- | --- | --- |
+| `allowTenantShareFlyers` | `flyers:share-contacts` | Enables **Share flyers with contacts** (email) for the tenant. Off by default. Users still need `marketing:flyers:share`. |
+
+`PATCH /api/v1/admin/tenants/db/:dbName/allow-tenant-share-flyers` `{ "allowTenantShareFlyers": boolean }`.
 
 ### Seed / rollout (CRM backend)
 
@@ -65,9 +75,9 @@ Files are stored in GCS under `custom-marketing/{tenant}/flyers/…` with `Conte
 | Images | `image/png`, `image/jpeg`, `image/gif`, `image/webp` |
 | PDF | `application/pdf` |
 
-Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** via `pdfjs-dist` (same-origin `GET /api/v1/tenant/flyers/:id/file`). Category chip on the thumbnail (click to filter); distinct **Print** / **View** / **Delete**. `fileName` stores the original upload name when provided.
+Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** via `pdfjs-dist` (same-origin `GET /api/v1/tenant/flyers/:id/file`). Category chip on the thumbnail (click to filter). Card footer: primary **Print**, then an always-visible secondary strip (**View** / **Share** / **Revise** / **Delete**). Thumbnail click also opens **View**. The same actions stay available in the preview lightbox toolbar. `fileName` stores the original upload name when provided.
 
-**View** opens a full-viewport lightbox only (no intermediate modal): images as-is; PDFs rasterized with `pdfjs-dist` to JPEG pages (no browser PDF toolbar). Open/close uses a short backdrop fade plus content scale/rise (`flyer-preview-lightbox.css`; respects `prefers-reduced-motion`). Preview pages target ~1400 CSS px × device pixel ratio (capped) so retina stays sharp. Esc / **Close** dismisses the lightbox. In a CRM iframe, open also posts `marketing:overlay` so the host hides its **Back** header until close. **Print** stays on the flyer card: PDFs open the same-origin file URL in a new tab and trigger native print; **images** print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers (raw image tabs would). Allow pop-ups if print does nothing.
+**View** opens a full-viewport lightbox only (no intermediate modal): images as-is; PDFs rasterized with `pdfjs-dist` to JPEG pages (no browser PDF toolbar). Open/close uses a short backdrop fade plus content scale/rise (`flyer-preview-lightbox.css`; respects `prefers-reduced-motion`). Preview pages target ~1400 CSS px × device pixel ratio (capped) so retina stays sharp. Esc / **Close** dismisses the lightbox. In a CRM iframe, open also posts `marketing:overlay` so the host hides its **Back** header until close. **Print** is on the flyer card footer and in the preview toolbar: PDFs open the same-origin file URL in a new tab and trigger native print; **images** print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers (raw image tabs would). Allow pop-ups if print does nothing. Share / Revise / Delete are preview-toolbar only.
 
 ### HTTP API
 
@@ -89,8 +99,8 @@ Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** v
 | Category filter | Page toolbar uses `TenantFilterSelect` (field) beside Filter label |
 | Upload loader | `app/components/tenant/FlyerUploadLoader.vue` + `app/assets/css/flyer-upload-loader.css` (animated stack + rotating friendly hints) |
 | Empty state | `app/components/tenant/FlyerEmptyState.vue` |
-| Flyer card | `app/components/tenant/FlyerCard.vue` |
-| Preview lightbox | `app/components/tenant/FlyerPreviewModal.vue` + `FlyerPdfPreviewViewer.vue` + `useFlyerPreviewOverlay` (CRM overlay notify) + `flyer-preview-lightbox.css` |
+| Flyer card | `app/components/tenant/FlyerCard.vue` — Print + secondary action strip (View/Share/Revise/Delete) |
+| Preview lightbox | `app/components/tenant/FlyerPreviewModal.vue` — Print / Share / Revise / Delete toolbar + `FlyerPdfPreviewViewer.vue` + `useFlyerPreviewOverlay` + `flyer-preview-lightbox.css` |
 | Lightbox motion | `shared/constants/flyerPreviewLightboxMotion.ts` |
 | Overlay payload | `shared/utils/marketingOverlayMessage.ts` → `useMarketingEmbedOverlay` / `notifyParentMarketingOverlay` |
 | Delete confirm | Reuses `ClientConfirmationModal` (danger) |
@@ -98,6 +108,7 @@ Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** v
 | Page logic | `app/composables/useMarketingFlyersPage.ts` |
 | API client | `app/composables/useFlyerApi.ts` |
 | Group helper | `shared/utils/groupFlyersByCategory.ts` (only categories with ≥1 flyer) |
+| Share to contacts | Tenant `allowTenantShareFlyers` + CRM `marketing:flyers:share` + `POST /api/v1/tenant/flyers/:id/share` (emails flyer via default campaign sender; subject is the flyer name with no prefix; body is only the flyer image (or PDF link) with no name text; gated by AI approval when required) |
 | Admin trash | `useAdminDeletedFlyers.ts`, `TenantAdminDeletedFlyersPanel`, `TenantTabsDeletedFlyersTab` |
 
 Deep-link filter: `/tenant/flyers?category=<id>` or `?category=uncategorized`. Empty categories are hidden from the gallery sections (filter dropdown still lists all Template categories). Admin trash: `/admin/tenants/:dbName?tab=deletedFlyers`.
@@ -107,6 +118,11 @@ Deep-link filter: `/tenant/flyers?category=<id>` or `?category=uncategorized`. E
 ```bash
 cd new-marketing
 npm run test -- \
+  shared/allowTenantShareFlyers.test.ts \
+  shared/flyerShare.wiring.test.ts \
+  shared/tenantFeaturePermissions.test.ts \
+  shared/constants/__tests__/flyerCardActionsCopy.test.ts \
+  shared/flyerCardActions.wiring.test.ts \
   shared/constants/__tests__/marketingFlyersPermissions.test.ts \
   shared/utils/__tests__/marketingFlyersAccess.test.ts \
   shared/utils/__tests__/normalizeFlyerName.test.ts \

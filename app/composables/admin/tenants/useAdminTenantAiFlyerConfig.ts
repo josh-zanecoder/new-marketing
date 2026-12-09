@@ -54,6 +54,7 @@ export function useAdminTenantAiFlyerConfig(
   const model = ref<AiFlyerModelId | ''>('')
   const apiKey = ref('')
   const clearKey = ref(false)
+  const brandName = ref('')
   const fonts = ref<string[]>([''])
   const primaryColors = ref<string[]>([''])
   const secondaryColors = ref<string[]>([''])
@@ -81,6 +82,7 @@ export function useAdminTenantAiFlyerConfig(
 
   const draftGuidelines = computed(() =>
     parseAiFlyerBrandGuidelines({
+      brandName: brandName.value,
       fonts: compactAiFlyerBrandListItems(fonts.value),
       colors: {
         primary: compactAiFlyerBrandListItems(primaryColors.value),
@@ -103,6 +105,7 @@ export function useAdminTenantAiFlyerConfig(
     apiKey.value = ''
     clearKey.value = false
     const g = parseAiFlyerBrandGuidelines(initial.value?.aiFlyerBrandGuidelines)
+    brandName.value = g.brandName
     fonts.value = padAiFlyerBrandListForEdit(g.fonts)
     primaryColors.value = padAiFlyerBrandListForEdit(g.colors.primary)
     secondaryColors.value = padAiFlyerBrandListForEdit(g.colors.secondary)
@@ -269,6 +272,7 @@ export function useAdminTenantAiFlyerConfig(
     model,
     apiKey,
     clearKey,
+    brandName,
     fonts,
     primaryColors,
     secondaryColors,

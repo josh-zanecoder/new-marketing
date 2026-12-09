@@ -1,4 +1,5 @@
 /** Limits for per-tenant AI flyer brand guidelines (no tenant-specific brand values). */
+export const AI_FLYER_BRAND_NAME_MAX_LENGTH = 120
 export const AI_FLYER_BRAND_FONTS_MAX = 12
 export const AI_FLYER_BRAND_FONT_NAME_MAX_LENGTH = 80
 export const AI_FLYER_BRAND_COLORS_PRIMARY_MAX = 8
@@ -26,6 +27,11 @@ export const AI_FLYER_BRAND_REMOVE_ROW_LABEL = 'Remove'
 export const AI_FLYER_BRAND_FONT_PLACEHOLDER = 'e.g. Lexend'
 export const AI_FLYER_BRAND_PRIMARY_COLOR_PLACEHOLDER = '#BE1E2D'
 export const AI_FLYER_BRAND_SECONDARY_COLOR_PLACEHOLDER = '#231F1F'
+
+export const AI_FLYER_BRAND_NAME_LABEL = 'Brand name'
+export const AI_FLYER_BRAND_NAME_HELP =
+  'Company or brand title shown on AI flyers (e.g. Sistar Mortgage).'
+export const AI_FLYER_BRAND_NAME_PLACEHOLDER = 'e.g. Sistar Mortgage'
 
 export const AI_FLYER_BRAND_LOGO_LABEL = 'Brand logo'
 export const AI_FLYER_BRAND_LOGO_HELP =

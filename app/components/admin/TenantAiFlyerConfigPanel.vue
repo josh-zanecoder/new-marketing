@@ -10,6 +10,10 @@ import {
   AI_FLYER_BRAND_ADD_PRIMARY_COLOR_LABEL,
   AI_FLYER_BRAND_ADD_SECONDARY_COLOR_LABEL,
   AI_FLYER_BRAND_FONT_PLACEHOLDER,
+  AI_FLYER_BRAND_NAME_HELP,
+  AI_FLYER_BRAND_NAME_LABEL,
+  AI_FLYER_BRAND_NAME_MAX_LENGTH,
+  AI_FLYER_BRAND_NAME_PLACEHOLDER,
   AI_FLYER_BRAND_PRIMARY_COLOR_PLACEHOLDER,
   AI_FLYER_BRAND_SECONDARY_COLOR_PLACEHOLDER
 } from '~~/shared/constants/aiFlyerBrandGuidelines'
@@ -40,6 +44,7 @@ const {
   model,
   apiKey,
   clearKey,
+  brandName,
   fonts,
   primaryColors,
   secondaryColors,
@@ -209,8 +214,27 @@ async function onSave() {
           Brand guidelines
         </h3>
         <p class="mt-1 text-xs text-slate-500">
-          Injected on every AI create for this tenant only. Set a logo (upload or link), then fonts and hex colors.
+          Injected on every AI create for this tenant only. Set brand name, logo (upload or link), fonts, and hex colors.
         </p>
+      </div>
+
+      <div>
+        <label for="ai-flyer-brand-name" class="block text-xs font-medium text-slate-700">
+          {{ AI_FLYER_BRAND_NAME_LABEL }}
+        </label>
+        <p class="mt-0.5 text-[11px] text-slate-500">
+          {{ AI_FLYER_BRAND_NAME_HELP }}
+        </p>
+        <input
+          id="ai-flyer-brand-name"
+          v-model="brandName"
+          type="text"
+          :maxlength="AI_FLYER_BRAND_NAME_MAX_LENGTH"
+          :placeholder="AI_FLYER_BRAND_NAME_PLACEHOLDER"
+          autocomplete="organization"
+          class="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
+          :disabled="saving"
+        >
       </div>
 
       <AdminAiFlyerBrandLogoField

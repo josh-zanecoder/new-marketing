@@ -6,6 +6,7 @@ import {
   AI_FLYER_BRAND_FONTS_MAX,
   AI_FLYER_BRAND_FONT_NAME_MAX_LENGTH,
   AI_FLYER_BRAND_HEX_COLOR_RE,
+  AI_FLYER_BRAND_NAME_MAX_LENGTH,
   AI_FLYER_BRAND_REFERENCE_FLYER_IDS_MAX,
   AI_FLYER_BRAND_REFERENCE_FLYER_ID_MAX_LENGTH
 } from '../constants/aiFlyerBrandGuidelines'
@@ -17,6 +18,8 @@ import {
 export type { AiFlyerBrandLogo }
 
 export type AiFlyerBrandGuidelines = {
+  /** Company / brand title used on AI flyers. */
+  brandName: string
   fonts: string[]
   colors: {
     primary: string[]
@@ -31,6 +34,7 @@ export type AiFlyerBrandGuidelines = {
 
 export function emptyAiFlyerBrandGuidelines(): AiFlyerBrandGuidelines {
   return {
+    brandName: '',
     fonts: [],
     colors: { primary: [], secondary: [] },
     colorNotes: '',
@@ -80,6 +84,18 @@ export function parseAiFlyerBrandGuidelines(raw: unknown): AiFlyerBrandGuideline
       ? (obj.colors as Record<string, unknown>)
       : {}
 
+  const brandNameRaw =
+    typeof obj.brandName === 'string'
+      ? obj.brandName
+      : typeof obj.companyName === 'string'
+        ? obj.companyName
+        : typeof obj.title === 'string'
+          ? obj.title
+          : ''
+  const brandName =
+    typeof brandNameRaw === 'string'
+      ? brandNameRaw.trim().slice(0, AI_FLYER_BRAND_NAME_MAX_LENGTH)
+      : ''
   const colorNotes =
     typeof obj.colorNotes === 'string'
       ? obj.colorNotes.trim().slice(0, AI_FLYER_BRAND_COLOR_NOTES_MAX_LENGTH)
@@ -90,6 +106,7 @@ export function parseAiFlyerBrandGuidelines(raw: unknown): AiFlyerBrandGuideline
       : ''
 
   return {
+    brandName,
     fonts: uniqueTrimmedStrings(
       obj.fonts,
       AI_FLYER_BRAND_FONTS_MAX,
@@ -118,6 +135,7 @@ export function isAiFlyerBrandGuidelinesConfigured(
   guidelines: AiFlyerBrandGuidelines
 ): boolean {
   return (
+    Boolean(guidelines.brandName) ||
     guidelines.fonts.length > 0 ||
     guidelines.colors.primary.length > 0 ||
     guidelines.colors.secondary.length > 0 ||

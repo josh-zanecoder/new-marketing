@@ -12,6 +12,11 @@ export function buildAiFlyerBrandPromptSection(
 
   const lines: string[] = ['Brand and compliance requirements (required):']
 
+  if (guidelines.brandName) {
+    lines.push(
+      `- Brand name / company title: use “${guidelines.brandName}” clearly on the flyer; do not invent a different company name.`
+    )
+  }
   if (guidelines.logo) {
     lines.push(
       `- Brand logo: use the attached brand logo image (${guidelines.logo.fileName}); place it clearly on the flyer; do not invent a different logo.`

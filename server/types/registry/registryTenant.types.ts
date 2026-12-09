@@ -72,10 +72,19 @@ export interface RegistryTenantDoc {
    */
   allowTenantMarketingFlyers?: unknown
   /**
+   * When true, tenant may email Marketing Flyers to contacts.
+   * Missing/false → Share to contacts stays hidden/disabled.
+   */
+  allowTenantShareFlyers?: unknown
+  /**
    * When true, tenant may create Marketing Flyers with AI.
    * Missing/false → AI create stays hidden.
    */
   allowTenantAiFlyers?: unknown
+  /**
+   * When true, AI-created / AI-revised flyers require approval before print.
+   */
+  allowTenantRequireAiFlyerApproval?: unknown
   /** AI flyer provider: `openai` | `anthropic` | `gemini`. */
   aiFlyerProvider?: unknown
   /**
@@ -229,10 +238,17 @@ export interface TenantAdminRow {
    */
   allowTenantMarketingFlyers: boolean
   /**
+   * When true, tenant may email Marketing Flyers to contacts.
+   * Default false hides Share to contacts.
+   */
+  allowTenantShareFlyers: boolean
+  /**
    * When true, tenant may create Marketing Flyers with AI.
    * Default false hides AI create.
    */
   allowTenantAiFlyers: boolean
+  /** When true, AI flyers require approval before print. */
+  allowTenantRequireAiFlyerApproval: boolean
   /** Selected AI flyer provider, or null when unset. */
   aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
   /** Selected generation model for the provider, or null when provider unset. */
@@ -243,6 +259,7 @@ export interface TenantAdminRow {
   aiFlyerApiKeyPrefix: string | null
   /** Per-tenant brand guidelines for AI flyer generation (empty when unset). */
   aiFlyerBrandGuidelines: {
+    brandName: string
     fonts: string[]
     colors: { primary: string[]; secondary: string[] }
     colorNotes: string

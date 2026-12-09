@@ -29,6 +29,8 @@ import {
 import { formatFlyerFileSize } from '~~/shared/utils/formatFlyerFileSize'
 import { normalizeFlyerName } from '~~/shared/utils/normalizeFlyerName'
 import { isFlyerImageMime } from '~~/shared/utils/flyerUpload'
+import { AI_FLYER_APPROVAL_PENDING, isAiFlyerPrintableStatus } from '~~/shared/aiFlyerApproval'
+import { FLYER_PRINT_BLOCKED_NOT_APPROVED_MESSAGE } from '~~/shared/constants/flyerApprovalCopy'
 
 /** Page logic for Custom Flyers: reuse Template categories for grouping. */
 export function useMarketingFlyersPage() {
@@ -37,7 +39,18 @@ export function useMarketingFlyersPage() {
   const toast = useAppToast()
   const flyerApi = useFlyerApi()
   const marketingApi = useTenantMarketingApi()
-  const { canReadFlyers, canAddFlyers, canDeleteFlyers } = useMarketingFlyersPermissions()
+  const { canReadFlyers, canAddFlyers, canDeleteFlyers, canApproveFlyers } =
+    useMarketingFlyersPermissions()
+  const {
+    allowTenantRequireAiFlyerApproval,
+    loadDefaultCampaignSender,
+    loaded: tenantFlagsLoaded
+  } = useDefaultCampaignSender()
+  void loadDefaultCampaignSender()
+
+  const approvalUiEnabled = computed(
+    () => tenantFlagsLoaded.value && allowTenantRequireAiFlyerApproval.value === true
+  )
 
   const pending = ref(true)
   const uploadPending = ref(false)
@@ -105,8 +118,17 @@ export function useMarketingFlyersPage() {
     buildEmailTemplateCategoryAssignOptions(categories.value)
   )
 
+  /** Approvers use Flyer approvals for pending rows; hide them from the main library. */
+  const libraryFlyers = computed(() => {
+    let list = flyers.value
+    if (approvalUiEnabled.value && canApproveFlyers.value) {
+      list = list.filter((flyer) => flyer.approvalStatus !== AI_FLYER_APPROVAL_PENDING)
+    }
+    return list
+  })
+
   const filteredFlyers = computed(() =>
-    flyers.value.filter((flyer) =>
+    libraryFlyers.value.filter((flyer) =>
       matchesEmailTemplateCategoryFilter(flyer.categoryId, categoryFilter.value)
     )
   )
@@ -256,12 +278,22 @@ export function useMarketingFlyersPage() {
     previewFlyer.value = null
   }
 
+  function canPrintFlyer(row: { approvalStatus?: string | null }): boolean {
+    if (!approvalUiEnabled.value) return true
+    return isAiFlyerPrintableStatus(row.approvalStatus)
+  }
+
   function printFlyer(row: {
     id: string
     imageUrl: string
     name?: string
     contentType?: string
+    approvalStatus?: string | null
   }) {
+    if (!canPrintFlyer(row)) {
+      toast.error(FLYER_PRINT_BLOCKED_NOT_APPROVED_MESSAGE)
+      return
+    }
     const ok = openFlyerForPrint({
       flyerId: row.id,
       url: row.imageUrl,
@@ -315,6 +347,9 @@ export function useMarketingFlyersPage() {
     canReadFlyers,
     canAddFlyers,
     canDeleteFlyers,
+    canApproveFlyers,
+    approvalUiEnabled,
+    canPrintFlyer,
     pending,
     uploadPending,
     uploadingFlyerName,

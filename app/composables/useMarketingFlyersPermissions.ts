@@ -2,7 +2,8 @@ import { resolveMarketingFlyersAccess } from '~~/shared/utils/marketingFlyersAcc
 
 /**
  * CRM handoff permission gates for the Marketing Flyers tab.
- * Firebase / legacy sessions without a permission snapshot keep full access.
+ * Firebase / legacy sessions without a permission snapshot keep full access
+ * for read/add/delete/AI create/revise; approve falls back to OM/Marketing role.
  */
 export function useMarketingFlyersPermissions() {
   const { data: me } = useMarketingMe()
@@ -11,6 +12,8 @@ export function useMarketingFlyersPermissions() {
     resolveMarketingFlyersAccess({
       hasCrmPermissionSnapshot: me.value?.authType === 'apiKey',
       permissions: me.value?.authType === 'apiKey' ? me.value.permissions : undefined,
+      tenantUserRole:
+        me.value?.authType === 'apiKey' ? me.value.tenantRole : undefined,
     })
   )
 
@@ -18,5 +21,9 @@ export function useMarketingFlyersPermissions() {
     canReadFlyers: computed(() => access.value.canReadFlyers),
     canAddFlyers: computed(() => access.value.canAddFlyers),
     canDeleteFlyers: computed(() => access.value.canDeleteFlyers),
+    canApproveFlyers: computed(() => access.value.canApproveFlyers),
+    canShareFlyers: computed(() => access.value.canShareFlyers),
+    canCreateAiFlyers: computed(() => access.value.canCreateAiFlyers),
+    canReviseAiFlyers: computed(() => access.value.canReviseAiFlyers),
   }
 }

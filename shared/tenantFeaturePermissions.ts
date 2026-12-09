@@ -19,7 +19,9 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantLendingQbStatus',
   'allowTenantCtaClickTracking',
   'allowTenantMarketingFlyers',
+  'allowTenantShareFlyers',
   'allowTenantAiFlyers',
+  'allowTenantRequireAiFlyerApproval',
   'allowTenantStatusCampaignRules'
 ] as const
 
@@ -193,6 +195,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-marketing-flyers'
   },
   {
+    key: 'allowTenantShareFlyers',
+    code: 'flyers:share-contacts',
+    label: 'Share flyers with contacts',
+    description:
+      'Lets the tenant email Marketing Flyers to selected contacts (uses the default campaign sender). Users still need marketing:flyers:share. When AI approval is required, only approved flyers can be shared.',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-share-flyers'
+  },
+  {
     key: 'allowTenantAiFlyers',
     code: 'flyers:ai-create',
     label: 'Create flyers with AI',
@@ -201,6 +213,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'flyers',
     groupLabel: 'Marketing Flyers',
     patchPath: 'allow-tenant-ai-flyers'
+  },
+  {
+    key: 'allowTenantRequireAiFlyerApproval',
+    code: 'flyers:ai-approval',
+    label: 'Require AI flyer approval before print',
+    description:
+      'AI-created and AI-revised flyers start as pending until someone with marketing:flyers:approve (or OM/Marketing when CRM codes are omitted) approves them. Uploads are unchanged.',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-require-ai-flyer-approval'
   },
   {
     key: 'allowTenantStatusCampaignRules',
@@ -238,7 +260,9 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantLendingQbStatus: false,
     allowTenantCtaClickTracking: false,
     allowTenantMarketingFlyers: false,
+    allowTenantShareFlyers: false,
     allowTenantAiFlyers: false,
+    allowTenantRequireAiFlyerApproval: false,
     allowTenantStatusCampaignRules: false
   }
 }

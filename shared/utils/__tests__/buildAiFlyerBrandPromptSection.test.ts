@@ -7,8 +7,9 @@ describe('buildAiFlyerBrandPromptSection', () => {
     expect(buildAiFlyerBrandPromptSection(emptyAiFlyerBrandGuidelines())).toBe('')
   })
 
-  it('includes logo, fonts, colors, compliance, and references', () => {
+  it('includes brand name, logo, fonts, colors, compliance, and references', () => {
     const section = buildAiFlyerBrandPromptSection({
+      brandName: 'Sistar Mortgage',
       fonts: ['Lexend'],
       colors: { primary: ['#BE1E2D'], secondary: ['#231F1F'] },
       colorNotes: 'Light yellow backgrounds',
@@ -21,6 +22,8 @@ describe('buildAiFlyerBrandPromptSection', () => {
         mime: 'image/png'
       }
     })
+    expect(section).toContain('Sistar Mortgage')
+    expect(section).toContain('Brand name / company title')
     expect(section).toContain('Brand logo')
     expect(section).toContain('sistar-logo.png')
     expect(section).toContain('Fonts only: Lexend')

@@ -1407,7 +1407,9 @@ interface TenantDetail {
   allowTenantImages?: boolean
   allowTenantAddContactType?: boolean
   allowTenantMarketingFlyers?: boolean
+  allowTenantShareFlyers?: boolean
   allowTenantAiFlyers?: boolean
+  allowTenantRequireAiFlyerApproval?: boolean
   aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
   aiFlyerModel?: string | null
   aiFlyerApiKeyConfigured?: boolean

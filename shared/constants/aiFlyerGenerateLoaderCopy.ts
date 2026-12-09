@@ -3,7 +3,7 @@ export const AI_FLYER_GENERATE_LOADER_TITLE = 'Generating your flyer…' as cons
 
 /** Friendly rotating status lines while the provider paints the image. */
 export const AI_FLYER_GENERATE_LOADER_HINTS = [
-  'Sketching the 1080×1350 layout…',
+  'Sketching your flyer layout…',
   'Laying down brand colors and type…',
   'Keeping compliance text readable…',
   'Rendering a print-ready portrait…',

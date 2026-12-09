@@ -6,6 +6,7 @@ import {
   AI_FLYER_CREATE_DROPZONE_HINT,
   AI_FLYER_CREATE_DROPZONE_TITLE,
   AI_FLYER_CREATE_FORMAT_CHIP_LABEL,
+  AI_FLYER_CREATE_FORMAT_CHIP_TITLE,
   AI_FLYER_CREATE_MANAGE_CATEGORIES_LABEL,
   AI_FLYER_CREATE_MODAL_SUBTITLE,
   AI_FLYER_CREATE_MODAL_TITLE,
@@ -149,6 +150,7 @@ function onFileInputChange(event: Event) {
                     <div class="mt-3 mb-1 flex flex-wrap items-center gap-x-3 gap-y-2">
                       <span
                         class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-slate-600"
+                        :title="AI_FLYER_CREATE_FORMAT_CHIP_TITLE"
                       >
                         {{ AI_FLYER_CREATE_FORMAT_CHIP_LABEL }}
                       </span>

@@ -18,7 +18,9 @@ import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipie
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
+import { parseAllowTenantShareFlyers } from '~~/shared/allowTenantShareFlyers'
 import { parseAllowTenantAiFlyers } from '~~/shared/allowTenantAiFlyers'
+import { parseAllowTenantRequireAiFlyerApproval } from '~~/shared/allowTenantRequireAiFlyerApproval'
 import { parseAiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
 import { isAiFlyerSecretEnvelope } from '~~/shared/constants/aiFlyerKms'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
@@ -145,8 +147,14 @@ export async function buildTenantMeResponse(event: H3Event) {
     allowTenantMarketingFlyers: parseAllowTenantMarketingFlyers(
       registryDoc?.allowTenantMarketingFlyers
     ),
+    /** When false/omitted, Share flyer to contacts stays hidden. */
+    allowTenantShareFlyers: parseAllowTenantShareFlyers(registryDoc?.allowTenantShareFlyers),
     /** When false/omitted, AI flyer create stays hidden. */
     allowTenantAiFlyers: parseAllowTenantAiFlyers(registryDoc?.allowTenantAiFlyers),
+    /** When false/omitted, AI flyers skip the approval workflow. */
+    allowTenantRequireAiFlyerApproval: parseAllowTenantRequireAiFlyerApproval(
+      registryDoc?.allowTenantRequireAiFlyerApproval
+    ),
     /** Selected AI flyer provider when AI create is enabled; never includes the API key. */
     aiFlyerProvider: parseAiFlyerProvider(registryDoc?.aiFlyerProvider),
     /** True when a KMS-encrypted provider key is configured (no secret returned). */
