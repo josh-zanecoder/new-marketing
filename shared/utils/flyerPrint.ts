@@ -3,7 +3,10 @@ import { buildFlyerImagePrintHtml } from './buildFlyerImagePrintHtml'
 import { buildFlyerFileUrl, buildFlyerPrintFileUrl } from './flyerFileUrl'
 import { isFlyerAeEditableMime, isFlyerAeImageMime, isFlyerPdfMime } from './flyerUpload'
 
-/** Same-origin URL of the copy that prints (stamped when the version has AE info, else the upload). */
+/**
+ * Same-origin URL of the copy that prints: the print endpoint for PNG / JPEG (served as a PDF)
+ * and for PDFs with AE info (stamped); otherwise the upload.
+ */
 export function resolveFlyerPrintUrl(input: {
   url: string
   flyerId?: string
@@ -12,20 +15,21 @@ export function resolveFlyerPrintUrl(input: {
   aeRevision?: number
 }): string {
   const flyerId = String(input.flyerId ?? '').trim()
-  if (input.withAeInfo && isFlyerAeEditableMime(input.contentType || '')) {
+  const contentType = input.contentType || ''
+  if (isFlyerAeImageMime(contentType) || (input.withAeInfo && isFlyerAeEditableMime(contentType))) {
     const stampedUrl = buildFlyerPrintFileUrl(flyerId, input.aeRevision)
     if (stampedUrl) return stampedUrl
   }
   return buildFlyerFileUrl(flyerId) || String(input.url ?? '').trim()
 }
 
-/** True when the printed copy is a PDF (upload, or PNG / JPEG with AE info stamped to a PDF). */
+/** True when the printed copy is a PDF (PDF upload, or PNG / JPEG served as a PDF by the print endpoint). */
 export function flyerPrintsAsPdf(input: {
   contentType?: string
   withAeInfo?: boolean
 }): boolean {
   const contentType = input.contentType || ''
-  return isFlyerPdfMime(contentType) || (Boolean(input.withAeInfo) && isFlyerAeImageMime(contentType))
+  return isFlyerPdfMime(contentType) || isFlyerAeImageMime(contentType)
 }
 
 /** PDF: open native browser viewer on the file URL, then print. */

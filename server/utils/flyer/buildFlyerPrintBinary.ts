@@ -10,10 +10,24 @@ const STAMP_FAILED_STATUS = 422
 
 export type FlyerPrintBinary = { bytes: Uint8Array; contentType: string }
 
+/** Plain image → one-page PDF; an image pdf-lib cannot read (e.g. rotated JPEG) prints as-is. */
+async function imageAsPrintPdf(
+  buffer: Buffer,
+  contentType: string,
+  untouched: FlyerPrintBinary
+): Promise<FlyerPrintBinary> {
+  try {
+    return { bytes: await flyerImageToPdf(buffer, contentType), contentType: FLYER_PDF_MIME }
+  } catch (error) {
+    if (error instanceof FlyerPdfStampError) return untouched
+    throw error
+  }
+}
+
 /**
  * Bytes to print. PDFs with AE placements get the AE values stamped on a copy; PNG / JPEG
- * images with placements become a one-page PDF with the values stamped on (content type
- * switches to PDF). Everything else is returned untouched.
+ * images always become a one-page PDF (stamped when they have placements) so Print opens
+ * them in the same in-page PDF viewer as PDFs. Everything else is returned untouched.
  */
 export async function buildFlyerPrintBinary(input: {
   buffer: Buffer
@@ -23,10 +37,12 @@ export async function buildFlyerPrintBinary(input: {
   loadFont: FlyerAeFontLoader
 }): Promise<FlyerPrintBinary> {
   const untouched = { bytes: input.buffer, contentType: input.contentType }
-  if (input.placements.length === 0) return untouched
-
   const isPdf = isFlyerPdfMime(input.contentType)
-  if (!isPdf && !isFlyerAeImageMime(input.contentType)) return untouched
+  const isImage = isFlyerAeImageMime(input.contentType)
+  if (!isPdf && !isImage) return untouched
+  if (input.placements.length === 0) {
+    return isImage ? imageAsPrintPdf(input.buffer, input.contentType, untouched) : untouched
+  }
 
   try {
     const pdfBytes = isPdf ? input.buffer : await flyerImageToPdf(input.buffer, input.contentType)
