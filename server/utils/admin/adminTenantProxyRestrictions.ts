@@ -1,4 +1,6 @@
 const SEND_CAMPAIGN_PREFIX = '/api/v1/tenant/send-campaign'
+const AI_FLYER_CREATE_PATH = '/api/v1/tenant/flyers/ai-create'
+const AI_FLYER_REVISE_PATH_RE = /^\/api\/v1\/tenant\/flyers\/[^/]+\/ai-revise$/
 
 const ADMIN_PROXY_ALLOWED_SEND_POST = new Set([
   `${SEND_CAMPAIGN_PREFIX}/pause`,
@@ -8,7 +10,11 @@ const ADMIN_PROXY_ALLOWED_SEND_POST = new Set([
   `${SEND_CAMPAIGN_PREFIX}/stop-all`
 ])
 
-/** Superadmin tenant proxy: read + send control only (no campaign authoring or send initiation). */
+function isAiFlyerPaidProviderPath(pathOnly: string): boolean {
+  return pathOnly === AI_FLYER_CREATE_PATH || AI_FLYER_REVISE_PATH_RE.test(pathOnly)
+}
+
+/** Superadmin tenant proxy: read + send control only (no campaign authoring, send initiation, or AI generate). */
 export function adminTenantProxyBlocksRequest(method: string, path: string): boolean {
   const m = method.toUpperCase()
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return false
@@ -16,6 +22,9 @@ export function adminTenantProxyBlocksRequest(method: string, path: string): boo
   const pathOnly = path.split('?')[0] ?? path
 
   if (pathOnly.startsWith('/api/v1/tenant/campaigns')) return true
+
+  // Paid provider calls + tenant KMS key use — must not run via admin proxy.
+  if (m === 'POST' && isAiFlyerPaidProviderPath(pathOnly)) return true
 
   if (!pathOnly.startsWith(SEND_CAMPAIGN_PREFIX)) return false
 

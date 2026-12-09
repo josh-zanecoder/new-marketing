@@ -218,6 +218,9 @@ export default defineEventHandler(async (event) => {
                 ...(row.allowTenantTemplateApproval === true
                   ? { allowTenantTemplateApproval: true as const }
                   : {}),
+                ...(row.allowTenantRequireAiFlyerApproval === true
+                  ? { allowTenantRequireAiFlyerApproval: true as const }
+                  : {}),
               };
               return;
             }
@@ -270,6 +273,9 @@ export default defineEventHandler(async (event) => {
           : {}),
         ...(row.allowTenantTemplateApproval === true
           ? { allowTenantTemplateApproval: true as const }
+          : {}),
+        ...(row.allowTenantRequireAiFlyerApproval === true
+          ? { allowTenantRequireAiFlyerApproval: true as const }
           : {}),
       };
       return;

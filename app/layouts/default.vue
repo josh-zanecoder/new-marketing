@@ -12,6 +12,7 @@ const {
   canSelectAnyLoanOfficer,
   allowTenantImages,
   allowTenantMarketingFlyers,
+  allowTenantRequireAiFlyerApproval,
   allowTenantStatusCampaignRules,
   allowTenantTracking,
   allowTenantCustomMarketing,
@@ -35,7 +36,28 @@ const {
   refreshPendingCount,
 } = usePendingEmailTemplateApprovalsCount();
 
+const { canApproveFlyers } = useMarketingFlyersPermissions();
+
+const {
+  showBadge: showFlyerApprovalsBadge,
+  badgeLabel: flyerApprovalsBadgeLabel,
+  refreshPendingCount: refreshFlyerPendingCount,
+} = usePendingFlyerApprovalsCount();
+
 const APPROVALS_NAV_TO = "/tenant/email-templates/approvals";
+const FLYER_APPROVALS_NAV_TO = "/tenant/flyers/approvals";
+
+function sidebarNavBadgeLabel(to: string): string {
+  if (to === APPROVALS_NAV_TO && showApprovalsBadge.value) return approvalsBadgeLabel.value;
+  if (to === FLYER_APPROVALS_NAV_TO && showFlyerApprovalsBadge.value) {
+    return flyerApprovalsBadgeLabel.value;
+  }
+  return "";
+}
+
+function sidebarNavShowsBadge(to: string): boolean {
+  return sidebarNavBadgeLabel(to).length > 0;
+}
 
 watch(
   [tenantFlagsLoaded, allowTenantTemplateApproval, canSelectAnyLoanOfficer],
@@ -43,6 +65,16 @@ watch(
     if (!loaded) return;
     if (approvalOn === true && isApprover) void refreshPendingCount();
     else void refreshPendingCount({ force: true });
+  },
+  { immediate: true },
+);
+
+watch(
+  [tenantFlagsLoaded, allowTenantRequireAiFlyerApproval, canApproveFlyers],
+  ([loaded, approvalOn, isApprover]) => {
+    if (!loaded) return;
+    if (approvalOn === true && isApprover) void refreshFlyerPendingCount();
+    else void refreshFlyerPendingCount({ force: true });
   },
   { immediate: true },
 );
@@ -199,6 +231,21 @@ const visibleSidebarNavItems = computed(() =>
     }
     if (item.requiresTemplateApprover) {
       if (!(tenantFlagsLoaded.value && canSelectAnyLoanOfficer.value)) {
+        return false;
+      }
+    }
+    if (item.requiresTenantRequireAiFlyerApproval) {
+      if (
+        !(
+          tenantFlagsLoaded.value &&
+          allowTenantRequireAiFlyerApproval.value === true
+        )
+      ) {
+        return false;
+      }
+    }
+    if (item.requiresFlyerApprover) {
+      if (!(tenantFlagsLoaded.value && canApproveFlyers.value === true)) {
         return false;
       }
     }
@@ -420,12 +467,12 @@ function navLinkLayoutClass(compact: boolean) {
           :key="item.to"
           :to="item.to"
           :title="sidebarCompact ? item.label : undefined"
-          :class="[navLinkClass, navLinkLayoutClass(sidebarCompact), sidebarCompact && item.to === APPROVALS_NAV_TO && showApprovalsBadge ? 'relative' : '']"
+          :class="[navLinkClass, navLinkLayoutClass(sidebarCompact), sidebarCompact && sidebarNavShowsBadge(item.to) ? 'relative' : '']"
           :active-class="navLinkActiveClass"
           @click="collapseSidebarIfMobileExpanded"
         >
           <span
-            v-if="sidebarCompact && item.to === APPROVALS_NAV_TO"
+            v-if="sidebarCompact && sidebarNavShowsBadge(item.to)"
             class="relative inline-flex shrink-0"
           >
             <svg
@@ -443,11 +490,11 @@ function navLinkLayoutClass(compact: boolean) {
               />
             </svg>
             <span
-              v-if="showApprovalsBadge"
+              v-if="sidebarNavShowsBadge(item.to)"
               class="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"
-              :aria-label="`${approvalsBadgeLabel} pending approvals`"
+              :aria-label="`${sidebarNavBadgeLabel(item.to)} pending approvals`"
             >
-              {{ approvalsBadgeLabel }}
+              {{ sidebarNavBadgeLabel(item.to) }}
             </span>
           </span>
           <svg
@@ -467,11 +514,11 @@ function navLinkLayoutClass(compact: boolean) {
           </svg>
           <span class="nav-item-label min-w-0 truncate">{{ item.label }}</span>
           <span
-            v-if="!sidebarCompact && item.to === APPROVALS_NAV_TO && showApprovalsBadge"
+            v-if="!sidebarCompact && sidebarNavShowsBadge(item.to)"
             class="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white ring-2 ring-white"
-            :aria-label="`${approvalsBadgeLabel} pending approvals`"
+            :aria-label="`${sidebarNavBadgeLabel(item.to)} pending approvals`"
           >
-            {{ approvalsBadgeLabel }}
+            {{ sidebarNavBadgeLabel(item.to) }}
           </span>
         </NuxtLink>
       </nav>

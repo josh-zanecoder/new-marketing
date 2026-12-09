@@ -2,6 +2,8 @@
 
 Tenant tab for flyer images grouped by **Template categories** (same categories as Email templates). Visibility and mutations are controlled by **CRM superadmin role permissions**.
 
+AI create (provider + KMS-encrypted API key + **Create with AI** button) is documented in [ai-flyers.md](./ai-flyers.md).
+
 ## CRM permissions
 
 | Code | Purpose |
@@ -10,10 +12,20 @@ Tenant tab for flyer images grouped by **Template categories** (same categories 
 | `marketing:flyers:add` | Upload/add flyers |
 | `marketing:flyers:edit` | Edit AE info on a flyer and view / edit / switch its revision history |
 | `marketing:flyers:delete` | Delete flyers |
+| `marketing:flyers:approve` | Approve/reject AI flyers when require-approval is on (see [AI flyer approval](./ai-flyer-approval.md)) |
+| `marketing:flyers:share` | Email flyers to contacts when the tenant share flag is on |
 
-`edit` gates the card **Edit AE info** and **History** buttons, every history-row action (View, Print, Edit, Use this version), the AE directory used by the editor, and `GET …/print?revision=n` (`resolveFlyerPrintPermission`). Printing the version in use stays on `read`. Server enforcement is in `requireMarketingFlyersPermission`; FE flag is `canEditFlyers` (`resolveMarketingFlyersAccess`). Existing CRM roles do **not** get `edit` automatically: a superadmin must tick it in the role editor (see CRM `docs/marketing-flyers-permissions.md`).
+`edit` gates the card / preview **AE info** (Add or Edit AE info) and **History** buttons, every history-row action (View, Print, Edit, Use this version), the AE directory used by the editor, and `GET …/print?revision=n` (`resolveFlyerPrintPermission`). Printing the version in use stays on `read`. Server enforcement is in `requireMarketingFlyersPermission`; FE flag is `canEditFlyers` (`resolveMarketingFlyersAccess`). Existing CRM roles do **not** get `edit` automatically: a superadmin must tick it in the role editor (see CRM `docs/marketing-flyers-permissions.md`).
 
-Handoff JWT filtering includes all four codes. Firebase / legacy sessions without a CRM permission snapshot keep full access.
+Handoff JWT filtering includes these codes. Firebase / legacy sessions without a CRM permission snapshot keep full access.
+
+### Superadmin tenant flag (Permissions → Marketing Flyers)
+
+| Field | UI code | Purpose |
+| --- | --- | --- |
+| `allowTenantShareFlyers` | `flyers:share-contacts` | Enables **Share flyers with contacts** (email) for the tenant. Off by default. Users still need `marketing:flyers:share`. |
+
+`PATCH /api/v1/admin/tenants/db/:dbName/allow-tenant-share-flyers` `{ "allowTenantShareFlyers": boolean }`.
 
 ### Seed / rollout (CRM backend)
 
@@ -66,9 +78,11 @@ Files are stored in GCS under `custom-marketing/{tenant}/flyers/…` with `Conte
 | Images | `image/png`, `image/jpeg`, `image/gif`, `image/webp` |
 | PDF | `application/pdf` |
 
-Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** via `pdfjs-dist` at 1400 px / JPEG 0.95 (`shared/constants/flyerPdfThumbnail.ts`), and the View / AE editor pages render as **lossless PNG** at up to 3000 px, max 4 px per PDF point (`flyerPdfPreview.ts`), so text stays crisp on high-DPI screens and when zooming (same-origin `GET /api/v1/tenant/flyers/:id/file`). Category chip on the thumbnail (click to filter); distinct **Print** / **View** / **Delete**. `fileName` stores the original upload name when provided.
+Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** via `pdfjs-dist` at 1400 px / JPEG 0.95 (`shared/constants/flyerPdfThumbnail.ts`), and the View / AE editor pages render as **lossless PNG** at up to 3000 px, max 4 px per PDF point (`flyerPdfPreview.ts`), so text stays crisp on high-DPI screens and when zooming (same-origin `GET /api/v1/tenant/flyers/:id/file`). Category chip on the thumbnail (click to filter); version badge top-right on PDF/PNG/JPEG flyers. Card footer: primary **Print**, then an always-visible secondary strip: **View** / **AE info** (Add or Edit AE info, needs `edit`) / **History** (when versions exist, needs `edit`) / **Share** / **Revise** / **Delete**. Up to 4 actions share one row; 5–6 wrap three per row (`app/utils/flyerCardActionBasisClass.ts`). Thumbnail click also opens **View**. `fileName` stores the original upload name when provided.
 
-**View** opens an in-app preview modal (images as-is, or the stamped PDF when AE info is placed; PDFs rendered with `pdfjs-dist` pages — no browser PDF toolbar). **Print** (primary button): PDFs open a Doc-Request-style **print preview modal** (`FlyerPrintPreviewModal`, state in `useFlyerPrintPreview.ts`) that embeds the PDF in an `<iframe>`, so the browser's viewer controls (page numbers, zoom, print) work in-page with a **Download** action in the header. Opening it **auto-prints** the PDF inside the viewer (triggered by the Print button on the card / history / preview); the viewer's own toolbar still offers manual print, zoom and pages. Image flyers without AE info keep the marginless HTML print sheet in a new tab (no date/URL chrome); **images** print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers (raw image tabs would). Allow pop-ups if print does nothing.
+**View** opens a full-viewport lightbox (`flyer-preview-lightbox.css`; respects `prefers-reduced-motion`): images as-is, or the stamped PDF when AE info is placed; PDFs rendered with `pdfjs-dist` pages — no browser PDF toolbar. The lightbox toolbar mirrors the card: **Print** / **Add|Edit AE info** / **Version history** / **Share** / **Revise with AI** / **Delete** (AE info and history close the lightbox and open the editor / history modal). Esc / **Close** dismisses it. In a CRM iframe, open also posts `marketing:overlay` so the host hides its **Back** header until close.
+
+**Print** (primary button): PDFs open a Doc-Request-style **print preview modal** (`FlyerPrintPreviewModal`, state in `useFlyerPrintPreview.ts`) that embeds the PDF in an `<iframe>`, so the browser's viewer controls (page numbers, zoom, print) work in-page with a **Download** action in the header. Opening it **auto-prints** the PDF inside the viewer (triggered by the Print button on the card / history / preview); the viewer's own toolbar still offers manual print, zoom and pages. **Images** without AE info print via a blank HTML sheet with `@page { margin: 0 }` so Chrome does not stamp date/URL headers. Allow pop-ups if print does nothing. When AI approval is required, pending / rejected AI flyers cannot be printed (card, preview and history).
 
 ### HTTP API
 
@@ -90,13 +104,16 @@ Max size **15MB**. Gallery cards show image thumbnails; PDFs render **page 1** v
 | Category filter | Page toolbar uses `TenantFilterSelect` (field) beside Filter label |
 | Upload loader | `app/components/tenant/FlyerUploadLoader.vue` + `app/assets/css/flyer-upload-loader.css` (animated stack + rotating friendly hints) |
 | Empty state | `app/components/tenant/FlyerEmptyState.vue` |
-| Flyer card | `app/components/tenant/FlyerCard.vue` |
-| Preview modal | `app/components/tenant/FlyerPreviewModal.vue` + `FlyerPdfPreviewViewer.vue` |
+| Flyer card | `app/components/tenant/FlyerCard.vue` — Print + secondary action strip (View/Share/Revise/Delete) |
+| Preview lightbox | `app/components/tenant/FlyerPreviewModal.vue` — Print / Share / Revise / Delete toolbar + `FlyerPdfPreviewViewer.vue` + `useFlyerPreviewOverlay` + `flyer-preview-lightbox.css` |
+| Lightbox motion | `shared/constants/flyerPreviewLightboxMotion.ts` |
+| Overlay payload | `shared/utils/marketingOverlayMessage.ts` → `useMarketingEmbedOverlay` / `notifyParentMarketingOverlay` |
 | Delete confirm | Reuses `ClientConfirmationModal` (danger) |
 | PDF thumbnail | `app/components/tenant/FlyerPdfThumbnail.vue` + `pdfjs-dist` page-1 raster |
 | Page logic | `app/composables/useMarketingFlyersPage.ts` |
 | API client | `app/composables/useFlyerApi.ts` |
 | Group helper | `shared/utils/groupFlyersByCategory.ts` (only categories with ≥1 flyer) |
+| Share to contacts | Tenant `allowTenantShareFlyers` + CRM `marketing:flyers:share` + `POST /api/v1/tenant/flyers/:id/share` (emails flyer via default campaign sender; subject is the flyer name with no prefix; body is only the flyer image (or PDF link) with no name text; gated by AI approval when required) |
 | Admin trash | `useAdminDeletedFlyers.ts`, `TenantAdminDeletedFlyersPanel`, `TenantTabsDeletedFlyersTab` |
 
 Deep-link filter: `/tenant/flyers?category=<id>` or `?category=uncategorized`. Empty categories are hidden from the gallery sections (filter dropdown still lists all Template categories). Admin trash: `/admin/tenants/:dbName?tab=deletedFlyers`.
@@ -189,6 +206,12 @@ npm run test -- \
   shared/utils/__tests__/flyerAeFontCss.test.ts \
   shared/utils/__tests__/flyerAeFontGroups.test.ts \
   server/utils/flyer/__tests__/flyerAeDirectory.test.ts \
+  shared/allowTenantShareFlyers.test.ts \
+  shared/flyerShare.wiring.test.ts \
+  shared/tenantFeaturePermissions.test.ts \
+  shared/constants/__tests__/flyerCardActionsCopy.test.ts \
+  shared/flyerCardActions.wiring.test.ts \
+  app/utils/__tests__/flyerCardActionBasisClass.test.ts \
   shared/constants/__tests__/marketingFlyersPermissions.test.ts \
   shared/utils/__tests__/marketingFlyersAccess.test.ts \
   shared/utils/__tests__/resolveFlyerPrintPermission.test.ts \
@@ -204,6 +227,9 @@ npm run test -- \
   shared/utils/__tests__/isGeneratedFlyerObjectFileName.test.ts \
   shared/constants/__tests__/flyerPdfThumbnail.test.ts \
   shared/constants/__tests__/flyerPdfPreview.test.ts \
+  shared/constants/__tests__/flyerPreviewCopy.test.ts \
+  shared/constants/__tests__/flyerPreviewLightboxMotion.test.ts \
+  shared/utils/__tests__/marketingOverlayMessage.test.ts \
   shared/utils/__tests__/flyerUpload.test.ts \
   shared/utils/__tests__/flyerPrint.test.ts \
   shared/constants/__tests__/flyerPrintPreviewCopy.test.ts \

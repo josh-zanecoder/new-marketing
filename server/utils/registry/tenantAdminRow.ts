@@ -14,6 +14,7 @@ import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickT
 import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbStatus'
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { parseAllowTenantTemplateApproval } from '~~/shared/allowTenantTemplateApproval'
+import { parseAllowTenantRequireAiFlyerApproval } from '~~/shared/allowTenantRequireAiFlyerApproval'
 import { parseAllowTenantImages } from '~~/shared/allowTenantImages'
 import { parseAllowTenantMarketingFlyers } from '~~/shared/allowTenantMarketingFlyers'
 import { parseAllowTenantTracking } from '~~/shared/allowTenantTracking'
@@ -24,7 +25,9 @@ import { parseAllowTenantRecipientList } from '~~/shared/allowTenantRecipientLis
 import { parseAllowTenantEmailTemplates } from '~~/shared/allowTenantEmailTemplates'
 import { parseAllowTenantCampaigns } from '~~/shared/allowTenantCampaigns'
 import { parseAllowTenantContacts } from '~~/shared/allowTenantContacts'
+import { parseAllowTenantShareFlyers } from '~~/shared/allowTenantShareFlyers'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
+import { parseRegistryAiFlyerConfig } from '@server/utils/aiFlyer/parseRegistryAiFlyerConfig'
 import { parseAllowTenantStatusCampaignRules } from '~~/shared/allowTenantStatusCampaignRules'
 import { parseAllowTenantInsertImage } from '~~/shared/allowTenantInsertImage'
 import { parseAllowTenantReplaceImage } from '~~/shared/allowTenantReplaceImage'
@@ -86,6 +89,10 @@ export function parseRegistryAllowTenantTemplateApproval(doc: RegistryTenantDoc)
   return parseAllowTenantTemplateApproval(doc.allowTenantTemplateApproval)
 }
 
+export function parseRegistryAllowTenantRequireAiFlyerApproval(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantRequireAiFlyerApproval(doc.allowTenantRequireAiFlyerApproval)
+}
+
 export function parseRegistryAllowTenantImages(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantImages(doc.allowTenantImages)
 }
@@ -128,6 +135,10 @@ export function parseRegistryAllowTenantCampaigns(doc: RegistryTenantDoc): boole
 
 export function parseRegistryAllowTenantContacts(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantContacts(doc.allowTenantContacts)
+}
+
+export function parseRegistryAllowTenantShareFlyers(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantShareFlyers(doc.allowTenantShareFlyers)
 }
 
 export function parseRegistryAllowTenantStatusCampaignRules(doc: RegistryTenantDoc): boolean {
@@ -450,9 +461,12 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantLendingQbStatus = parseRegistryAllowTenantLendingQbStatus(doc)
   const allowTenantLoRecipientLists = parseRegistryAllowTenantLoRecipientLists(doc)
   const allowTenantTemplateApproval = parseRegistryAllowTenantTemplateApproval(doc)
+  const allowTenantRequireAiFlyerApproval = parseRegistryAllowTenantRequireAiFlyerApproval(doc)
   const allowTenantImages = parseRegistryAllowTenantImages(doc)
   const allowTenantAddContactType = parseRegistryAllowTenantAddContactType(doc)
   const allowTenantMarketingFlyers = parseRegistryAllowTenantMarketingFlyers(doc)
+  const allowTenantShareFlyers = parseRegistryAllowTenantShareFlyers(doc)
+  const aiFlyer = parseRegistryAiFlyerConfig(doc)
   const allowTenantStatusCampaignRules = parseRegistryAllowTenantStatusCampaignRules(doc)
   const allowTenantTracking = parseRegistryAllowTenantTracking(doc)
   const allowTenantCustomMarketing = parseRegistryAllowTenantCustomMarketing(doc)
@@ -494,9 +508,18 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantLendingQbStatus,
     allowTenantLoRecipientLists,
     allowTenantTemplateApproval,
+    allowTenantRequireAiFlyerApproval,
     allowTenantImages,
     allowTenantAddContactType,
     allowTenantMarketingFlyers,
+    allowTenantShareFlyers,
+    allowTenantAiFlyers: aiFlyer.allowTenantAiFlyers,
+    aiFlyerProvider: aiFlyer.aiFlyerProvider,
+    aiFlyerModel: aiFlyer.aiFlyerModel,
+    aiFlyerApiKeyConfigured: aiFlyer.aiFlyerApiKeyConfigured,
+    aiFlyerApiKeyPrefix: aiFlyer.aiFlyerApiKeyPrefix,
+    aiFlyerBrandGuidelines: aiFlyer.aiFlyerBrandGuidelines,
+    aiFlyerBrandGuidelinesConfigured: aiFlyer.aiFlyerBrandGuidelinesConfigured,
     allowTenantStatusCampaignRules,
     allowTenantTracking,
     allowTenantCustomMarketing,

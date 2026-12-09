@@ -8,6 +8,10 @@ import {
   type TenantFeaturePermissionKey,
   type TenantFeaturePermissionState
 } from '~~/shared/tenantFeaturePermissions'
+import {
+  ADMIN_TENANT_AI_FLYERS_PERMISSION_REDIRECT_LABEL,
+  ADMIN_TENANT_AI_FLYERS_TAB
+} from '~~/shared/constants/adminTenantAiFlyersTab'
 
 const props = defineProps<{
   dbName: string
@@ -19,6 +23,17 @@ const emit = defineEmits<{
 }>()
 
 const groups = groupTenantFeaturePermissions()
+
+const NESTED_UNDER_AI_FLYERS_KEY =
+  'allowTenantRequireAiFlyerApproval' satisfies TenantFeaturePermissionKey
+
+const nestedUnderAiFlyersPermission = TENANT_FEATURE_PERMISSIONS.find(
+  (permission) => permission.key === NESTED_UNDER_AI_FLYERS_KEY
+)
+
+function visibleGroupPermissions(permissions: TenantFeaturePermission[]) {
+  return permissions.filter((permission) => permission.key !== NESTED_UNDER_AI_FLYERS_KEY)
+}
 const search = ref('')
 const expanded = reactive<Record<string, boolean>>(
   Object.fromEntries(groups.map((group) => [group.key, true]))
@@ -175,21 +190,34 @@ async function save() {
           </button>
         </div>
         <ul v-show="expanded[group.key]" class="divide-y divide-slate-100">
-          <li v-for="permission in group.permissions" :key="permission.key">
-            <label class="flex cursor-pointer items-start gap-3 px-3 py-3 hover:bg-slate-50/80">
-              <input
-                type="checkbox"
-                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500/30"
-                :checked="isSelected(permission.key)"
-                :disabled="saving"
-                @change="toggle(permission.key)"
+          <li
+            v-for="permission in group.permissions"
+            :key="permission.key"
+            class="px-3 py-3 hover:bg-slate-50/80"
+          >
+            <div class="flex flex-wrap items-start gap-3">
+              <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500/30"
+                  :checked="isSelected(permission.key)"
+                  :disabled="saving"
+                  @change="toggle(permission.key)"
+                >
+                <span class="min-w-0">
+                  <span class="block text-sm font-medium text-slate-900">{{ permission.label }}</span>
+                  <span class="mt-0.5 block font-mono text-[11px] text-slate-400">{{ permission.code }}</span>
+                  <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ permission.description }}</span>
+                </span>
+              </label>
+              <NuxtLink
+                v-if="permission.key === 'allowTenantAiFlyers' && isSelected('allowTenantAiFlyers')"
+                :to="{ query: { tab: ADMIN_TENANT_AI_FLYERS_TAB } }"
+                class="inline-flex shrink-0 items-center rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-800 shadow-sm transition hover:bg-primary-100"
               >
-              <span class="min-w-0">
-                <span class="block text-sm font-medium text-slate-900">{{ permission.label }}</span>
-                <span class="mt-0.5 block font-mono text-[11px] text-slate-400">{{ permission.code }}</span>
-                <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ permission.description }}</span>
-              </span>
-            </label>
+                {{ ADMIN_TENANT_AI_FLYERS_PERMISSION_REDIRECT_LABEL }}
+              </NuxtLink>
+            </div>
           </li>
         </ul>
       </section>

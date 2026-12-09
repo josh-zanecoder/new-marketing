@@ -26,6 +26,11 @@ import { parseAllowTenantRecipientList } from '~~/shared/allowTenantRecipientLis
 import { parseAllowTenantEmailTemplates } from '~~/shared/allowTenantEmailTemplates'
 import { parseAllowTenantCampaigns } from '~~/shared/allowTenantCampaigns'
 import { parseAllowTenantContacts } from '~~/shared/allowTenantContacts'
+import { parseAllowTenantShareFlyers } from '~~/shared/allowTenantShareFlyers'
+import { parseAllowTenantAiFlyers } from '~~/shared/allowTenantAiFlyers'
+import { parseAllowTenantRequireAiFlyerApproval } from '~~/shared/allowTenantRequireAiFlyerApproval'
+import { parseAiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
+import { isAiFlyerSecretEnvelope } from '~~/shared/constants/aiFlyerKms'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
 import {
   canRoleUseStatusCampaignRules,
@@ -149,6 +154,21 @@ export async function buildTenantMeResponse(event: H3Event) {
     /** When false/omitted, Marketing Flyers stay hidden. */
     allowTenantMarketingFlyers: parseAllowTenantMarketingFlyers(
       registryDoc?.allowTenantMarketingFlyers
+    ),
+    /** When false/omitted, Share flyer to contacts stays hidden. */
+    allowTenantShareFlyers: parseAllowTenantShareFlyers(registryDoc?.allowTenantShareFlyers),
+    /** When false/omitted, AI flyer create stays hidden. */
+    allowTenantAiFlyers: parseAllowTenantAiFlyers(registryDoc?.allowTenantAiFlyers),
+    /** When false/omitted, AI flyers skip the approval workflow. */
+    allowTenantRequireAiFlyerApproval: parseAllowTenantRequireAiFlyerApproval(
+      registryDoc?.allowTenantRequireAiFlyerApproval
+    ),
+    /** Selected AI flyer provider when AI create is enabled; never includes the API key. */
+    aiFlyerProvider: parseAiFlyerProvider(registryDoc?.aiFlyerProvider),
+    /** True when a KMS-encrypted provider key is configured (no secret returned). */
+    aiFlyerApiKeyConfigured: Boolean(
+      typeof registryDoc?.aiFlyerApiKeyCiphertext === 'string' &&
+        isAiFlyerSecretEnvelope(registryDoc.aiFlyerApiKeyCiphertext)
     ),
     /** When false/omitted (or non-Marketing/OM CRM role), Status Automation stays hidden. */
     allowTenantStatusCampaignRules:

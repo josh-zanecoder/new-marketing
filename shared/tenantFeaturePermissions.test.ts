@@ -44,7 +44,12 @@ describe('tenant feature permissions', () => {
     ).toEqual(['allowTenantLoRecipientLists', 'allowTenantRecipientList'])
     expect(
       groups.find((group) => group.key === 'flyers')?.permissions.map((permission) => permission.key)
-    ).toEqual(['allowTenantMarketingFlyers'])
+    ).toEqual([
+      'allowTenantMarketingFlyers',
+      'allowTenantShareFlyers',
+      'allowTenantAiFlyers',
+      'allowTenantRequireAiFlyerApproval'
+    ])
     expect(
       groups.find((group) => group.key === 'contacts')?.permissions.map((permission) => permission.key)
     ).toEqual(['allowTenantAddContactType', 'allowTenantContacts'])
@@ -103,6 +108,9 @@ describe('tenant feature permissions', () => {
       allowTenantLendingQbStatus: false,
       allowTenantCtaClickTracking: false,
       allowTenantMarketingFlyers: false,
+      allowTenantShareFlyers: false,
+      allowTenantAiFlyers: false,
+      allowTenantRequireAiFlyerApproval: false,
       allowTenantStatusCampaignRules: false,
       allowTenantTracking: true,
       allowTenantCustomMarketing: true,

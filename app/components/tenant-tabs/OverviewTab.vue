@@ -209,6 +209,48 @@
       </div>
 
       <div
+        class="rounded-xl border border-slate-100 bg-gradient-to-b from-white to-slate-50/40 px-4 py-4 shadow-sm sm:px-5 sm:py-4"
+      >
+        <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          AI flyer create
+        </dt>
+        <dd class="mt-2 break-words text-sm font-medium text-slate-900">
+          <template v-if="tenant.allowTenantAiFlyers">
+            On
+            <span v-if="tenant.aiFlyerProvider" class="text-slate-600">
+              · {{ tenant.aiFlyerProvider }}
+            </span>
+            <span v-if="tenant.aiFlyerModel" class="inline-flex flex-wrap items-center gap-1.5 text-slate-600">
+              ·
+              <span class="font-mono text-xs">{{ tenant.aiFlyerModel }}</span>
+              <AdminAiFlyerModelCostBadge
+                v-if="aiFlyerOverviewCostTier"
+                :cost-tier="aiFlyerOverviewCostTier"
+              />
+            </span>
+            <template v-if="tenant.aiFlyerApiKeyConfigured">
+              · key
+              <span
+                v-if="tenant.aiFlyerApiKeyPrefix"
+                class="font-mono text-xs text-slate-600"
+              >
+                ({{ tenant.aiFlyerApiKeyPrefix }})
+              </span>
+            </template>
+            <span v-else class="text-amber-700"> · no API key</span>
+            <span
+              v-if="tenant.aiFlyerBrandGuidelinesConfigured"
+              class="text-slate-600"
+            >
+              · brand guidelines
+            </span>
+            <span v-else class="text-amber-700"> · no brand guidelines</span>
+          </template>
+          <span v-else class="text-slate-400">Off</span>
+        </dd>
+      </div>
+
+      <div
         class="rounded-xl border border-slate-100 bg-gradient-to-b from-white to-slate-50/40 px-4 py-4 shadow-sm sm:col-span-2 sm:px-5 sm:py-4 xl:col-span-3"
       >
         <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -230,7 +272,12 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import AdminAiFlyerModelCostBadge from '~/components/admin/AiFlyerModelCostBadge.vue'
+import { parseAiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
+import { parseAiFlyerModel } from '~~/shared/constants/aiFlyerGenerateModels'
+import { aiFlyerModelCostTier } from '~~/shared/constants/aiFlyerModelCostTier'
+
+const props = defineProps<{
   tenant: {
     email: string | null
     crmAppUrl: string | null
@@ -242,6 +289,12 @@ defineProps<{
     defaultCampaignSenderEmail: string | null
     defaultCampaignSenderName: string | null
     campaignFromAddressMode?: 'default' | 'contact_owner'
+    allowTenantAiFlyers?: boolean
+    aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
+    aiFlyerModel?: string | null
+    aiFlyerApiKeyConfigured?: boolean
+    aiFlyerApiKeyPrefix?: string | null
+    aiFlyerBrandGuidelinesConfigured?: boolean
     brevoApiKeyConfigured?: boolean
     brevoApiKeyPrefix?: string | null
     brevoWebhookSecretConfigured?: boolean
@@ -254,6 +307,12 @@ defineProps<{
     zcMailWebhookSecretPrefix?: string | null
   }
 }>()
+
+const aiFlyerOverviewCostTier = computed(() => {
+  const provider = parseAiFlyerProvider(props.tenant.aiFlyerProvider)
+  if (!provider || !props.tenant.aiFlyerModel) return null
+  return aiFlyerModelCostTier(parseAiFlyerModel(provider, props.tenant.aiFlyerModel))
+})
 
 const defaultKafkaPattern = 'marketing.events.<tenant>'
 
