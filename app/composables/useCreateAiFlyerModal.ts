@@ -12,6 +12,11 @@ import {
   AI_FLYER_REVISE_SUCCESS_TOAST
 } from '~~/shared/constants/aiFlyerReviseCopy'
 import { MARKETING_EMBED_OVERLAY_AI_FLYER_CREATE } from '~~/shared/constants/marketingEmbedOverlaySources'
+import {
+  AI_FLYER_CREATED_PENDING_APPROVAL_TOAST,
+  AI_FLYER_CREATED_TOAST
+} from '~~/shared/constants/flyerApprovalCopy'
+import { AI_FLYER_APPROVAL_PENDING } from '~~/shared/aiFlyerApproval'
 import { normalizeFlyerName } from '~~/shared/utils/normalizeFlyerName'
 import { FLYER_NAME_MAX_LENGTH } from '~~/shared/constants/flyerCategory'
 import { AI_FLYER_PROVIDER_LABELS, type AiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
@@ -262,7 +267,11 @@ export function useCreateAiFlyerModal(options: {
           })
         })
         await options.onCreated?.(res.flyer)
-        toast.success('Flyer generated')
+        toast.success(
+          res.flyer.approvalStatus === AI_FLYER_APPROVAL_PENDING
+            ? AI_FLYER_CREATED_PENDING_APPROVAL_TOAST
+            : AI_FLYER_CREATED_TOAST
+        )
       }
 
       open.value = false

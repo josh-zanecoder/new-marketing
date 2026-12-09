@@ -6,8 +6,9 @@ import {
   FLYER_SHARE_MODAL_TITLE,
   FLYER_SHARE_SEND_LABEL
 } from '~~/shared/constants/flyerShareCopy'
+import { MARKETING_EMBED_OVERLAY_FLYER_SHARE } from '~~/shared/constants/marketingEmbedOverlaySources'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
   flyerName: string
   flyerImageUrl?: string
@@ -28,6 +29,11 @@ const emit = defineEmits<{
   'update:searchQuery': [value: string]
   toggle: [id: string]
 }>()
+
+useMarketingModalEmbedOverlay(
+  MARKETING_EMBED_OVERLAY_FLYER_SHARE,
+  toRef(props, 'open')
+)
 </script>
 
 <template>

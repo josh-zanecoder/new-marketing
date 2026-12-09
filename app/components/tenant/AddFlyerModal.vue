@@ -4,6 +4,7 @@ import {
   FLYER_UPLOAD_HELP_TEXT
 } from '~~/shared/constants/flyerUpload'
 import { normalizeFlyerName } from '~~/shared/utils/normalizeFlyerName'
+import { MARKETING_EMBED_OVERLAY_FLYER_ADD } from '~~/shared/constants/marketingEmbedOverlaySources'
 
 const props = defineProps<{
   open: boolean
@@ -27,6 +28,8 @@ const emit = defineEmits<{
   clearFile: []
   submit: []
 }>()
+
+useMarketingModalEmbedOverlay(MARKETING_EMBED_OVERLAY_FLYER_ADD, toRef(props, 'open'))
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 

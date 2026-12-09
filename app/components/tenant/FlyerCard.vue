@@ -2,6 +2,7 @@
 import { Eye, History, Printer, Share2, Sparkles, Trash2, UserPen } from 'lucide-vue-next'
 import { isFlyerAeEditableMime, isFlyerImageMime, isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
 import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
+import { AI_FLYER_APPROVAL_APPROVED } from '~~/shared/aiFlyerApproval'
 import { AI_FLYER_REVISE_BUTTON_LABEL } from '~~/shared/constants/aiFlyerReviseCopy'
 import {
   FLYER_AE_EDITOR_ADD_BUTTON,
@@ -50,6 +51,13 @@ const canPrintFlyer = computed(() => props.canPrint !== false)
 const showRevise = computed(() => props.canRevise === true)
 const showDelete = computed(() => props.canDelete === true)
 const showShare = computed(() => props.canShare === true)
+/** Library only flags flyers that still need attention (pending / rejected), not approved ones. */
+const showStatusBadge = computed(
+  () =>
+    props.showApprovalBadge === true &&
+    Boolean(props.flyer.approvalStatus) &&
+    props.flyer.approvalStatus !== AI_FLYER_APPROVAL_APPROVED
+)
 
 const categoryLabel = computed(() => props.flyer.categoryName?.trim() || 'Uncategorized')
 const canFilterCategory = computed(() => Boolean(props.flyer.categoryId?.trim()))
@@ -89,8 +97,8 @@ const secondaryBtnClass = computed(() => [
 </script>
 
 <template>
-  <article class="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
-    <div class="relative aspect-[4/3] bg-zinc-100">
+  <article class="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+    <div class="relative aspect-[4/3] shrink-0 bg-zinc-100">
       <img
         v-if="isImage"
         :src="flyer.imageUrl"
@@ -157,14 +165,14 @@ const secondaryBtnClass = computed(() => [
       </div>
     </div>
 
-    <div class="space-y-2.5 p-3.5">
+    <div class="flex flex-1 flex-col gap-2.5 p-3.5">
       <div class="space-y-1.5">
         <div class="flex items-start justify-between gap-2">
           <p class="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-900" :title="flyer.name">
             {{ flyer.name }}
           </p>
           <TenantFlyerApprovalBadge
-            v-if="showApprovalBadge"
+            v-if="showStatusBadge"
             class="shrink-0"
             :status="flyer.approvalStatus"
           />
@@ -179,7 +187,7 @@ const secondaryBtnClass = computed(() => [
 
       <button
         type="button"
-        class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+        class="mt-auto inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
         :disabled="!canPrintFlyer"
         :title="canPrintFlyer ? FLYER_CARD_PRINT_LABEL : FLYER_CARD_PRINT_BLOCKED_HINT"
         @click="emit('print')"

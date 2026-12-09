@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { History, Printer, Share2, Sparkles, Trash2, UserPen, X } from 'lucide-vue-next'
+import { Clock, History, Printer, Share2, Sparkles, Trash2, UserPen, X } from 'lucide-vue-next'
+import {
+  FLYER_PENDING_APPROVAL_NOTE_BODY,
+  FLYER_PENDING_APPROVAL_NOTE_TITLE
+} from '~~/shared/constants/flyerApprovalCopy'
 import { isFlyerImageMime, isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
 import { flyerHasAeInfo } from '~~/shared/utils/flyerAePrintNeeds'
 import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
@@ -42,6 +46,8 @@ const props = defineProps<{
   canPrint?: boolean
   /** Approvals / review: hide every action — Close only. */
   viewOnly?: boolean
+  /** Show the "needs approval first" note (flyer is pending an approver). */
+  pendingApproval?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -209,6 +215,20 @@ onUnmounted(() => {
             <X class="h-4 w-4" aria-hidden="true" />
             <span>{{ FLYER_PREVIEW_CLOSE_LABEL }}</span>
           </button>
+        </div>
+
+        <div
+          v-if="pendingApproval"
+          class="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex justify-center p-3 sm:p-4"
+          role="status"
+        >
+          <div class="flex max-w-lg items-start gap-3 rounded-xl bg-amber-50 px-4 py-3 shadow-lg ring-1 ring-amber-200">
+            <Clock class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-amber-950">{{ FLYER_PENDING_APPROVAL_NOTE_TITLE }}</p>
+              <p class="mt-0.5 text-xs text-amber-900">{{ FLYER_PENDING_APPROVAL_NOTE_BODY }}</p>
+            </div>
+          </div>
         </div>
 
         <div class="flyer-preview-lightbox__stage flex max-h-[100dvh] max-w-[100vw] items-center justify-center">

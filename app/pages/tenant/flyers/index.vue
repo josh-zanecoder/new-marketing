@@ -3,7 +3,7 @@ import {
   FLYER_VERSION_USE_CONFIRM_TEXT,
   FLYER_VERSION_USE_CONFIRM_TITLE
 } from '~~/shared/constants/flyerVersionHistoryCopy'
-import { AI_FLYER_CREATE_BUTTON_LABEL } from '~~/shared/constants/aiFlyerCreateCopy'
+import { AI_FLYER_APPROVAL_PENDING } from '~~/shared/aiFlyerApproval'
 import { canReviseAiFlyer } from '~~/shared/utils/canReviseAiFlyer'
 import { isFlyerAeEditableMime } from '~~/shared/utils/flyerUpload'
 import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
@@ -112,6 +112,10 @@ const canUseMarketingFlyers = computed(
 )
 
 const { canCreateAiFlyers, canReviseAiFlyers } = useMarketingFlyersPermissions()
+
+const { badgeLabel: pendingApprovalsBadgeLabel, refreshPendingCount } =
+  usePendingFlyerApprovalsCount()
+void refreshPendingCount()
 
 const {
   open: shareOpen,
@@ -230,6 +234,12 @@ const canPrintPreviewFlyer = computed(() => {
   return canPrintFlyer(flyer)
 })
 
+const previewFlyerPendingApproval = computed(
+  () =>
+    approvalUiEnabled.value &&
+    previewFlyer.value?.approvalStatus === AI_FLYER_APPROVAL_PENDING
+)
+
 const canEditAePreviewFlyer = computed(() => {
   const flyer = previewFlyer.value
   if (!flyer || !canEditFlyers.value) return false
@@ -277,7 +287,7 @@ onActivated(() => {
 
 <template>
   <div v-if="canUseMarketingFlyers" class="mx-auto w-full min-w-0 max-w-6xl space-y-6 sm:space-y-8">
-    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Content</p>
         <h1 class="text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl lg:text-3xl">
@@ -287,44 +297,19 @@ onActivated(() => {
           Upload flyers and group them with your existing Template categories.
         </p>
       </div>
-      <div v-if="canReadFlyers" class="flex flex-wrap items-center gap-2">
-        <NuxtLink
-          :to="categoriesManagePath"
-          class="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 shadow-sm hover:bg-zinc-50"
-        >
-          Manage categories
-        </NuxtLink>
-        <button
-          v-if="canShowAiFlyerCreate"
-          type="button"
-          class="inline-flex items-center justify-center rounded-xl border border-primary-200 bg-primary-50 px-4 py-2.5 text-sm font-semibold text-primary-700 shadow-sm hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="uploadPending || aiCreatePending"
-          @click="openAiCreateModal"
-        >
-          {{ AI_FLYER_CREATE_BUTTON_LABEL }}
-        </button>
-        <button
-          v-if="canAddFlyers"
-          type="button"
-          class="inline-flex items-center justify-center rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="uploadPending || aiCreatePending"
-          @click="openAddModal"
-        >
-          Add flyer
-        </button>
-        <NuxtLink
-          v-if="approvalUiEnabled && canApproveFlyers"
-          to="/tenant/flyers/approvals"
-          class="inline-flex items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-100"
-        >
-          Flyer approvals
-        </NuxtLink>
-        <TenantRefreshIconButton
-          label="Refresh flyers"
-          :pending="pending"
-          @click="() => loadAll({ force: true })"
-        />
-      </div>
+      <TenantFlyersPageHeaderActions
+        v-if="canReadFlyers"
+        :categories-path="categoriesManagePath"
+        :show-ai-create="canShowAiFlyerCreate"
+        :show-add="canAddFlyers"
+        :show-approvals="approvalUiEnabled && canApproveFlyers"
+        :approvals-badge-label="pendingApprovalsBadgeLabel"
+        :create-disabled="uploadPending || aiCreatePending"
+        :refresh-pending="pending"
+        @ai-create="openAiCreateModal"
+        @add="openAddModal"
+        @refresh="loadAll({ force: true })"
+      />
     </header>
 
     <div
@@ -388,7 +373,7 @@ onActivated(() => {
             <span class="text-xs text-zinc-400">{{ group.items.length }}</span>
           </div>
           <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <li v-for="flyer in group.items" :key="flyer.id">
+            <li v-for="flyer in group.items" :key="flyer.id" class="flex">
               <TenantFlyerCard
                 :flyer="flyer"
                 :can-delete="canDeleteFlyers"
@@ -480,6 +465,7 @@ onActivated(() => {
       :can-print="canPrintPreviewFlyer"
       :can-edit-ae="canEditAePreviewFlyer"
       :can-history="canHistoryPreviewFlyer"
+      :pending-approval="previewFlyerPendingApproval"
       @close="closeFlyerPreview"
       @edit-ae="editAePreviewFlyer"
       @history="historyPreviewFlyer"

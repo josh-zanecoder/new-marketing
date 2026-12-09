@@ -46,7 +46,7 @@ List/get flyer responses include approval fields when the flag is on: `approvalS
 
 ## UI
 
-- `TenantFlyerApprovalBadge.vue` on flyer cards when the flag is on.
+- `TenantFlyerApprovalBadge.vue` on library flyer cards when the flag is on — **Pending** / **Rejected** only; approved flyers show no badge. The Flyer approvals page still shows every status.
 - Sidebar **Flyer approvals** (`/tenant/flyers/approvals`, after Marketing Flyers) with pending count badge — requires tenant AI-flyer-approval flag + `marketing:flyers:approve` (and flyers read).
 - Approvals queue: thumbnail or **Full view** opens the view-only preview lightbox (`FlyerPreviewModal` with `viewOnly`).
 - `TenantPermissionsPanel` nests the require-approval toggle under AI flyers.
@@ -69,3 +69,11 @@ npm run test -- \
 
 
 See also: [AI flyers](./ai-flyers.md).
+
+## Approval-first note
+
+When approval is required, a newly generated AI flyer is **Pending**. After **Create with AI**:
+
+- Toast: **"Flyer generated and sent for approval first"** (instead of "Flyer generated").
+- The preview opens automatically and shows an amber **Waiting for approval** note at the bottom: *"This flyer needs approval first. An approver will review it before it can be printed."* Print stays disabled until approved.
+- The note shows for any pending flyer opened in the gallery preview (`FlyerPreviewModal` prop `pendingApproval`, copy in `flyerApprovalCopy.ts`). It is not shown on the approver review page.

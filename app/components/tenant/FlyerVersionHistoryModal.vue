@@ -5,9 +5,10 @@ import {
   FLYER_VERSION_HISTORY_SUBTITLE,
   FLYER_VERSION_HISTORY_TITLE
 } from '~~/shared/constants/flyerVersionHistoryCopy'
+import { MARKETING_EMBED_OVERLAY_FLYER_VERSION_HISTORY } from '~~/shared/constants/marketingEmbedOverlaySources'
 import type { FlyerVersionHistoryRow } from '~~/shared/utils/buildFlyerVersionHistoryRows'
 
-defineProps<{
+const props = defineProps<{
   flyerName: string | null
   rows: FlyerVersionHistoryRow[]
   canUse: boolean
@@ -21,6 +22,11 @@ const emit = defineEmits<{
   print: [revision: number]
   use: [revision: number]
 }>()
+
+useMarketingModalEmbedOverlay(
+  MARKETING_EMBED_OVERLAY_FLYER_VERSION_HISTORY,
+  computed(() => props.flyerName !== null)
+)
 </script>
 
 <template>

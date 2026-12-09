@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MARKETING_EMBED_OVERLAY_CONFIRMATION } from '~~/shared/constants/marketingEmbedOverlaySources'
 const props = defineProps<{
   open: boolean
   title: string
@@ -14,6 +15,8 @@ const emit = defineEmits<{
   confirm: []
   cancel: []
 }>()
+
+useMarketingModalEmbedOverlay(MARKETING_EMBED_OVERLAY_CONFIRMATION, toRef(props, 'open'))
 
 const slots = useSlots()
 
