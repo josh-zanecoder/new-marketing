@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_CONTACT_OWNER_EMAILS_IN_SESSION } from "@server/constants/contactOwnerScope.constants";
+import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
 import { normalizeHandoffCrmAppUrl } from "./normalizeHandoffCrmAppUrl";
+import { parseHandoffAes, serializeHandoffAes } from "./parseHandoffAes";
 
 function base64urlEncode(buf: Buffer): string {
   return buf
@@ -31,6 +33,8 @@ export function signMarketingTenantBrowserSession(params: {
   handoffCrmAppUrl?: string;
   tenantWideContacts?: boolean;
   contactOwnerEmails?: string[];
+  /** AEs from the handoff `aes` claim (flyers AE picker). */
+  handoffAes?: ReadonlyArray<FlyerAeDirectoryEntry>;
 }): string {
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: "HS256", typ: "JWT" };
@@ -64,6 +68,9 @@ export function signMarketingTenantBrowserSession(params: {
       MAX_CONTACT_OWNER_EMAILS_IN_SESSION,
     );
   }
+  if (params.handoffAes?.length) {
+    payload.aes = serializeHandoffAes(params.handoffAes);
+  }
 
   const h = base64urlEncode(Buffer.from(JSON.stringify(header), "utf8"));
   const p = base64urlEncode(Buffer.from(JSON.stringify(payload), "utf8"));
@@ -89,6 +96,7 @@ export function verifyMarketingTenantBrowserSession(
   handoffCrmAppUrl?: string;
   tenantWideContacts?: true;
   contactOwnerEmails?: string[];
+  handoffAes?: FlyerAeDirectoryEntry[];
 } {
   const parts = token.trim().split(".");
   if (parts.length !== 3) throw new Error("Invalid session");
@@ -167,6 +175,8 @@ export function verifyMarketingTenantBrowserSession(
     if (next.length > 0) contactOwnerEmails = next;
   }
 
+  const handoffAes = parseHandoffAes(payload.aes);
+
   return {
     tenantId: tid || null,
     ...(tenantUserEmail ? { tenantUserEmail } : {}),
@@ -178,5 +188,6 @@ export function verifyMarketingTenantBrowserSession(
     ...(handoffCrmAppUrl ? { handoffCrmAppUrl } : {}),
     ...(tenantWideContacts ? { tenantWideContacts } : {}),
     ...(contactOwnerEmails ? { contactOwnerEmails } : {}),
+    ...(handoffAes.length ? { handoffAes } : {}),
   };
 }

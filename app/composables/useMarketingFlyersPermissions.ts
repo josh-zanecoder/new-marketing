@@ -17,6 +17,7 @@ export function useMarketingFlyersPermissions() {
   return {
     canReadFlyers: computed(() => access.value.canReadFlyers),
     canAddFlyers: computed(() => access.value.canAddFlyers),
+    canEditFlyers: computed(() => access.value.canEditFlyers),
     canDeleteFlyers: computed(() => access.value.canDeleteFlyers),
   }
 }

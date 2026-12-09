@@ -1,3 +1,7 @@
+import type { FlyerAePlacement } from '../types/flyerAePlacement'
+import type { FlyerAeRevisionSummary } from '../types/flyerAeRevision'
+import type { FlyerAeSource } from '../types/flyerAeSource'
+
 export type FlyerGroupItem = {
   id: string
   name: string
@@ -6,6 +10,10 @@ export type FlyerGroupItem = {
   imageUrl: string
   contentType?: string
   fileName?: string
+  aePlacements?: FlyerAePlacement[]
+  aeSource?: FlyerAeSource
+  aeCurrentRevision?: number
+  aeRevisions?: FlyerAeRevisionSummary[]
   createdAt?: string | null
 }
 

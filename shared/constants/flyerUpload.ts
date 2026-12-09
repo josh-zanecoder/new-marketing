@@ -1,3 +1,5 @@
+export const FLYER_PDF_MIME = 'application/pdf' as const
+
 /** Printable flyer uploads: images + PDF. */
 export const FLYER_ALLOWED_MIME_TYPES = [
   'image/png',
@@ -5,7 +7,7 @@ export const FLYER_ALLOWED_MIME_TYPES = [
   'image/jpg',
   'image/gif',
   'image/webp',
-  'application/pdf'
+  FLYER_PDF_MIME
 ] as const
 
 export type FlyerAllowedMimeType = (typeof FLYER_ALLOWED_MIME_TYPES)[number]

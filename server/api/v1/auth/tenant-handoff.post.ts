@@ -44,6 +44,7 @@ export default defineEventHandler(async (event) => {
     crmAppUrl: handoffCrmAppUrl,
     allowedOwnerEmails,
     tenantWideContacts,
+    aes: handoffAes,
   } = parsed;
   if (!apiKey.startsWith("nmk_")) {
     throw createError({
@@ -79,6 +80,7 @@ export default defineEventHandler(async (event) => {
     ...(allowedOwnerEmails?.length
       ? { contactOwnerEmails: allowedOwnerEmails }
       : {}),
+    ...(handoffAes?.length ? { handoffAes } : {}),
   });
 
   const base = marketingTenantHandoffCookieBase();
