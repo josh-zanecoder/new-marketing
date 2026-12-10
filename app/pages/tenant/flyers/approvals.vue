@@ -20,18 +20,13 @@ definePageMeta({ layout: 'default' })
 
 const flyerApi = useFlyerApi()
 const toast = useAppToast()
-const {
-  allowTenantRetailFlyerContact,
-  allowTenantRequireAiFlyerApproval,
-  allowTenantMarketingFlyers,
-  loadDefaultCampaignSender,
-  loaded: tenantFlagsLoaded
-} = useDefaultCampaignSender()
+const tenantSender = useDefaultCampaignSender()
+const { allowTenantRetailFlyerContact, loadDefaultCampaignSender } = tenantSender
 const { setRetailFlag } = useFlyerContactCopy()
 watch(allowTenantRetailFlyerContact, setRetailFlag, { immediate: true })
 void loadDefaultCampaignSender()
 
-const { canApproveFlyers } = useMarketingFlyersPermissions()
+const { accessResolved, canAccess } = useFlyerApprovalsAccess(tenantSender)
 const { syncFromFlyersLength } = usePendingFlyerApprovalsCount()
 
 const pending = ref(true)
@@ -56,14 +51,6 @@ function closeFullView() {
   previewOpen.value = false
   previewFlyer.value = null
 }
-
-const canAccess = computed(
-  () =>
-    tenantFlagsLoaded.value &&
-    allowTenantMarketingFlyers.value === true &&
-    allowTenantRequireAiFlyerApproval.value === true &&
-    canApproveFlyers.value === true
-)
 
 const filteredFlyers = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -105,6 +92,7 @@ function syncNotesFromRows(rows: TenantFlyerRow[]) {
 }
 
 async function loadApprovals() {
+  if (!accessResolved.value) return
   if (!canAccess.value) {
     flyers.value = []
     syncFromFlyersLength(0)
@@ -218,13 +206,8 @@ async function confirmReject() {
   }
 }
 
-watch(canAccess, (ok) => {
-  if (ok) void loadApprovals()
-  else {
-    pending.value = false
-    flyers.value = []
-    syncFromFlyersLength(0)
-  }
+watch([accessResolved, canAccess], () => {
+  void loadApprovals()
 })
 
 onMounted(() => {
@@ -275,7 +258,7 @@ onMounted(() => {
     </header>
 
     <div
-      v-if="tenantFlagsLoaded && !canAccess"
+      v-if="accessResolved && !canAccess"
       class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-950"
       role="status"
     >

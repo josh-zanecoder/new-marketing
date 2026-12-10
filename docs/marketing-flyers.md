@@ -192,11 +192,18 @@ Data lives in the **tenant** DB (`flyers`, `contacts`); no main-DB sync. Printin
 | Version UI | `FlyerVersionBadge.vue`, `FlyerVersionHistoryModal.vue`, `FlyerVersionHistoryRow.vue`; logic in `useFlyerVersionHistory.ts`, `useFlyerPrintLauncher.ts` |
 | Drag helpers | `shared/utils/flyerAeDragPayload.ts`, `shared/utils/resolveFlyerAePagePoint.ts` |
 
+## Loading
+
+- While tenant flags load, the page shows `FlyersPageSkeleton.vue` (header, filter row, grid) instead of a blank content area.
+- While the flyer list loads, the grid area shows `FlyersGridSkeleton.vue` — category sections of `FlyerCardSkeleton.vue`, same grid and card frame as `FlyerCard.vue`.
+- Test: `shared/flyersPageSkeleton.wiring.test.ts`.
+
 ## Tests
 
 ```bash
 cd new-marketing
 npm run test -- \
+  shared/flyersPageSkeleton.wiring.test.ts \
   shared/constants/__tests__/flyerAePlacement.test.ts \
   shared/utils/__tests__/flyerContactAudience.test.ts \
   shared/utils/__tests__/formatFlyerNmls.test.ts \

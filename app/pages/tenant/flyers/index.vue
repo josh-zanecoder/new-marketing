@@ -382,9 +382,7 @@ onActivated(() => {
 
       <TenantFlyerBadgeGuide v-if="!pending && flyers.length" />
 
-      <div v-if="pending" class="space-y-4">
-        <div v-for="n in 3" :key="n" class="h-40 animate-pulse rounded-2xl border border-zinc-200 bg-white" />
-      </div>
+      <TenantFlyersGridSkeleton v-if="pending" />
 
       <TenantFlyerEmptyState
         v-else-if="!filteredFlyers.length"
@@ -631,4 +629,5 @@ onActivated(() => {
       @cancel="cancelDeleteFlyer"
     />
   </div>
+  <TenantFlyersPageSkeleton v-else-if="!flyersFlagLoaded" />
 </template>

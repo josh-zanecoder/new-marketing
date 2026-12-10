@@ -48,6 +48,7 @@ List/get flyer responses include approval fields when the flag is on: `approvalS
 
 - `TenantFlyerApprovalBadge.vue` on library flyer cards when the flag is on — **Pending** / **Rejected** only; approved flyers show no badge. The Flyer approvals page still shows every status.
 - Sidebar **Flyer approvals** (`/tenant/flyers/approvals`, after Marketing Flyers) with pending count badge — requires tenant AI-flyer-approval flag + `marketing:flyers:approve` (and flyers read).
+- First load: the page keeps the skeletons until access is known — `useFlyerApprovalsAccess` waits for both the tenant flags and `/me` (approver permission). Only then does it fetch the queue, so **Queue is clear** (empty) and the no-access notice never flash before the real result. The page passes its own `useDefaultCampaignSender()` instance (the one that calls `loadDefaultCampaignSender()`) into `useFlyerApprovalsAccess(tenantSender)` — each `useDefaultCampaignSender()` call creates fresh refs, so a private instance inside the composable would never load and the skeleton would hang forever.
 - Approvals queue: each row is `FlyerApprovalCard.vue` (first load: `FlyerApprovalCardSkeleton.vue`, same layout). Portrait thumbnail — hover shows **Full view**, click opens the view-only preview lightbox (`FlyerPreviewModal` with `viewOnly`). Meta line shows category + submitted time; status badge top-right.
 - Notes: textarea with an inline **Save note** link under it — enabled only when the note changed, shows **Saving…** then **Saved**.
 - Actions (right-aligned): **Reject** (outline, opens reason dialog) and primary **Approve** (shows **Approving…** with a spinner). Spinners are per action (`shared/constants/flyerApprovalAction.ts`); while one card is busy, the others lock.
@@ -65,6 +66,8 @@ npm run test -- \
   shared/utils/__tests__/buildFlyerShareEmailHtml.test.ts \
   shared/constants/__tests__/marketingFlyersPermissions.test.ts \
   shared/aiFlyerApproval.wiring.test.ts \
+  app/composables/__tests__/useFlyerApprovalsAccess.test.ts \
+  shared/__tests__/asyncDataStatus.test.ts \
   shared/constants/__tests__/flyerApprovalCopy.test.ts \
   server/utils/flyer/__tests__/flyerApproval.test.ts
 ```
