@@ -55,6 +55,24 @@ import { resolveEmailTemplateHtml } from '~~/shared/utils/emailEditorHtml'
 import { renderCampaignEmailHtmlForSend } from '~~/shared/utils/renderCampaignEmailHtml'
 import { applyCampaignCtaLinks, rewriteCtaLinksForRedirect } from '~~/shared/campaignCtaLinks'
 import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
+import { parseAllowTenantLoEmailSignature } from '~~/shared/allowTenantLoEmailSignature'
+import {
+  appendLoEmailSignature,
+  buildLoEmailSignatureProfile,
+  LO_EMAIL_SIGNATURE_COMPANY
+} from '~~/shared/emailLoSignature'
+import {
+  applyLoEmailSignatureHostedImageUrls,
+  type LoEmailSignatureHostedUrls
+} from '~~/shared/emailLoSignatureAssets'
+import { ensureLoEmailSignatureHostedImageUrls } from './loEmailSignatureHostedImages.service'
+import type { UserMergeSnapshot } from '~~/shared/utils/emailTemplateMerge'
+import {
+  mergeUserSnapshotsForEmail,
+  nmlsFromHandoffLoDirectory,
+  userMergeSnapshotFromContactOwner
+} from '../utils/emailMerge/tenantUserFromAuth'
+import { findContactOwnerProfileByEmail } from '../utils/campaign/findContactOwnerProfileByEmail'
 import { ctaClickUrlBuilder } from '../utils/ctaClickToken'
 import { inlineEmailCss } from '../utils/email/inlineEmailCss'
 import { campaignBatchBrevoIdempotencyKey } from '../utils/campaignSend/campaignBatchBrevoIdempotencyKey'
@@ -862,6 +880,8 @@ export async function processBatch(
     let unsubscribeCrmAppUrl: string | undefined
     let campaignFromAddressMode: CampaignFromAddressMode = 'default'
     let ctaClickTrackingOn = false
+    let loEmailSignatureOn = false
+    let loEmailSignatureHtml: string | null = null
     if (tenantDbNameForTags) {
       brevoTenantTagValue = tenantDbNameForTags
       try {
@@ -873,6 +893,8 @@ export async function processBatch(
         if (row?.crmAppUrl) unsubscribeCrmAppUrl = row.crmAppUrl
         if (row?.campaignFromAddressMode) campaignFromAddressMode = row.campaignFromAddressMode
         ctaClickTrackingOn = parseAllowTenantCtaClickTracking(row?.allowTenantCtaClickTracking)
+        loEmailSignatureOn = parseAllowTenantLoEmailSignature(row?.allowTenantLoEmailSignature)
+        loEmailSignatureHtml = row?.loEmailSignatureHtml ?? null
       } catch (err) {
         console.warn('[SendCampaign] registry lookup for Brevo tenant tag failed', {
           dbName: tenantDbNameForTags,
@@ -883,6 +905,43 @@ export async function processBatch(
 
     const operatorUser = campaign.mergeUserSnapshot
     const variableFallback = userMergeSnapshotFromDynamicVariableFallbacks(dynamicVariableBindings)
+    const storedSenderForBatch = {
+      name: String(campaign.sender?.name ?? '').trim(),
+      email: String(campaign.sender?.email ?? '').trim().toLowerCase()
+    }
+    const useSelectedLoSenderForBatch = shouldUsePersistedSelectedLoSender({
+      senderMode: campaign.senderMode,
+      senderEmail: storedSenderForBatch.email
+    })
+    let selectedLoSignatureProfile: UserMergeSnapshot | undefined
+    if (loEmailSignatureOn && useSelectedLoSenderForBatch && storedSenderForBatch.email) {
+      const fromContacts = await findContactOwnerProfileByEmail(
+        Contact as ContactModel,
+        storedSenderForBatch.email
+      )
+      const operatorEmail = String(operatorUser?.email ?? '')
+        .trim()
+        .toLowerCase()
+      const operatorIfSelf =
+        operatorEmail && operatorEmail === storedSenderForBatch.email ? operatorUser : undefined
+      selectedLoSignatureProfile = mergeUserSnapshotsForEmail(
+        fromContacts,
+        operatorIfSelf,
+        variableFallback
+      )
+    }
+    // Gmail strips data: / relative signature images — host once per batch to HTTPS GCS.
+    let loSignatureHostedUrls: LoEmailSignatureHostedUrls | null = null
+    if (loEmailSignatureOn) {
+      try {
+        loSignatureHostedUrls = await ensureLoEmailSignatureHostedImageUrls()
+      } catch (err) {
+        console.warn(
+          '[SendCampaign] LO signature image hosting failed (Gmail needs HTTPS imgs)',
+          err
+        )
+      }
+    }
     const userForTag =
       operatorUser?.email?.trim() ||
       [operatorUser?.firstName, operatorUser?.lastName].filter(Boolean).join(' ').trim() ||
@@ -995,15 +1054,9 @@ export async function processBatch(
         [contact?.firstName, contact?.lastName].filter(Boolean).join(' ').trim() || undefined
       const params = recipientBrevoParams(contact)
       const replyTo = buildReplyToFromContactOwner(contact, operatorUser, variableFallback)
-      const storedSender = {
-        name: String(campaign.sender?.name ?? '').trim(),
-        email: String(campaign.sender?.email ?? '').trim().toLowerCase()
-      }
+      const storedSender = storedSenderForBatch
       // Honor DB `selected` even if the registry toggle was later turned off.
-      const useSelectedLoSender = shouldUsePersistedSelectedLoSender({
-        senderMode: campaign.senderMode,
-        senderEmail: storedSender.email
-      })
+      const useSelectedLoSender = useSelectedLoSenderForBatch
       const sender = useSelectedLoSender
         ? resolveSelectedLoSender(storedSender, operatorUser)
         : applyCampaignFromAddressMode(
@@ -1011,6 +1064,30 @@ export async function processBatch(
             replyTo,
             campaignFromAddressMode
           )
+      let htmlContent = htmlRendered
+      if (loEmailSignatureOn) {
+        const loForSignature = useSelectedLoSender
+          ? selectedLoSignatureProfile
+          : userMergeSnapshotFromContactOwner(contact)
+        const signatureProfile = buildLoEmailSignatureProfile({
+          sender,
+          lo: loForSignature
+        })
+        if (signatureProfile) {
+          htmlContent = appendLoEmailSignature(
+            htmlRendered,
+            signatureProfile,
+            loEmailSignatureHtml
+          )
+          if (loSignatureHostedUrls) {
+            htmlContent = applyLoEmailSignatureHostedImageUrls(
+              htmlContent,
+              loSignatureHostedUrls,
+              LO_EMAIL_SIGNATURE_COMPANY
+            )
+          }
+        }
+      }
       const headers = listUnsubscribeHeadersForContact({
         dbName: tenantDbNameForTags,
         contactId: contact?._id ? String(contact._id) : undefined,
@@ -1022,7 +1099,7 @@ export async function processBatch(
         version: {
           to: [{ email: r.email, ...(name ? { name } : {}) }],
           subject: subjectRendered,
-          htmlContent: htmlRendered,
+          htmlContent,
           ...(params ? { params } : {}),
           ...(replyTo ? { replyTo } : {}),
           ...(headers ? { headers } : {})

@@ -21,6 +21,16 @@ export interface AdminTenantRow {
    */
   allowTenantEditSender: boolean
   /**
+   * When true, campaign emails append an LO signature for the From sender.
+   * Default false = no LO signature.
+   */
+  allowTenantLoEmailSignature: boolean
+  /**
+   * Optional full HTML signature template with {{lo.*}} merge tokens.
+   * `null` uses the built-in default template.
+   */
+  loEmailSignatureHtml: string | null
+  /**
    * When true, campaign create/schedule can use Advanced Recipient Filtering
    * (CRM Contacts filters, match count, preview, live audience before send).
    * Default false = classic recipient-list selection only.

@@ -27,8 +27,11 @@ export function signMarketingTenantBrowserSession(params: {
   handoffFirstName?: string;
   handoffLastName?: string;
   handoffPhone?: string;
+  /** Launcher NMLS from Retail licenseNumber. */
   handoffNmls?: string;
   handoffRole?: string;
+  /** Selected-LO NMLS directory from Retail AES handoff. */
+  handoffLoNmlsByEmail?: Record<string, string>;
   permissions?: string[];
   /** From tenant handoff JWT — overrides registry `crmAppUrl` for “Back to CRM”. */
   handoffCrmAppUrl?: string;
@@ -53,10 +56,19 @@ export function signMarketingTenantBrowserSession(params: {
   if (ln) payload.tenantLn = ln;
   const ph = params.handoffPhone?.trim();
   if (ph) payload.tenantPh = ph;
-  const nmls = params.handoffNmls?.trim();
-  if (nmls) payload.tenantNmls = nmls;
   const rl = params.handoffRole?.trim();
   if (rl) payload.tenantRl = rl;
+  const nmls = params.handoffNmls?.trim();
+  if (nmls) payload.tenantNmls = nmls.slice(0, 20);
+  if (params.handoffLoNmlsByEmail && typeof params.handoffLoNmlsByEmail === "object") {
+    const entries = Object.entries(params.handoffLoNmlsByEmail)
+      .map(([email, id]) => [String(email).trim().toLowerCase(), String(id).trim()] as const)
+      .filter(([email, id]) => email.includes("@") && id.length > 0 && id.length <= 20)
+      .slice(0, 30);
+    if (entries.length) {
+      payload.loNmls = Object.fromEntries(entries);
+    }
+  }
   if (Array.isArray(params.permissions)) {
     payload.perms = params.permissions.slice(0, 256);
   }
@@ -96,6 +108,7 @@ export function verifyMarketingTenantBrowserSession(
   tenantUserPhone?: string;
   tenantUserNmls?: string;
   tenantUserRole?: string;
+  handoffLoNmlsByEmail?: Record<string, string>;
   permissions?: string[];
   handoffCrmAppUrl?: string;
   tenantWideContacts?: true;
@@ -142,11 +155,26 @@ export function verifyMarketingTenantBrowserSession(
   const tenantUserPhone =
     (typeof payload.tenantPh === "string" ? payload.tenantPh.trim() : "") ||
     (typeof payload.crmPh === "string" ? payload.crmPh.trim() : "");
-  const tenantUserNmls =
-    typeof payload.tenantNmls === "string" ? payload.tenantNmls.trim() : "";
   const tenantUserRole =
     (typeof payload.tenantRl === "string" ? payload.tenantRl.trim() : "") ||
     (typeof payload.crmRl === "string" ? payload.crmRl.trim() : "");
+  const tenantUserNmls =
+    typeof payload.tenantNmls === "string" ? payload.tenantNmls.trim().slice(0, 20) : "";
+  let handoffLoNmlsByEmail: Record<string, string> | undefined;
+  const rawLoNmls = payload.loNmls;
+  if (rawLoNmls && typeof rawLoNmls === "object" && !Array.isArray(rawLoNmls)) {
+    const next: Record<string, string> = {};
+    for (const [email, id] of Object.entries(rawLoNmls as Record<string, unknown>)) {
+      const e = String(email ?? "")
+        .trim()
+        .toLowerCase();
+      const n = typeof id === "string" ? id.trim() : "";
+      if (!e.includes("@") || !n || n.length > 20) continue;
+      next[e] = n;
+      if (Object.keys(next).length >= 30) break;
+    }
+    if (Object.keys(next).length) handoffLoNmlsByEmail = next;
+  }
   let permissions: string[] | undefined;
   if (Array.isArray(payload.perms)) {
     const set = new Set<string>();
@@ -191,6 +219,7 @@ export function verifyMarketingTenantBrowserSession(
     ...(tenantUserPhone ? { tenantUserPhone } : {}),
     ...(tenantUserNmls ? { tenantUserNmls } : {}),
     ...(tenantUserRole ? { tenantUserRole } : {}),
+    ...(handoffLoNmlsByEmail ? { handoffLoNmlsByEmail } : {}),
     ...(permissions ? { permissions } : {}),
     ...(handoffCrmAppUrl ? { handoffCrmAppUrl } : {}),
     ...(tenantWideContacts ? { tenantWideContacts } : {}),

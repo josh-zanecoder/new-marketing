@@ -7,6 +7,8 @@ export interface CampaignMergeUserSnapshot {
   email?: string
   phone?: string
   role?: string
+  /** LO NMLS id when known at campaign create/send. */
+  nmls?: string
 }
 
 /** Tenant-scoped ownership; extend keys here if you add schema fields. */

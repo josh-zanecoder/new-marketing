@@ -11,6 +11,7 @@ import {
 import { resolveCampaignSenderDefaultsFromDoc } from '@server/utils/campaign/resolveDefaultCampaignSender'
 import type { RegistryTenantDoc } from '@server/types/registry/registryTenant.types'
 import { parseAllowTenantEditSender } from '~~/shared/allowTenantEditSender'
+import { parseAllowTenantLoEmailSignature } from '~~/shared/allowTenantLoEmailSignature'
 import { parseAllowTenantAdvancedRecipientFiltering } from '~~/shared/allowTenantAdvancedRecipientFiltering'
 import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
 import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbStatus'
@@ -131,6 +132,10 @@ export async function buildTenantMeResponse(event: H3Event) {
     defaultCampaignSenderEmail: senderDefaults.email,
     /** When false/omitted, campaign sender stays superadmin-managed (existing behavior). */
     allowTenantEditSender: parseAllowTenantEditSender(registryDoc?.allowTenantEditSender),
+    /** When false/omitted, campaign emails do not append an LO signature. */
+    allowTenantLoEmailSignature: parseAllowTenantLoEmailSignature(
+      registryDoc?.allowTenantLoEmailSignature
+    ),
     /** When false/omitted, campaign recipient selection stays classic lists only. */
     allowTenantAdvancedRecipientFiltering: parseAllowTenantAdvancedRecipientFiltering(
       registryDoc?.allowTenantAdvancedRecipientFiltering

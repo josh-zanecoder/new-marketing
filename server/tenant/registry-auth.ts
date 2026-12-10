@@ -6,6 +6,8 @@ import {
   type CampaignFromAddressMode,
 } from "~~/shared/campaignFromAddressMode";
 import { parseAllowTenantEditSender } from "~~/shared/allowTenantEditSender";
+import { parseAllowTenantLoEmailSignature } from "~~/shared/allowTenantLoEmailSignature";
+import { parseLoEmailSignatureHtml } from "~~/shared/emailLoSignature";
 import { parseAllowTenantLoRecipientLists } from "~~/shared/allowTenantLoRecipientLists";
 import { parseAllowTenantTemplateApproval } from "~~/shared/allowTenantTemplateApproval";
 import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
@@ -32,10 +34,12 @@ export type TenantApiKeyAuthContext = {
   tenantUserFirstName?: string;
   tenantUserLastName?: string;
   tenantUserPhone?: string;
-  /** Launcher's NMLS id from the handoff (Retail LOs) — flyer NMLS field. */
+  /** Launcher NMLS from Retail handoff (`licenseNumber`) — flyer / signature NMLS. */
   tenantUserNmls?: string;
   /** Tenant role display name for templates / UI (not Marketing `role: 'tenant'`). */
   tenantUserRole?: string;
+  /** Other LOs' NMLS from Retail AES handoff (email → NMLS). */
+  handoffLoNmlsByEmail?: Record<string, string>;
   /** Permission codes from the user's active CRM role (handoff sessions only). */
   permissions?: string[];
   /**
@@ -276,6 +280,10 @@ export async function findRegistryTenantByDbName(
   allowTenantRequireAiFlyerApproval: boolean;
   /** When true, campaign buttons are tagged and clicks are recorded per button. */
   allowTenantCtaClickTracking: boolean;
+  /** When true, campaign emails append an LO signature for the From sender. */
+  allowTenantLoEmailSignature: boolean;
+  /** Optional full HTML signature template; null → built-in default. */
+  loEmailSignatureHtml: string | null;
 } | null> {
   const key = dbName.trim();
   if (!key) return null;
@@ -297,6 +305,8 @@ export async function findRegistryTenantByDbName(
           allowTenantTemplateApproval?: unknown;
           allowTenantRequireAiFlyerApproval?: unknown;
           allowTenantCtaClickTracking?: unknown;
+          allowTenantLoEmailSignature?: unknown;
+          loEmailSignatureHtml?: unknown;
         } | null,
     );
   if (!doc?.name || !doc?.dbName) return null;
@@ -318,6 +328,8 @@ export async function findRegistryTenantByDbName(
     allowTenantTemplateApproval: boolean;
     allowTenantRequireAiFlyerApproval: boolean;
     allowTenantCtaClickTracking: boolean;
+    allowTenantLoEmailSignature: boolean;
+    loEmailSignatureHtml: string | null;
   } = {
     tenantName: doc.name,
     dbName: doc.dbName,
@@ -338,6 +350,10 @@ export async function findRegistryTenantByDbName(
     allowTenantCtaClickTracking: parseAllowTenantCtaClickTracking(
       doc.allowTenantCtaClickTracking,
     ),
+    allowTenantLoEmailSignature: parseAllowTenantLoEmailSignature(
+      doc.allowTenantLoEmailSignature,
+    ),
+    loEmailSignatureHtml: parseLoEmailSignatureHtml(doc.loEmailSignatureHtml),
   };
   if (typeof doc.tenantId === "string" && doc.tenantId) {
     out.tenantId = doc.tenantId;

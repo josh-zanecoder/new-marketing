@@ -55,6 +55,13 @@ export type HandoffParseResult = {
   /** Launcher's NMLS id (Retail LOs). */
   nmls?: string;
   role?: string;
+  /** Launcher LO NMLS (Retail `licenseNumber`). */
+  nmls?: string;
+  /**
+   * Other LOs from Retail AES handoff: email → NMLS.
+   * Used when a selected campaign sender is not the session user.
+   */
+  loNmlsByEmail?: Record<string, string>;
   permissions?: string[];
   /** CRM / tenant app base URL from the handoff issuer (e.g. Retail origin). */
   crmAppUrl?: string;
@@ -63,6 +70,26 @@ export type HandoffParseResult = {
   /** AEs the CRM says this user may print flyers for (`aes` claim). */
   aes?: FlyerAeDirectoryEntry[];
 };
+
+const HANDOFF_NMLS_MAX = 20;
+const HANDOFF_AES_NMLS_MAX = 30;
+
+/** Build email→NMLS map from Retail AES tuples `[email, name, phone, nmls?]`. */
+export function loNmlsByEmailFromHandoffAes(
+  aes: unknown,
+): Record<string, string> | undefined {
+  if (!Array.isArray(aes)) return undefined;
+  const out: Record<string, string> = {};
+  for (const row of aes) {
+    if (!Array.isArray(row) || row.length < 4) continue;
+    const email = typeof row[0] === "string" ? row[0].trim().toLowerCase() : "";
+    const nmls = typeof row[3] === "string" ? row[3].trim() : "";
+    if (!email.includes("@") || !nmls || nmls.length > HANDOFF_NMLS_MAX) continue;
+    if (!out[email]) out[email] = nmls;
+    if (Object.keys(out).length >= HANDOFF_AES_NMLS_MAX) break;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 export function parseMarketingHandoffToken(token: string): HandoffParseResult {
   const parts = token.trim().split(".");
@@ -100,11 +127,10 @@ export function parseMarketingHandoffToken(token: string): HandoffParseResult {
     typeof payload.lastName === "string" ? payload.lastName.trim() : "";
   const phoneRaw =
     typeof payload.phone === "string" ? payload.phone.trim() : "";
-  const nmlsRaw =
-    typeof payload.nmls === "string"
-      ? payload.nmls.trim().slice(0, HANDOFF_AE_NMLS_MAX_LENGTH)
-      : "";
   const roleRaw = typeof payload.role === "string" ? payload.role.trim() : "";
+  const nmlsRaw =
+    typeof payload.nmls === "string" ? payload.nmls.trim().slice(0, HANDOFF_NMLS_MAX) : "";
+  const loNmlsByEmail = loNmlsByEmailFromHandoffAes(payload.aes);
   const crmFromJwt = normalizeHandoffCrmAppUrl(payload.crmAppUrl);
 
   const tenantWideContacts =
@@ -119,6 +145,7 @@ export function parseMarketingHandoffToken(token: string): HandoffParseResult {
     ...(phoneRaw ? { phone: phoneRaw } : {}),
     ...(nmlsRaw ? { nmls: nmlsRaw } : {}),
     ...(roleRaw ? { role: roleRaw } : {}),
+    ...(loNmlsByEmail ? { loNmlsByEmail } : {}),
     ...(crmFromJwt ? { crmAppUrl: crmFromJwt } : {}),
   };
 

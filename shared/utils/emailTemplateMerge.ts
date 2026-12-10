@@ -50,6 +50,8 @@ export type UserMergeSnapshot = {
   phone?: string
   /** CRM role display name; templates use {{ user.role }} */
   role?: string
+  /** LO NMLS id from CRM (`metadata.ownerNmls`). */
+  nmls?: string
 }
 
 /** Maps `user.*` merge paths (and aliases) to contact `metadata.owner*` keys. */
@@ -58,10 +60,12 @@ export const USER_MERGE_PATH_TO_OWNER_METADATA: Record<string, string> = {
   lastName: 'ownerLastName',
   email: 'ownerEmail',
   phone: 'ownerPhone',
+  nmls: 'ownerNmls',
   ownerFirstName: 'ownerFirstName',
   ownerLastName: 'ownerLastName',
   ownerEmail: 'ownerEmail',
   ownerPhone: 'ownerPhone',
+  ownerNmls: 'ownerNmls',
   ownerAvatarUrl: 'ownerAvatarUrl',
   avatar: 'ownerAvatarUrl',
   avatarUrl: 'ownerAvatarUrl'
@@ -77,6 +81,8 @@ const USER_SOURCE_PATH_TO_METADATA: Record<string, string> = {
   owneremail: 'metadata.ownerEmail',
   phone: 'metadata.ownerPhone',
   ownerphone: 'metadata.ownerPhone',
+  nmls: 'metadata.ownerNmls',
+  ownernmls: 'metadata.ownerNmls',
   owneravatarurl: 'metadata.ownerAvatarUrl',
   avatar: 'metadata.ownerAvatarUrl',
   avatarurl: 'metadata.ownerAvatarUrl'
@@ -178,23 +184,34 @@ function ownerFullNameFromMetadata(metadata: Record<string, unknown>): string {
   return fullNameFromParts(first, last)
 }
 
+/** Coerce CRM scalar fields (string or number) to a trimmed string. */
+export function coerceOwnerMetadataString(value: unknown): string {
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return ''
+}
+
 /** Builds `user.*` merge fields from CRM account owner metadata on a contact. */
 export function userMergeSnapshotFromContactOwnerMetadata(
   metadata: Record<string, unknown> | null | undefined
 ): UserMergeSnapshot | undefined {
   if (!metadata || typeof metadata !== 'object') return undefined
   const out: UserMergeSnapshot = {}
-  const firstName =
-    typeof metadata.ownerFirstName === 'string' ? metadata.ownerFirstName.trim() : ''
-  const lastName =
-    typeof metadata.ownerLastName === 'string' ? metadata.ownerLastName.trim() : ''
-  const email =
-    typeof metadata.ownerEmail === 'string' ? metadata.ownerEmail.trim().toLowerCase() : ''
-  const phone = typeof metadata.ownerPhone === 'string' ? metadata.ownerPhone.trim() : ''
+  const firstName = coerceOwnerMetadataString(metadata.ownerFirstName)
+  const lastName = coerceOwnerMetadataString(metadata.ownerLastName)
+  const email = coerceOwnerMetadataString(metadata.ownerEmail).toLowerCase()
+  const phone =
+    coerceOwnerMetadataString(metadata.ownerPhone) ||
+    coerceOwnerMetadataString(metadata.audienceOwnerPhone)
+  // Prefer classic ownerNmls; AES tenants may only have audienceOwnerNmls.
+  const nmls =
+    coerceOwnerMetadataString(metadata.ownerNmls) ||
+    coerceOwnerMetadataString(metadata.audienceOwnerNmls)
   if (firstName) out.firstName = firstName
   if (lastName) out.lastName = lastName
   if (email) out.email = email
   if (phone) out.phone = phone
+  if (nmls) out.nmls = nmls
   return Object.keys(out).length ? out : undefined
 }
 
@@ -242,6 +259,7 @@ export function resolveUserSourceFromSnapshot(
   if (field === 'phone') return formatOwnerMetadataMergeValue('phone', snapshot.phone)
   if (field === 'firstName') return String(snapshot.firstName ?? '').trim()
   if (field === 'lastName') return String(snapshot.lastName ?? '').trim()
+  if (field === 'nmls') return String(snapshot.nmls ?? '').trim()
   return ''
 }
 
@@ -269,7 +287,8 @@ export function mergeRootWithUserSnapshot(
       name,
       email: u.email ?? '',
       phone: u.phone ? formatUsPhoneNumber(u.phone) : '',
-      role: u.role ?? ''
+      role: u.role ?? '',
+      nmls: u.nmls ?? ''
     }
   }
 }

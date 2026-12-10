@@ -31,6 +31,16 @@ export interface RegistryTenantDoc {
    */
   allowTenantEditSender?: unknown
   /**
+   * When true, campaign emails append an LO signature for the From sender.
+   * Missing/false → no LO signature.
+   */
+  allowTenantLoEmailSignature?: unknown
+  /**
+   * Optional full HTML signature template with {{lo.*}} merge tokens.
+   * Missing/empty → built-in Sistar default template.
+   */
+  loEmailSignatureHtml?: unknown
+  /**
    * When true, campaign create/schedule can filter recipients with CRM Contacts
    * filters (assigned LO, borrower status, email availability, address, contact type, etc.).
    * Missing/false → classic recipient-list selection only.
@@ -244,6 +254,16 @@ export interface TenantAdminRow {
    * Default false preserves superadmin-only sender management.
    */
   allowTenantEditSender: boolean
+  /**
+   * When true, campaign emails append an LO signature for the From sender.
+   * Default false keeps emails without an LO signature.
+   */
+  allowTenantLoEmailSignature: boolean
+  /**
+   * Optional full HTML signature template with {{lo.*}} merge tokens.
+   * `null` uses the built-in default template.
+   */
+  loEmailSignatureHtml: string | null
   /**
    * When true, campaign create/schedule can use Advanced Recipient Filtering.
    * Default false preserves classic recipient-list selection.

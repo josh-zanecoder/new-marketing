@@ -114,6 +114,7 @@ function readOwnerFieldsFromMetadata(metadata: Record<string, unknown>): {
   ownerLastName: string
   ownerAvatarUrl: string
   ownerPhone: string
+  ownerNmls: string
 } {
   return {
     ownerId: typeof metadata.ownerId === 'string' ? metadata.ownerId : '',
@@ -123,7 +124,13 @@ function readOwnerFieldsFromMetadata(metadata: Record<string, unknown>): {
     ownerLastName: typeof metadata.ownerLastName === 'string' ? metadata.ownerLastName.trim() : '',
     ownerAvatarUrl:
       typeof metadata.ownerAvatarUrl === 'string' ? metadata.ownerAvatarUrl.trim() : '',
-    ownerPhone: typeof metadata.ownerPhone === 'string' ? metadata.ownerPhone.trim() : ''
+    ownerPhone: typeof metadata.ownerPhone === 'string' ? metadata.ownerPhone.trim() : '',
+    ownerNmls:
+      typeof metadata.ownerNmls === 'string'
+        ? metadata.ownerNmls.trim()
+        : typeof metadata.ownerNmls === 'number' && Number.isFinite(metadata.ownerNmls)
+          ? String(metadata.ownerNmls)
+          : ''
   }
 }
 
@@ -137,7 +144,8 @@ function ownerFieldsForContactMetadata(
     ...(owner.ownerFirstName ? { ownerFirstName: owner.ownerFirstName } : {}),
     ...(owner.ownerLastName ? { ownerLastName: owner.ownerLastName } : {}),
     ...(owner.ownerAvatarUrl ? { ownerAvatarUrl: owner.ownerAvatarUrl } : {}),
-    ...(owner.ownerPhone ? { ownerPhone: owner.ownerPhone } : {})
+    ...(owner.ownerPhone ? { ownerPhone: owner.ownerPhone } : {}),
+    ...(owner.ownerNmls ? { ownerNmls: owner.ownerNmls } : {})
   }
 }
 

@@ -17,7 +17,8 @@ const mergeUserSnapshotSchema = new mongoose.Schema(
     lastName: { type: String, trim: true },
     email: { type: String, trim: true },
     phone: { type: String, trim: true },
-    role: { type: String, trim: true }
+    role: { type: String, trim: true },
+    nmls: { type: String, trim: true }
   },
   { _id: false }
 )
