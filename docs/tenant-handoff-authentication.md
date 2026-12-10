@@ -115,6 +115,7 @@ All of the following belong in the JWT **payload** (decoded JSON object).
 | `role` | string | Display label for the user’s role. |
 | `tenantWideContacts` | boolean | If `true`, Marketing does not restrict contacts by owner email list. |
 | `ownerEmails` | string[] | Lowercased emails allowed for contact ownership filtering. Ignored when `tenantWideContacts` is true. Maximum **50** entries enforced server-side. |
+| `aes` | `[email, name, phone][]` | AEs the user may print flyers for: CRM tenant users in the same scope as `ownerEmails` (self + downline), or all active users when `tenantWideContacts`. Compact tuples; `name` / `phone` may be empty. Maximum **30** entries (session cookie size). Parsed by `parseHandoffAes`, kept in the browser session cookie (`aes`) and exposed as `auth.handoffAes`. Feeds the Marketing Flyers **A specific AE** picker (handoff-only, no contact fallback; older CRM builds omit it and the picker stays empty). |
 
 Align `tenantWideContacts` / `ownerEmails` with whatever you send in Kafka login-reconcile events so the UI and data stay consistent.
 

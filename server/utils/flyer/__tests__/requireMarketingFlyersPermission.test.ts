@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { MARKETING_FLYERS_ADD_PERMISSION } from '~~/shared/constants/marketingFlyersPermissions'
+import {
+  MARKETING_FLYERS_ADD_PERMISSION,
+  MARKETING_FLYERS_EDIT_PERMISSION
+} from '~~/shared/constants/marketingFlyersPermissions'
 import { requireMarketingFlyersPermission } from '../requireMarketingFlyersPermission'
 
 function makeEvent(auth: unknown) {
-  return { context: { auth } } as Parameters<typeof requireMarketingFlyersPermission>[0]
+  return { context: { auth } } as unknown as Parameters<typeof requireMarketingFlyersPermission>[0]
 }
 
 describe('requireMarketingFlyersPermission', () => {
@@ -53,5 +56,18 @@ describe('requireMarketingFlyersPermission', () => {
         MARKETING_FLYERS_ADD_PERMISSION
       )
     ).not.toThrow()
+  })
+
+  it('requires the edit permission for AE info and revision history', () => {
+    const event = makeEvent({
+      type: 'tenantApiKey',
+      role: 'tenant',
+      tenantName: 'Acme',
+      dbName: 'acme',
+      permissions: ['marketing:flyers:read', MARKETING_FLYERS_ADD_PERMISSION]
+    })
+    expect(() =>
+      requireMarketingFlyersPermission(event, MARKETING_FLYERS_EDIT_PERMISSION)
+    ).toThrow(/marketing:flyers:edit/)
   })
 })

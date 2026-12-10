@@ -4,6 +4,7 @@ import { downloadCustomMarketingObjectBuffer } from '@server/services/customMark
 import type { FlyerModel } from '@server/types/tenant/flyer.model'
 import { isAdminAuthContext } from '@server/tenant/registry-auth'
 import { getTenantConnectionByTenantId } from '@server/tenant/connection'
+import { buildInlineContentDisposition } from '~~/shared/utils/buildInlineContentDisposition'
 
 /** Stream a flyer binary for admin trash preview (includes soft-deleted docs). */
 export default defineEventHandler(async (event) => {
@@ -47,7 +48,7 @@ export default defineEventHandler(async (event) => {
       : 'flyer'
 
   setHeader(event, 'Content-Type', contentType)
-  setHeader(event, 'Content-Disposition', `inline; filename="${fileName.replace(/"/g, '')}"`)
+  setHeader(event, 'Content-Disposition', buildInlineContentDisposition(fileName))
   setHeader(event, 'Cache-Control', 'private, max-age=300')
   return downloaded.buffer
 })

@@ -181,6 +181,7 @@ export default defineEventHandler(async (event) => {
               handoffCrmAppUrl,
               contactOwnerEmails,
               tenantWideContacts,
+              handoffAes,
             } = verifyMarketingTenantBrowserSession(
               sessionCookie,
               row.clientKeyHash,
@@ -210,6 +211,7 @@ export default defineEventHandler(async (event) => {
                 ...(contactOwnerEmails?.length
                   ? { contactOwnerScope: contactOwnerEmails }
                   : {}),
+                ...(handoffAes?.length ? { handoffAes } : {}),
                 ...(row.allowTenantLoRecipientLists === true
                   ? { allowTenantLoRecipientLists: true as const }
                   : {}),
