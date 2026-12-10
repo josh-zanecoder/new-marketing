@@ -14,6 +14,15 @@ export type FlyerGroupItem = {
   aeSource?: FlyerAeSource
   aeCurrentRevision?: number
   aeRevisions?: FlyerAeRevisionSummary[]
+  /** `upload` (default) or `ai` — AI flyers support Revise with AI. */
+  source?: 'upload' | 'ai' | null
+  approvalStatus?: 'pending_approval' | 'approved' | 'rejected'
+  approvalSubmittedAt?: string | null
+  approvalReviewedAt?: string | null
+  approvalReviewedBy?: string
+  approvalRejectionReason?: string
+  approvalNotes?: string
+  canApprove?: boolean
   createdAt?: string | null
 }
 

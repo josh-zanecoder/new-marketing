@@ -1,0 +1,58 @@
+/* Flyer View lightbox — backdrop fade + content rise/scale. */
+
+.flyer-preview-lightbox-enter-active,
+.flyer-preview-lightbox-leave-active {
+  transition: opacity 280ms ease;
+}
+
+.flyer-preview-lightbox-enter-active .flyer-preview-lightbox__stage,
+.flyer-preview-lightbox-leave-active .flyer-preview-lightbox__stage,
+.flyer-preview-lightbox-enter-active .flyer-preview-lightbox__chrome,
+.flyer-preview-lightbox-leave-active .flyer-preview-lightbox__chrome {
+  transition:
+    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.flyer-preview-lightbox-enter-from,
+.flyer-preview-lightbox-leave-to {
+  opacity: 0;
+}
+
+.flyer-preview-lightbox-enter-from .flyer-preview-lightbox__stage,
+.flyer-preview-lightbox-leave-to .flyer-preview-lightbox__stage {
+  opacity: 0;
+  transform: scale(0.94) translateY(18px);
+}
+
+.flyer-preview-lightbox-enter-from .flyer-preview-lightbox__chrome,
+.flyer-preview-lightbox-leave-to .flyer-preview-lightbox__chrome {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.flyer-preview-lightbox-enter-to .flyer-preview-lightbox__stage,
+.flyer-preview-lightbox-leave-from .flyer-preview-lightbox__stage,
+.flyer-preview-lightbox-enter-to .flyer-preview-lightbox__chrome,
+.flyer-preview-lightbox-leave-from .flyer-preview-lightbox__chrome {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flyer-preview-lightbox-enter-active,
+  .flyer-preview-lightbox-leave-active,
+  .flyer-preview-lightbox-enter-active .flyer-preview-lightbox__stage,
+  .flyer-preview-lightbox-leave-active .flyer-preview-lightbox__stage,
+  .flyer-preview-lightbox-enter-active .flyer-preview-lightbox__chrome,
+  .flyer-preview-lightbox-leave-active .flyer-preview-lightbox__chrome {
+    transition-duration: 1ms;
+  }
+
+  .flyer-preview-lightbox-enter-from .flyer-preview-lightbox__stage,
+  .flyer-preview-lightbox-leave-to .flyer-preview-lightbox__stage,
+  .flyer-preview-lightbox-enter-from .flyer-preview-lightbox__chrome,
+  .flyer-preview-lightbox-leave-to .flyer-preview-lightbox__chrome {
+    transform: none;
+  }
+}

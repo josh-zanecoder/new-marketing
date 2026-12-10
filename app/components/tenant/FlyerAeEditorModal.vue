@@ -69,6 +69,7 @@ const {
 } = aeSource
 
 useFlyerAeFontFaces()
+useFlyerAeEditorOverlay(computed(() => props.open && Boolean(props.flyer)))
 
 const baseNote = computed(() =>
   props.base ? buildFlyerAeEditorBaseNote(flyerAeVersionLabel(props.base.revision)) : ''
@@ -98,45 +99,68 @@ watch(
 onUnmounted(() => {
   if (import.meta.client) window.removeEventListener('keydown', onKeydown)
 })
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
   <Teleport to="body">
     <div
       v-if="open && flyer"
-      class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/70 p-2 backdrop-blur-sm sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-labelledby="flyer-ae-editor-title"
       @click.self="!saving && emit('close')"
     >
       <div
-        class="relative flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200/60"
+        class="relative flex h-[calc(100dvh-1rem)] w-full max-w-[min(100%,120rem)] flex-col sm:h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200/60"
       >
-        <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <div class="min-w-0">
             <h3 id="flyer-ae-editor-title" class="truncate text-base font-semibold text-slate-900">
-              {{ FLYER_AE_EDITOR_TITLE }} — {{ flyer.name }}
+              {{ contactCopy(FLYER_AE_EDITOR_TITLE) }} — {{ flyer.name }}
             </h3>
-            <p class="mt-0.5 text-xs text-slate-500">{{ FLYER_AE_EDITOR_SUBTITLE }}</p>
+            <p class="mt-0.5 text-xs text-slate-500">{{ contactCopy(FLYER_AE_EDITOR_SUBTITLE) }}</p>
             <p v-if="baseNote" class="mt-0.5 text-xs font-medium text-primary-700">{{ baseNote }}</p>
           </div>
-          <button
-            type="button"
-            class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-            aria-label="Close editor"
-            :disabled="saving"
-            @click="emit('close')"
-          >
-            <X class="h-5 w-5" aria-hidden="true" />
-          </button>
+          <div class="flex shrink-0 items-center gap-2">
+            <p v-if="blockedHint" class="hidden max-w-xs text-right text-xs text-slate-500 md:block">
+              {{ blockedHint }}
+            </p>
+            <button
+              type="button"
+              class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+              :disabled="saving"
+              @click="emit('close')"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+              :disabled="!canSave"
+              :title="blockedHint || undefined"
+              @click="onSave"
+            >
+              {{ saving ? 'Saving…' : 'Save' }}
+            </button>
+            <button
+              type="button"
+              class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              aria-label="Close editor"
+              :disabled="saving"
+              @click="emit('close')"
+            >
+              <X class="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div class="grid min-h-0 flex-1 gap-5 overflow-hidden p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <div class="grid min-h-0 flex-1 gap-5 overflow-hidden p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <div class="flex min-h-0 min-w-0 flex-col gap-3">
             <div
               v-if="pending"
-              class="flex h-[min(60vh,32rem)] flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-slate-100 text-center"
+              class="flex min-h-[20rem] flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-slate-100 text-center"
               role="status"
               aria-live="polite"
               aria-busy="true"
@@ -150,7 +174,7 @@ onUnmounted(() => {
 
             <p
               v-else-if="!documentReady"
-              class="flex h-[min(60vh,32rem)] items-center justify-center rounded-lg border border-slate-200 bg-slate-100 px-4 text-center text-sm text-slate-500"
+              class="flex min-h-[20rem] flex-1 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 px-4 text-center text-sm text-slate-500"
             >
               {{ loadFailedMessage }}
             </p>
@@ -171,7 +195,7 @@ onUnmounted(() => {
                   @patch="patchField"
                 />
               </div>
-              <p class="text-xs text-slate-400">{{ FLYER_AE_EDITOR_VALUES_NOTES[source] }}</p>
+              <p class="text-xs text-slate-400">{{ contactCopy(FLYER_AE_EDITOR_VALUES_NOTES[source]) }}</p>
             </template>
           </div>
 
@@ -198,32 +222,12 @@ onUnmounted(() => {
               @drag-start="startPaletteDrag"
               @add="addFieldToCenter"
             />
-            <p class="text-xs text-slate-500">{{ FLYER_AE_EDITOR_HINT }}</p>
+            <p class="text-xs text-slate-500">{{ contactCopy(FLYER_AE_EDITOR_HINT) }}</p>
             <TenantFlyerAeFieldStylePanel
               :placement="selectedPlacement"
               @patch="patchField"
             />
           </aside>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-4">
-          <p v-if="blockedHint" class="mr-auto text-sm text-slate-500">{{ blockedHint }}</p>
-          <button
-            type="button"
-            class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
-            :disabled="saving"
-            @click="emit('close')"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            class="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="!canSave"
-            @click="onSave"
-          >
-            {{ saving ? 'Saving…' : 'Save' }}
-          </button>
         </div>
       </div>
     </div>

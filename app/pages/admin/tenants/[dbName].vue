@@ -46,6 +46,14 @@
         <button
           type="button"
           class="tab-btn"
+          :class="{ 'tab-btn--active': tab === aiFlyersTab }"
+          @click="tab = aiFlyersTab"
+        >
+          {{ aiFlyersTabLabel }}
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
           :class="{ 'tab-btn--active': tab === 'filters' }"
           @click="tab = 'filters'"
         >
@@ -98,12 +106,26 @@
         :tenant="tenant"
       />
 
-      <AdminTenantPermissionsPanel
-        v-show="tab === 'permissions'"
-        :db-name="tenant.dbName"
-        :value="tenantPermissionValue"
-        @saved="applyTenantPermissions"
-      />
+      <div v-show="tab === 'permissions'" class="space-y-4">
+        <AdminTenantPermissionsPanel
+          :db-name="tenant.dbName"
+          :value="tenantPermissionValue"
+          @saved="applyTenantPermissions"
+        />
+      </div>
+
+      <div v-show="tab === aiFlyersTab" class="space-y-4">
+        <AdminTenantAiFlyerConfigPanel
+          :db-name="tenant.dbName"
+          :ai-flyer-provider="tenant.aiFlyerProvider ?? null"
+          :ai-flyer-model="tenant.aiFlyerModel ?? null"
+          :ai-flyer-open-ai-base-url="tenant.aiFlyerOpenAiBaseUrl ?? null"
+          :ai-flyer-api-key-configured="tenant.aiFlyerApiKeyConfigured === true"
+          :ai-flyer-api-key-prefix="tenant.aiFlyerApiKeyPrefix ?? null"
+          :ai-flyer-brand-guidelines="tenant.aiFlyerBrandGuidelines ?? null"
+          @saved="applyAiFlyerConfig"
+        />
+      </div>
 
       <TenantTabsRecipientFiltersTab v-show="tab === 'filters'">
         <div
@@ -1308,10 +1330,16 @@ import {
   type TenantFeaturePermissionState
 } from '~~/shared/tenantFeaturePermissions'
 import { ADMIN_DELETED_FLYERS_TAB_LABEL } from '~~/shared/constants/adminDeletedFlyersCopy'
+import {
+  ADMIN_TENANT_AI_FLYERS_TAB,
+  ADMIN_TENANT_AI_FLYERS_TAB_LABEL
+} from '~~/shared/constants/adminTenantAiFlyersTab'
 
 definePageMeta({ layout: 'admin' })
 
 const deletedFlyersTabLabel = ADMIN_DELETED_FLYERS_TAB_LABEL
+const aiFlyersTab = ADMIN_TENANT_AI_FLYERS_TAB
+const aiFlyersTabLabel = ADMIN_TENANT_AI_FLYERS_TAB_LABEL
 
 const mobileRecordFieldCharLimit = MOBILE_RECORD_FIELD_CHAR_LIMIT
 
@@ -1323,6 +1351,7 @@ const dbName = computed(() =>
 const TENANT_DETAIL_TABS = [
   'overview',
   'permissions',
+  ADMIN_TENANT_AI_FLYERS_TAB,
   'filters',
   'dynamicVariables',
   'deletedTemplates',
@@ -1379,6 +1408,25 @@ interface TenantDetail {
   allowTenantImages?: boolean
   allowTenantAddContactType?: boolean
   allowTenantMarketingFlyers?: boolean
+  allowTenantShareFlyers?: boolean
+  allowTenantAiFlyers?: boolean
+  allowTenantRequireAiFlyerApproval?: boolean
+  allowTenantRetailFlyerContact?: boolean
+  allowTenantAiFlyerBrandOverride?: boolean
+  aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
+  aiFlyerModel?: string | null
+  aiFlyerOpenAiBaseUrl?: string | null
+  aiFlyerApiKeyConfigured?: boolean
+  aiFlyerApiKeyPrefix?: string | null
+  aiFlyerBrandGuidelines?: {
+    fonts: string[]
+    colors: { primary: string[]; secondary: string[] }
+    colorNotes: string
+    complianceWording: string
+    referenceFlyerIds: string[]
+    logo?: { dataUrl: string; fileName: string; mime: string } | null
+  } | null
+  aiFlyerBrandGuidelinesConfigured?: boolean
   allowTenantStatusCampaignRules?: boolean
   allowTenantTracking?: boolean
   allowTenantCustomMarketing?: boolean
@@ -1446,6 +1494,33 @@ const tenantPermissionValue = computed(() =>
 function applyTenantPermissions(next: TenantFeaturePermissionState) {
   if (!tenant.value) return
   tenant.value = { ...tenant.value, ...next }
+}
+
+function applyAiFlyerConfig(next: Record<string, unknown>) {
+  if (!tenant.value) return
+  const guidelines = next.aiFlyerBrandGuidelines
+  tenant.value = {
+    ...tenant.value,
+    aiFlyerProvider:
+      (next.aiFlyerProvider as TenantDetail['aiFlyerProvider']) ?? null,
+    aiFlyerModel:
+      typeof next.aiFlyerModel === 'string' ? next.aiFlyerModel : null,
+    aiFlyerOpenAiBaseUrl:
+      typeof next.aiFlyerOpenAiBaseUrl === 'string' ? next.aiFlyerOpenAiBaseUrl : null,
+    aiFlyerApiKeyConfigured: next.aiFlyerApiKeyConfigured === true,
+    aiFlyerApiKeyPrefix:
+      typeof next.aiFlyerApiKeyPrefix === 'string' ? next.aiFlyerApiKeyPrefix : null,
+    aiFlyerBrandGuidelines:
+      guidelines && typeof guidelines === 'object'
+        ? (guidelines as TenantDetail['aiFlyerBrandGuidelines'])
+        : tenant.value.aiFlyerBrandGuidelines ?? null,
+    aiFlyerBrandGuidelinesConfigured:
+      next.aiFlyerBrandGuidelinesConfigured === true,
+    allowTenantAiFlyers:
+      typeof next.allowTenantAiFlyers === 'boolean'
+        ? next.allowTenantAiFlyers
+        : tenant.value.allowTenantAiFlyers
+  }
 }
 
 const filters = ref<FilterRow[]>([])

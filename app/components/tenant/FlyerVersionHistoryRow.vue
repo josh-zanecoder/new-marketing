@@ -21,6 +21,7 @@ const emit = defineEmits<{
   print: []
   use: []
 }>()
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
@@ -32,7 +33,7 @@ const emit = defineEmits<{
       <div class="flex flex-wrap items-center gap-2">
         <TenantFlyerVersionBadge :revision="row.revision" />
       </div>
-      <p class="truncate text-xs text-slate-500" :title="row.detail">{{ row.detail }}</p>
+      <p class="truncate text-xs text-slate-500" :title="contactCopy(row.detail)">{{ contactCopy(row.detail) }}</p>
     </div>
 
     <div class="flex shrink-0 flex-wrap items-center gap-2">

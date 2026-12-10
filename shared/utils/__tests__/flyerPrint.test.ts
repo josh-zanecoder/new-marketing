@@ -134,10 +134,10 @@ describe('openFlyerForPrint', () => {
 
     expect(
       openFlyerForPrint({
-        url: 'https://storage.example/flyer.png',
+        url: 'https://storage.example/flyer.gif',
         flyerId: 'img1',
         name: 'Goldilocks',
-        contentType: 'image/png'
+        contentType: 'image/gif'
       })
     ).toBe(true)
 
@@ -188,18 +188,20 @@ describe('openFlyerForPrint', () => {
 
 describe('resolveFlyerPrintUrl / flyerPrintsAsPdf', () => {
   it('resolves the stamped URL only when AE info prints', () => {
-    expect(resolveFlyerPrintUrl({ flyerId: 'f1', contentType: 'application/pdf', withAeInfo: true }))
+    expect(resolveFlyerPrintUrl({ url: '', flyerId: 'f1', contentType: 'application/pdf', withAeInfo: true }))
       .toBe('/api/v1/tenant/flyers/f1/print')
-    expect(resolveFlyerPrintUrl({ flyerId: 'f1', contentType: 'application/pdf', withAeInfo: false }))
+    expect(resolveFlyerPrintUrl({ url: '', flyerId: 'f1', contentType: 'application/pdf', withAeInfo: false }))
       .toBe('/api/v1/tenant/flyers/f1/file')
-    expect(resolveFlyerPrintUrl({ flyerId: 'f1', contentType: 'application/pdf', withAeInfo: true, aeRevision: 2 }))
+    expect(resolveFlyerPrintUrl({ url: '', flyerId: 'f1', contentType: 'application/pdf', withAeInfo: true, aeRevision: 2 }))
       .toBe('/api/v1/tenant/flyers/f1/print?revision=2')
   })
 
   it('knows which flyers print as PDFs (uploads + stamped images)', () => {
     expect(flyerPrintsAsPdf({ contentType: 'application/pdf', withAeInfo: false })).toBe(true)
     expect(flyerPrintsAsPdf({ contentType: 'image/png', withAeInfo: true })).toBe(true)
-    expect(flyerPrintsAsPdf({ contentType: 'image/png', withAeInfo: false })).toBe(false)
+    expect(flyerPrintsAsPdf({ contentType: 'image/png', withAeInfo: false })).toBe(true)
+    expect(resolveFlyerPrintUrl({ url: '', flyerId: 'f1', contentType: 'image/png', withAeInfo: false }))
+      .toBe('/api/v1/tenant/flyers/f1/print')
     expect(flyerPrintsAsPdf({ contentType: 'image/gif', withAeInfo: true })).toBe(false)
   })
 })

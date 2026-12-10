@@ -16,7 +16,7 @@ describe('Sidebar collapsed (icons only): every item keeps its icon', () => {
   })
 
   it('the icon wrapper used for the approvals badge is not the label', () => {
-    const wrapper = layout.match(/v-if="sidebarCompact && item\.to === APPROVALS_NAV_TO"\s+class="([^"]*)"/)
+    const wrapper = layout.match(/v-if="sidebarCompact && sidebarNavShowsBadge\(item\.to\)"\s+class="([^"]*)"/)
     expect(wrapper).not.toBeNull()
     expect(wrapper![1]).not.toContain('nav-item-label')
   })

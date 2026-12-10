@@ -36,6 +36,8 @@ describe("filterMarketingSidebarNavItems", () => {
         !item.requiresTenantTemplateBuilder &&
         !item.requiresTenantTemplateApproval &&
         !item.requiresTemplateApprover &&
+        !item.requiresTenantRequireAiFlyerApproval &&
+        !item.requiresFlyerApprover &&
         !item.requiresLoRecipientLists,
     );
     const permissions = permissionBound.map((item) => item.requiredPermission);

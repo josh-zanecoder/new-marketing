@@ -30,6 +30,8 @@ import {
 import { formatFlyerFileSize } from '~~/shared/utils/formatFlyerFileSize'
 import { normalizeFlyerName } from '~~/shared/utils/normalizeFlyerName'
 import { isFlyerImageMime } from '~~/shared/utils/flyerUpload'
+import { AI_FLYER_APPROVAL_PENDING, isAiFlyerPrintableStatus } from '~~/shared/aiFlyerApproval'
+import { FLYER_PRINT_BLOCKED_NOT_APPROVED_MESSAGE } from '~~/shared/constants/flyerApprovalCopy'
 
 /** Page logic for Custom Flyers: reuse Template categories for grouping. */
 export function useMarketingFlyersPage() {
@@ -38,7 +40,18 @@ export function useMarketingFlyersPage() {
   const toast = useAppToast()
   const flyerApi = useFlyerApi()
   const marketingApi = useTenantMarketingApi()
-  const { canReadFlyers, canAddFlyers, canEditFlyers, canDeleteFlyers } = useMarketingFlyersPermissions()
+  const { canReadFlyers, canAddFlyers, canEditFlyers, canDeleteFlyers, canApproveFlyers } =
+    useMarketingFlyersPermissions()
+  const {
+    allowTenantRequireAiFlyerApproval,
+    loadDefaultCampaignSender,
+    loaded: tenantFlagsLoaded
+  } = useDefaultCampaignSender()
+  void loadDefaultCampaignSender()
+
+  const approvalUiEnabled = computed(
+    () => tenantFlagsLoaded.value && allowTenantRequireAiFlyerApproval.value === true
+  )
 
   const pending = ref(true)
   const uploadPending = ref(false)
@@ -114,8 +127,17 @@ export function useMarketingFlyersPage() {
     buildEmailTemplateCategoryAssignOptions(categories.value)
   )
 
+  /** Approvers use Flyer approvals for pending rows; hide them from the main library. */
+  const libraryFlyers = computed(() => {
+    let list = flyers.value
+    if (approvalUiEnabled.value && canApproveFlyers.value) {
+      list = list.filter((flyer) => flyer.approvalStatus !== AI_FLYER_APPROVAL_PENDING)
+    }
+    return list
+  })
+
   const filteredFlyers = computed(() =>
-    flyers.value.filter((flyer) =>
+    libraryFlyers.value.filter((flyer) =>
       matchesEmailTemplateCategoryFilter(flyer.categoryId, categoryFilter.value)
     )
   )
@@ -273,7 +295,21 @@ export function useMarketingFlyersPage() {
   /** The stamped copy is a PDF even for image flyers. */
   const previewFileIsPdf = computed(() => Boolean(previewFileUrl.value))
 
-  const { printFlyer, printPreview } = useFlyerPrintLauncher()
+  const { printFlyer: launchFlyerPrint, printPreview } = useFlyerPrintLauncher()
+
+  function canPrintFlyer(row: { approvalStatus?: string | null }): boolean {
+    if (!approvalUiEnabled.value) return true
+    return isAiFlyerPrintableStatus(row.approvalStatus)
+  }
+
+  /** Prints the version in use (AE-stamped when placed); blocked while an AI flyer awaits approval. */
+  function printFlyer(row: FlyerGroupItem, revision?: number) {
+    if (!canPrintFlyer(row)) {
+      toast.error(FLYER_PRINT_BLOCKED_NOT_APPROVED_MESSAGE)
+      return
+    }
+    launchFlyerPrint(row, revision)
+  }
 
   function requestDeleteFlyer(row: { id: string; name: string }) {
     if (!canDeleteFlyers.value || deleteConfirmLoading.value) return
@@ -318,6 +354,9 @@ export function useMarketingFlyersPage() {
     canAddFlyers,
     canEditFlyers,
     canDeleteFlyers,
+    canApproveFlyers,
+    approvalUiEnabled,
+    canPrintFlyer,
     pending,
     uploadPending,
     uploadingFlyerName,

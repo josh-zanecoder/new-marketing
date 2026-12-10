@@ -15,7 +15,7 @@ export type FlyerPrintPreviewTarget = {
 
 /**
  * State for the Doc-Request-style print preview: an in-page PDF viewer (browser controls)
- * instead of a raw new tab. Only PDFs open here; images keep the blank-sheet print tab.
+ * instead of a raw new tab. PDFs and PNG / JPEG (served as PDF) open here; other images keep the print tab.
  */
 export function useFlyerPrintPreview() {
   const open = ref(false)

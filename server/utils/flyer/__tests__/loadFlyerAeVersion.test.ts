@@ -13,7 +13,7 @@ const phone = buildDefaultFlyerAePlacement('phone', 0)
 const dana: FlyerAeSource = {
   source: 'ae',
   aeEmail: 'dana@acme.com',
-  values: { name: 'Dana Lee', phone: '(555) 010-1234', email: 'dana@acme.com' }
+  values: { name: 'Dana Lee', phone: '(555) 010-1234', email: 'dana@acme.com', nmls: '' }
 }
 
 const first = buildFlyerAeSaveUpdate({}, [name], dana, author)

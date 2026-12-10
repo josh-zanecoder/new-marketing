@@ -62,6 +62,42 @@ export interface AdminTenantRow {
    */
   allowTenantMarketingFlyers: boolean
   /**
+   * When true, tenant may email Marketing Flyers to contacts.
+   * Default false hides Share to contacts.
+   */
+  allowTenantShareFlyers: boolean
+  /**
+   * When true, tenant may create Marketing Flyers with AI.
+   * Default false hides AI create.
+   */
+  allowTenantAiFlyers: boolean
+  /** When true, AI flyers require approval before print. */
+  allowTenantRequireAiFlyerApproval: boolean
+  allowTenantRetailFlyerContact: boolean
+  /** When true, tenant users may edit AI flyer brand guidelines. */
+  allowTenantAiFlyerBrandOverride: boolean
+  /** Selected AI flyer provider, or null when unset. */
+  aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
+  /** Selected generation model for the provider, or null when provider unset. */
+  aiFlyerModel: string | null
+  /** OpenAI API base URL used for generation (default `https://api.openai.com/v1`). */
+  aiFlyerOpenAiBaseUrl?: string
+  /** True when a KMS-encrypted provider API key is stored. */
+  aiFlyerApiKeyConfigured: boolean
+  /** Masked prefix of the AI provider key (never the full secret). */
+  aiFlyerApiKeyPrefix: string | null
+  /** Per-tenant brand guidelines for AI flyer generation. */
+  aiFlyerBrandGuidelines: {
+    brandName: string
+    fonts: string[]
+    colors: { primary: string[]; secondary: string[] }
+    colorNotes: string
+    complianceWording: string
+    referenceFlyerIds: string[]
+  }
+  /** True when any brand guideline field is set. */
+  aiFlyerBrandGuidelinesConfigured: boolean
+  /**
    * When true, retail/tenant marketing may use status-based campaign rules.
    * Default false hides Status Automation.
    */

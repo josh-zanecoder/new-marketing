@@ -21,6 +21,7 @@ const emit = defineEmits<{
   'update:search': [value: string]
   select: [email: string]
 }>()
+const { contactCopy } = useFlyerContactCopy()
 </script>
 
 <template>
@@ -31,7 +32,7 @@ const emit = defineEmits<{
   </p>
 
   <p v-else-if="!hasAes" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">
-    {{ FLYER_AE_PRINT_DIRECTORY_EMPTY }}
+    {{ contactCopy(FLYER_AE_PRINT_DIRECTORY_EMPTY) }}
   </p>
 
   <div v-else class="space-y-2">
@@ -40,8 +41,8 @@ const emit = defineEmits<{
       <input
         type="search"
         :value="search"
-        :placeholder="FLYER_AE_PRINT_SEARCH_PLACEHOLDER"
-        :aria-label="FLYER_AE_PRINT_SEARCH_PLACEHOLDER"
+        :placeholder="contactCopy(FLYER_AE_PRINT_SEARCH_PLACEHOLDER)"
+        :aria-label="contactCopy(FLYER_AE_PRINT_SEARCH_PLACEHOLDER)"
         class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm shadow-sm focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20"
         @input="emit('update:search', ($event.target as HTMLInputElement).value)"
       >
@@ -80,14 +81,14 @@ const emit = defineEmits<{
           />
           <span
             class="shrink-0 rounded-full bg-primary-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700 ring-1 ring-primary-200"
-            :title="FLYER_AE_DIRECTORY_BADGE"
+            :title="contactCopy(FLYER_AE_DIRECTORY_BADGE)"
           >
-            {{ FLYER_AE_DIRECTORY_BADGE }}
+            {{ contactCopy(FLYER_AE_DIRECTORY_BADGE) }}
           </span>
         </button>
       </li>
     </ul>
 
-    <p v-else class="px-1 py-2 text-sm text-slate-500">{{ FLYER_AE_PRINT_DIRECTORY_NO_MATCH }}</p>
+    <p v-else class="px-1 py-2 text-sm text-slate-500">{{ contactCopy(FLYER_AE_PRINT_DIRECTORY_NO_MATCH) }}</p>
   </div>
 </template>

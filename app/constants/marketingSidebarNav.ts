@@ -10,6 +10,10 @@ export type MarketingSidebarNavItem = {
   requiresTenantTemplateApproval?: boolean
   /** When true, only show for OM / Marketing (template approvers). */
   requiresTemplateApprover?: boolean
+  /** When true, only show if superadmin AI flyer approval toggle is ON. */
+  requiresTenantRequireAiFlyerApproval?: boolean
+  /** When true, only show for users who can approve flyers. */
+  requiresFlyerApprover?: boolean
   /** When true, only show if superadmin Images toggle is ON. */
   requiresTenantImages?: boolean
   /** When true, only show if superadmin Marketing Flyers toggle is ON. */
@@ -156,6 +160,16 @@ export const marketingSidebarNavItems: MarketingSidebarNavItem[] = [
     requiredPermission: MARKETING_FLYERS_READ_PERMISSION,
     iconPath:
       'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z',
+  },
+  {
+    to: '/tenant/flyers/approvals',
+    label: 'Flyer approvals',
+    requiresTenantMarketingFlyers: true,
+    requiresTenantRequireAiFlyerApproval: true,
+    requiresFlyerApprover: true,
+    requiredPermission: MARKETING_FLYERS_READ_PERMISSION,
+    iconPath:
+      'M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25h.375a9 9 0 019 9v.375M10.125 2.25A3.375 3.375 0 0113.5 5.625v1.5c0 .621.504 1.125 1.125 1.125h1.5a3.375 3.375 0 013.375 3.375M9 15l2.25 2.25L15 12',
   },
   {
     to: '/tenant/tracking',

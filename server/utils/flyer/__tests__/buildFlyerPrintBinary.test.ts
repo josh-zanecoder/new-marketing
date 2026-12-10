@@ -40,8 +40,20 @@ describe('buildFlyerPrintBinary', () => {
     expect(out.contentType).toBe(PDF)
   })
 
-  it('returns images without placements untouched', async () => {
-    const buffer = makeTestPng(10, 10)
+  it('serves PNG / JPEG without placements as a one-page PDF (in-page print viewer)', async () => {
+    const out = await buildFlyerPrintBinary({
+      buffer: makeTestPng(10, 10),
+      contentType: 'image/png',
+      placements: [],
+      values,
+      loadFont
+    })
+    expect(out.contentType).toBe(PDF)
+    expect((await PDFDocument.load(out.bytes)).getPageCount()).toBe(1)
+  })
+
+  it('prints an unreadable image without placements as-is', async () => {
+    const buffer = Buffer.from([1, 2, 3])
     const out = await buildFlyerPrintBinary({
       buffer,
       contentType: 'image/png',

@@ -1,6 +1,7 @@
 import {
   FLYER_AE_FIELD_EMAIL,
   FLYER_AE_FIELD_NAME,
+  FLYER_AE_FIELD_NMLS,
   FLYER_AE_FIELD_PHONE,
   FLYER_AE_FIELDS,
   type FlyerAeField
@@ -13,23 +14,34 @@ import {
 } from '../constants/flyerAePrintSource'
 import type { FlyerAeValues } from '../types/flyerAePlacement'
 import type { FlyerAeDirectoryEntry, FlyerAePrintRequest } from '../types/flyerAePrint'
+import { formatFlyerNmls } from './formatFlyerNmls'
 import { formatUsPhoneNumber } from './formatUsPhoneNumber'
 import { cleanFlyerAeManualValue } from './normalizeFlyerAePrintRequest'
 
 export function emptyFlyerAeValues(): FlyerAeValues {
-  return { [FLYER_AE_FIELD_NAME]: '', [FLYER_AE_FIELD_PHONE]: '', [FLYER_AE_FIELD_EMAIL]: '' }
+  return {
+    [FLYER_AE_FIELD_NAME]: '',
+    [FLYER_AE_FIELD_PHONE]: '',
+    [FLYER_AE_FIELD_EMAIL]: '',
+    [FLYER_AE_FIELD_NMLS]: ''
+  }
 }
 
-/** Contact numbers always print in US format `(123) 123-1234`. */
-function withUsPhone(values: FlyerAeValues): FlyerAeValues {
-  return { ...values, [FLYER_AE_FIELD_PHONE]: formatUsPhoneNumber(values[FLYER_AE_FIELD_PHONE]) }
+/** Phones print as `(123) 123-1234`, NMLS as `NMLS #123456`. */
+function withPrintFormats(values: FlyerAeValues): FlyerAeValues {
+  return {
+    ...values,
+    [FLYER_AE_FIELD_PHONE]: formatUsPhoneNumber(values[FLYER_AE_FIELD_PHONE]),
+    [FLYER_AE_FIELD_NMLS]: formatFlyerNmls(values[FLYER_AE_FIELD_NMLS])
+  }
 }
 
 export function flyerAeValuesFromDirectoryEntry(entry: FlyerAeDirectoryEntry): FlyerAeValues {
-  return withUsPhone({
+  return withPrintFormats({
     [FLYER_AE_FIELD_NAME]: entry.name,
     [FLYER_AE_FIELD_PHONE]: entry.phone,
-    [FLYER_AE_FIELD_EMAIL]: entry.email
+    [FLYER_AE_FIELD_EMAIL]: entry.email,
+    [FLYER_AE_FIELD_NMLS]: entry.nmls
   })
 }
 
@@ -37,7 +49,7 @@ export function hasAnyFlyerAeValue(values: FlyerAeValues): boolean {
   return FLYER_AE_FIELDS.some((field) => values[field].trim())
 }
 
-/** Case-insensitive match on name, email or phone. */
+/** Case-insensitive match on name, email, phone or NMLS. */
 export function filterFlyerAeDirectory(
   entries: ReadonlyArray<FlyerAeDirectoryEntry>,
   query: string
@@ -45,7 +57,7 @@ export function filterFlyerAeDirectory(
   const needle = query.trim().toLowerCase()
   if (!needle) return [...entries]
   return entries.filter((entry) =>
-    [entry.name, entry.email, entry.phone].some((value) => value.toLowerCase().includes(needle))
+    [entry.name, entry.email, entry.phone, entry.nmls].some((value) => value.toLowerCase().includes(needle))
   )
 }
 
@@ -62,13 +74,13 @@ export function flyerAePrintPreviewValues(selection: FlyerAePrintSelection): Fly
     return selection.ae ? flyerAeValuesFromDirectoryEntry(selection.ae) : emptyFlyerAeValues()
   }
   if (selection.source === FLYER_AE_PRINT_SOURCE_MANUAL) {
-    return withUsPhone(
+    return withPrintFormats(
       Object.fromEntries(
         FLYER_AE_FIELDS.map((field) => [field, cleanFlyerAeManualValue(selection.manual[field])])
       ) as FlyerAeValues
     )
   }
-  return withUsPhone(selection.self)
+  return withPrintFormats(selection.self)
 }
 
 /**

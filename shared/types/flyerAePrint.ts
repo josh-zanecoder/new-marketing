@@ -10,6 +10,8 @@ export type FlyerAeDirectoryEntry = {
   email: string
   name: string
   phone: string
+  /** Raw NMLS id (retail LOs); empty when the CRM does not send it. */
+  nmls: string
 }
 
 export type FlyerAeDirectoryResponse = {

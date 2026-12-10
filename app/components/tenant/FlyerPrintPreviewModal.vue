@@ -6,6 +6,7 @@ import {
   FLYER_PRINT_PREVIEW_IFRAME_TITLE,
   FLYER_PRINT_PREVIEW_TITLE
 } from '~~/shared/constants/flyerPrintPreviewCopy'
+import { MARKETING_EMBED_OVERLAY_FLYER_PRINT_PREVIEW } from '~~/shared/constants/marketingEmbedOverlaySources'
 
 const props = defineProps<{
   open: boolean
@@ -19,6 +20,11 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ close: [] }>()
+
+useMarketingModalEmbedOverlay(
+  MARKETING_EMBED_OVERLAY_FLYER_PRINT_PREVIEW,
+  computed(() => props.open && Boolean(props.printUrl))
+)
 
 const frame = ref<HTMLIFrameElement | null>(null)
 const printedForUrl = ref('')

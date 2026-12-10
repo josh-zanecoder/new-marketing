@@ -27,6 +27,7 @@ export function signMarketingTenantBrowserSession(params: {
   handoffFirstName?: string;
   handoffLastName?: string;
   handoffPhone?: string;
+  handoffNmls?: string;
   handoffRole?: string;
   permissions?: string[];
   /** From tenant handoff JWT — overrides registry `crmAppUrl` for “Back to CRM”. */
@@ -52,6 +53,8 @@ export function signMarketingTenantBrowserSession(params: {
   if (ln) payload.tenantLn = ln;
   const ph = params.handoffPhone?.trim();
   if (ph) payload.tenantPh = ph;
+  const nmls = params.handoffNmls?.trim();
+  if (nmls) payload.tenantNmls = nmls;
   const rl = params.handoffRole?.trim();
   if (rl) payload.tenantRl = rl;
   if (Array.isArray(params.permissions)) {
@@ -91,6 +94,7 @@ export function verifyMarketingTenantBrowserSession(
   tenantUserFirstName?: string;
   tenantUserLastName?: string;
   tenantUserPhone?: string;
+  tenantUserNmls?: string;
   tenantUserRole?: string;
   permissions?: string[];
   handoffCrmAppUrl?: string;
@@ -138,6 +142,8 @@ export function verifyMarketingTenantBrowserSession(
   const tenantUserPhone =
     (typeof payload.tenantPh === "string" ? payload.tenantPh.trim() : "") ||
     (typeof payload.crmPh === "string" ? payload.crmPh.trim() : "");
+  const tenantUserNmls =
+    typeof payload.tenantNmls === "string" ? payload.tenantNmls.trim() : "";
   const tenantUserRole =
     (typeof payload.tenantRl === "string" ? payload.tenantRl.trim() : "") ||
     (typeof payload.crmRl === "string" ? payload.crmRl.trim() : "");
@@ -183,6 +189,7 @@ export function verifyMarketingTenantBrowserSession(
     ...(tenantUserFirstName ? { tenantUserFirstName } : {}),
     ...(tenantUserLastName ? { tenantUserLastName } : {}),
     ...(tenantUserPhone ? { tenantUserPhone } : {}),
+    ...(tenantUserNmls ? { tenantUserNmls } : {}),
     ...(tenantUserRole ? { tenantUserRole } : {}),
     ...(permissions ? { permissions } : {}),
     ...(handoffCrmAppUrl ? { handoffCrmAppUrl } : {}),

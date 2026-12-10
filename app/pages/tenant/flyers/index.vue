@@ -3,6 +3,11 @@ import {
   FLYER_VERSION_USE_CONFIRM_TEXT,
   FLYER_VERSION_USE_CONFIRM_TITLE
 } from '~~/shared/constants/flyerVersionHistoryCopy'
+import { flyerShareSendingSummary } from '~~/shared/constants/flyerShareFeedbackCopy'
+import { AI_FLYER_APPROVAL_PENDING } from '~~/shared/aiFlyerApproval'
+import { canReviseAiFlyer } from '~~/shared/utils/canReviseAiFlyer'
+import { isFlyerAeEditableMime } from '~~/shared/utils/flyerUpload'
+import type { FlyerGroupItem } from '~~/shared/utils/groupFlyersByCategory'
 
 definePageMeta({ layout: 'default' })
 
@@ -59,7 +64,10 @@ const {
   flyerDeleteConfirmText,
   requestDeleteFlyer,
   cancelDeleteFlyer,
-  confirmDeleteFlyer
+  confirmDeleteFlyer,
+  approvalUiEnabled,
+  canPrintFlyer,
+  canApproveFlyers
 } = useMarketingFlyersPage()
 
 const {
@@ -91,15 +99,199 @@ const {
 
 const router = useRouter()
 const {
+  allowTenantRetailFlyerContact,
   allowTenantMarketingFlyers,
+  allowTenantAiFlyers,
+  allowTenantAiFlyerBrandOverride,
+  aiFlyerProvider,
+  aiFlyerApiKeyConfigured,
   loadDefaultCampaignSender,
   loaded: flyersFlagLoaded
 } = useDefaultCampaignSender()
+const { setRetailFlag } = useFlyerContactCopy()
+watch(allowTenantRetailFlyerContact, setRetailFlag, { immediate: true })
 void loadDefaultCampaignSender()
 
 const canUseMarketingFlyers = computed(
   () => flyersFlagLoaded.value && allowTenantMarketingFlyers.value === true
 )
+
+const { canCreateAiFlyers, canReviseAiFlyers, canConfigureAiFlyers } =
+  useMarketingFlyersPermissions()
+
+const { badgeLabel: pendingApprovalsBadgeLabel, refreshPendingCount } =
+  usePendingFlyerApprovalsCount()
+void refreshPendingCount()
+
+const {
+  open: shareOpen,
+  flyer: shareFlyer,
+  contacts: shareContacts,
+  filteredContacts: shareFilteredContacts,
+  selectedCount: shareSelectedCount,
+  hasSelection: shareHasSelection,
+  mode: shareMode,
+  setMode: setShareMode,
+  filteredLists: shareFilteredLists,
+  selectedListCount: shareSelectedListCount,
+  toggleList: toggleShareList,
+  isListSelected: isShareListSelected,
+  searchQuery: shareSearchQuery,
+  pendingLoad: sharePendingLoad,
+  pendingSend: sharePendingSend,
+  loadError: shareLoadError,
+  shareResult,
+  dismissShareResult,
+  retryShare,
+  canShareFlyerRow,
+  openShare,
+  closeShare,
+  toggleContact: toggleShareContact,
+  isSelected: isShareContactSelected,
+  sendShare,
+  loadContacts: refreshShareContacts
+} = useShareFlyerToContacts()
+
+const canShowAiFlyerCreate = computed(
+  () =>
+    canUseMarketingFlyers.value &&
+    allowTenantAiFlyers.value === true &&
+    canCreateAiFlyers.value
+)
+
+const canConfigureAiFlyerBrand = computed(
+  () =>
+    canUseMarketingFlyers.value &&
+    allowTenantAiFlyers.value === true &&
+    allowTenantAiFlyerBrandOverride.value === true &&
+    canConfigureAiFlyers.value
+)
+
+const aiBrandSettings = useTenantAiFlyerBrandSettings()
+
+const canShowAiFlyerRevise = computed(
+  () =>
+    canUseMarketingFlyers.value &&
+    allowTenantAiFlyers.value === true &&
+    canReviseAiFlyers.value
+)
+
+const {
+  open: aiCreateOpen,
+  pending: aiCreatePending,
+  formError: aiCreateFormError,
+  isReviseMode: aiIsReviseMode,
+  revisePreviewUrl: aiRevisePreviewUrl,
+  flyerName: aiFlyerName,
+  selectedCategoryId: aiSelectedCategoryId,
+  prompt: aiPrompt,
+  referenceAttachments: aiReferenceAttachments,
+  referenceCount: aiReferenceCount,
+  library: aiReferenceLibrary,
+  providerLabel: aiProviderLabel,
+  canSubmit: canSubmitAiFlyer,
+  canAttachMore: canAttachAiReferences,
+  openModal: openAiCreateModal,
+  openReviseModal: openAiReviseModal,
+  closeModal: closeAiCreateModal,
+  submitCreate: submitAiFlyerCreate,
+  addReferenceFiles: addAiReferenceFiles,
+  removeReferenceAttachment: removeAiReferenceAttachment
+} = useCreateAiFlyerModal({
+  aiFlyerApiKeyConfigured,
+  aiFlyerProvider,
+  libraryFlyers: flyers,
+  onCreated: async (flyer) => {
+    await loadAll({ force: true })
+    openFlyerPreview(flyer)
+  },
+  onRevised: async (flyer) => {
+    await loadAll({ force: true })
+    openFlyerPreview(flyer)
+  }
+})
+
+function canReviseFlyer(flyer: FlyerGroupItem) {
+  return canShowAiFlyerRevise.value && canReviseAiFlyer(flyer)
+}
+
+function reviseFlyer(flyer: FlyerGroupItem) {
+  if (!canReviseFlyer(flyer)) return
+  closeFlyerPreview()
+  openAiReviseModal(flyer)
+}
+
+function revisePreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  reviseFlyer(flyer)
+}
+
+function printPreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  printFlyer(flyer)
+}
+
+function sharePreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  openShare(flyer)
+}
+
+function deletePreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  requestDeleteFlyer(flyer)
+}
+
+const canRevisePreviewFlyer = computed(() => {
+  const flyer = previewFlyer.value
+  if (!flyer) return false
+  return canReviseFlyer(flyer)
+})
+
+const canSharePreviewFlyer = computed(() => {
+  const flyer = previewFlyer.value
+  if (!flyer) return false
+  return canShareFlyerRow(flyer)
+})
+
+const canPrintPreviewFlyer = computed(() => {
+  const flyer = previewFlyer.value
+  if (!flyer) return false
+  return canPrintFlyer(flyer)
+})
+
+const previewFlyerPendingApproval = computed(
+  () =>
+    approvalUiEnabled.value &&
+    previewFlyer.value?.approvalStatus === AI_FLYER_APPROVAL_PENDING
+)
+
+const canEditAePreviewFlyer = computed(() => {
+  const flyer = previewFlyer.value
+  if (!flyer || !canEditFlyers.value) return false
+  return isFlyerAeEditableMime(flyer.contentType || '')
+})
+
+const canHistoryPreviewFlyer = computed(
+  () => canEditAePreviewFlyer.value && Boolean(previewFlyer.value?.aeRevisions?.length)
+)
+
+function editAePreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  closeFlyerPreview()
+  openAeEditor(flyer)
+}
+
+function historyPreviewFlyer() {
+  const flyer = previewFlyer.value
+  if (!flyer) return
+  closeFlyerPreview()
+  openHistory(flyer)
+}
 
 watch(
   [flyersFlagLoaded, allowTenantMarketingFlyers],
@@ -109,15 +301,22 @@ watch(
       void router.replace('/tenant/dashboard')
       return
     }
-    void loadAll()
+    // Always refetch — approve/reject/create on other pages invalidate the payload cache,
+    // but SPA navigation must not reuse a stale in-memory list.
+    void loadAll({ force: true })
   },
   { immediate: true }
 )
+
+onActivated(() => {
+  if (!flyersFlagLoaded.value || allowTenantMarketingFlyers.value !== true) return
+  void loadAll({ force: true })
+})
 </script>
 
 <template>
   <div v-if="canUseMarketingFlyers" class="mx-auto w-full min-w-0 max-w-6xl space-y-6 sm:space-y-8">
-    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
       <div class="min-w-0 space-y-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Content</p>
         <h1 class="text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl lg:text-3xl">
@@ -127,28 +326,19 @@ watch(
           Upload flyers and group them with your existing Template categories.
         </p>
       </div>
-      <div v-if="canReadFlyers" class="flex flex-wrap items-center gap-2">
-        <NuxtLink
-          :to="categoriesManagePath"
-          class="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 shadow-sm hover:bg-zinc-50"
-        >
-          Manage categories
-        </NuxtLink>
-        <button
-          v-if="canAddFlyers"
-          type="button"
-          class="inline-flex items-center justify-center rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="uploadPending"
-          @click="openAddModal"
-        >
-          Add flyer
-        </button>
-        <TenantRefreshIconButton
-          label="Refresh flyers"
-          :pending="pending"
-          @click="() => loadAll({ force: true })"
-        />
-      </div>
+      <TenantFlyersPageHeaderActions
+        v-if="canReadFlyers"
+        :categories-path="categoriesManagePath"
+        :show-ai-create="canShowAiFlyerCreate"
+        :show-add="canAddFlyers"
+        :show-approvals="approvalUiEnabled && canApproveFlyers"
+        :approvals-badge-label="pendingApprovalsBadgeLabel"
+        :create-disabled="uploadPending || aiCreatePending"
+        :refresh-pending="pending"
+        @ai-create="openAiCreateModal"
+        @add="openAddModal"
+        @refresh="loadAll({ force: true })"
+      />
     </header>
 
     <div
@@ -212,16 +402,22 @@ watch(
             <span class="text-xs text-zinc-400">{{ group.items.length }}</span>
           </div>
           <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <li v-for="flyer in group.items" :key="flyer.id">
+            <li v-for="flyer in group.items" :key="flyer.id" class="flex">
               <TenantFlyerCard
                 :flyer="flyer"
                 :can-delete="canDeleteFlyers"
                 :can-edit-ae="canEditFlyers"
+                :can-revise="canReviseFlyer(flyer)"
+                :can-print="canPrintFlyer(flyer)"
+                :can-share="canShareFlyerRow(flyer)"
+                :show-approval-badge="approvalUiEnabled"
                 @edit-ae="openAeEditor(flyer)"
                 @history="openHistory(flyer)"
                 @print="printFlyer(flyer)"
                 @view="openFlyerPreview(flyer)"
                 @delete="requestDeleteFlyer(flyer)"
+                @revise="reviseFlyer(flyer)"
+                @share="openShare(flyer)"
                 @filter-category="setCategoryFilter"
               />
             </li>
@@ -250,9 +446,71 @@ watch(
       @submit="submitFlyerUpload"
     />
 
+    <TenantCreateAiFlyerModal
+      :open="aiCreateOpen"
+      :is-revise-mode="aiIsReviseMode"
+      :revise-preview-url="aiRevisePreviewUrl"
+      :flyer-name="aiFlyerName"
+      :selected-category-id="aiSelectedCategoryId"
+      :prompt="aiPrompt"
+      :reference-attachments="aiReferenceAttachments"
+      :library-refs="aiReferenceLibrary.selected.value"
+      :reference-count="aiReferenceCount"
+      :category-assign-options="categoryAssignOptions"
+      :categories-manage-path="categoriesManagePath"
+      :has-categories="categories.length > 0"
+      :provider-label="aiProviderLabel"
+      :api-key-configured="aiFlyerApiKeyConfigured"
+      :can-submit="canSubmitAiFlyer"
+      :can-attach-more="canAttachAiReferences"
+      :pending="aiCreatePending"
+      :form-error="aiCreateFormError"
+      :can-configure-brand="canConfigureAiFlyerBrand"
+      @close="closeAiCreateModal"
+      @brand-settings="aiBrandSettings.openSettings"
+      @update:flyer-name="aiFlyerName = $event"
+      @update:selected-category-id="aiSelectedCategoryId = $event"
+      @update:prompt="aiPrompt = $event"
+      @reference-files="addAiReferenceFiles"
+      @remove-reference="removeAiReferenceAttachment"
+      @remove-library-reference="aiReferenceLibrary.remove"
+      @pick-library="aiReferenceLibrary.openPicker"
+      @submit="submitAiFlyerCreate"
+    />
+
+    <TenantAiFlyerLibraryReferencePicker
+      v-model:search-query="aiReferenceLibrary.searchQuery.value"
+      :open="aiReferenceLibrary.pickerOpen.value"
+      :options="aiReferenceLibrary.filtered.value"
+      :has-any="aiReferenceLibrary.available.value.length > 0"
+      :draft-ids="aiReferenceLibrary.draftIds.value"
+      :remaining="aiReferenceLibrary.draftRemaining.value"
+      @toggle="aiReferenceLibrary.toggleDraft"
+      @confirm="aiReferenceLibrary.confirmPicker"
+      @close="aiReferenceLibrary.closePicker"
+    />
+
+    <TenantAiFlyerBrandSettingsModal
+      :open="aiBrandSettings.open.value"
+      :form="aiBrandSettings.form"
+      :loading="aiBrandSettings.loading.value"
+      :has-loaded-once="aiBrandSettings.hasLoadedOnce.value"
+      :saving="aiBrandSettings.saving.value"
+      :can-save="aiBrandSettings.canSave.value"
+      :error="aiBrandSettings.error.value"
+      @close="aiBrandSettings.close"
+      @save="aiBrandSettings.save"
+    />
+
     <TenantFlyerUploadLoader
       :open="uploadPending"
       :flyer-name="uploadingFlyerName"
+    />
+
+    <TenantAiFlyerGenerateLoader
+      :open="aiCreatePending"
+      :flyer-name="aiFlyerName"
+      :is-revise-mode="aiIsReviseMode"
     />
 
     <TenantFlyerPreviewModal
@@ -260,8 +518,58 @@ watch(
       :flyer="previewFlyer"
       :file-url="previewFileUrl"
       :file-url-is-pdf="previewFileIsPdf"
+      :can-revise="canRevisePreviewFlyer"
+      :can-share="canSharePreviewFlyer"
+      :can-delete="canDeleteFlyers"
+      :can-print="canPrintPreviewFlyer"
+      :can-edit-ae="canEditAePreviewFlyer"
+      :can-history="canHistoryPreviewFlyer"
+      :pending-approval="previewFlyerPendingApproval"
       @close="closeFlyerPreview"
-      @print="previewFlyer && printFlyer(previewFlyer)"
+      @edit-ae="editAePreviewFlyer"
+      @history="historyPreviewFlyer"
+      @revise="revisePreviewFlyer"
+      @share="sharePreviewFlyer"
+      @print="printPreviewFlyer"
+      @delete="deletePreviewFlyer"
+    />
+
+    <TenantShareFlyerModal
+      :open="shareOpen"
+      :flyer-name="shareFlyer?.name || ''"
+      :flyer-image-url="shareFlyer?.imageUrl"
+      :contacts="shareContacts"
+      :filtered-contacts="shareFilteredContacts"
+      :selected-count="shareSelectedCount"
+      :has-selection="shareHasSelection"
+      :mode="shareMode"
+      :filtered-lists="shareFilteredLists"
+      :selected-list-count="shareSelectedListCount"
+      :is-list-selected="isShareListSelected"
+      :search-query="shareSearchQuery"
+      :pending-load="sharePendingLoad"
+      :pending-send="sharePendingSend"
+      :load-error="shareLoadError"
+      :is-selected="isShareContactSelected"
+      @close="closeShare"
+      @send="sendShare"
+      @refresh="refreshShareContacts"
+      @update:search-query="shareSearchQuery = $event"
+      @toggle="toggleShareContact"
+      @toggle-list="toggleShareList"
+      @update:mode="setShareMode"
+    />
+
+    <TenantFlyerShareSendingLoader
+      :open="sharePendingSend"
+      :flyer-name="shareFlyer?.name || ''"
+      :summary="flyerShareSendingSummary(shareSelectedCount, shareSelectedListCount)"
+    />
+
+    <TenantFlyerShareResultModal
+      :result="shareResult"
+      @close="dismissShareResult"
+      @retry="retryShare"
     />
 
     <TenantFlyerPrintPreviewModal

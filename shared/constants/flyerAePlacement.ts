@@ -2,8 +2,18 @@
 export const FLYER_AE_FIELD_NAME = 'name' as const
 export const FLYER_AE_FIELD_PHONE = 'phone' as const
 export const FLYER_AE_FIELD_EMAIL = 'email' as const
+/** Loan originator NMLS id — offered on retail (LO) tenants only. */
+export const FLYER_AE_FIELD_NMLS = 'nmls' as const
 
 export const FLYER_AE_FIELDS = [
+  FLYER_AE_FIELD_NAME,
+  FLYER_AE_FIELD_PHONE,
+  FLYER_AE_FIELD_EMAIL,
+  FLYER_AE_FIELD_NMLS
+] as const
+
+/** Fields offered on wholesale (AE) tenants. */
+export const FLYER_AE_WHOLESALE_FIELDS = [
   FLYER_AE_FIELD_NAME,
   FLYER_AE_FIELD_PHONE,
   FLYER_AE_FIELD_EMAIL
@@ -14,14 +24,16 @@ export type FlyerAeField = (typeof FLYER_AE_FIELDS)[number]
 export const FLYER_AE_FIELD_LABELS: Record<FlyerAeField, string> = {
   [FLYER_AE_FIELD_NAME]: 'AE name',
   [FLYER_AE_FIELD_PHONE]: 'Contact number',
-  [FLYER_AE_FIELD_EMAIL]: 'Email'
+  [FLYER_AE_FIELD_EMAIL]: 'Email',
+  [FLYER_AE_FIELD_NMLS]: 'NMLS #'
 }
 
 /** Sample text shown in the editor only (never real user data). */
 export const FLYER_AE_FIELD_SAMPLES: Record<FlyerAeField, string> = {
   [FLYER_AE_FIELD_NAME]: 'Jane Doe',
   [FLYER_AE_FIELD_PHONE]: '(555) 123-4567',
-  [FLYER_AE_FIELD_EMAIL]: 'jane.doe@example.com'
+  [FLYER_AE_FIELD_EMAIL]: 'jane.doe@example.com',
+  [FLYER_AE_FIELD_NMLS]: 'NMLS #123456'
 }
 
 export const FLYER_AE_ALIGN_LEFT = 'left' as const

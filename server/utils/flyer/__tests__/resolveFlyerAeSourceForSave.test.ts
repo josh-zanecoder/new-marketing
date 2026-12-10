@@ -11,12 +11,12 @@ const auth = {
   tenantUserLastName: 'Myself',
   tenantUserPhone: '555-0000',
   handoffAes: [
-    { email: 'dana@acme.com', name: 'Dana Lee', phone: '5550101234' },
-    { email: 'sam@acme.com', name: '', phone: '' }
+    { email: 'dana@acme.com', name: 'Dana Lee', phone: '5550101234', nmls: '' },
+    { email: 'sam@acme.com', name: '', phone: '', nmls: '' }
   ]
 }
 
-const empty = { name: '', phone: '', email: '' }
+const empty = { name: '', phone: '', email: '', nmls: '' }
 
 describe('resolveFlyerAeSourceForSave', () => {
   it('stores "whoever prints it" without values', () => {
@@ -33,14 +33,14 @@ describe('resolveFlyerAeSourceForSave', () => {
     ).toEqual({
       source: 'ae',
       aeEmail: 'dana@acme.com',
-      values: { name: 'Dana Lee', phone: '(555) 010-1234', email: 'dana@acme.com' }
+      values: { name: 'Dana Lee', phone: '(555) 010-1234', email: 'dana@acme.com', nmls: '' }
     })
   })
 
   it('derives the name from the email when the handoff entry has none', () => {
     expect(
       resolveFlyerAeSourceForSave({ auth, request: { source: 'ae', aeEmail: 'sam@acme.com' } })
-    ).toEqual({ source: 'ae', aeEmail: 'sam@acme.com', values: { name: 'Sam', phone: '', email: 'sam@acme.com' } })
+    ).toEqual({ source: 'ae', aeEmail: 'sam@acme.com', values: { name: 'Sam', phone: '', email: 'sam@acme.com', nmls: '' } })
   })
 
   it('rejects an AE outside the handoff list with 404', () => {
@@ -50,7 +50,7 @@ describe('resolveFlyerAeSourceForSave', () => {
   })
 
   it('keeps typed values as given', () => {
-    const values = { name: 'Pat', phone: '', email: 'pat@acme.com' }
+    const values = { name: 'Pat', phone: '', email: 'pat@acme.com', nmls: '' }
     expect(resolveFlyerAeSourceForSave({ auth, request: { source: 'manual', values } })).toEqual({
       source: 'manual',
       aeEmail: '',

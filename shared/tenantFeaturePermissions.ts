@@ -19,6 +19,11 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantLendingQbStatus',
   'allowTenantCtaClickTracking',
   'allowTenantMarketingFlyers',
+  'allowTenantShareFlyers',
+  'allowTenantAiFlyers',
+  'allowTenantRequireAiFlyerApproval',
+  'allowTenantAiFlyerBrandOverride',
+  'allowTenantRetailFlyerContact',
   'allowTenantStatusCampaignRules',
   'allowTenantTracking',
   'allowTenantCustomMarketing',
@@ -241,6 +246,56 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-marketing-flyers'
   },
   {
+    key: 'allowTenantShareFlyers',
+    code: 'flyers:share-contacts',
+    label: 'Share flyers with contacts',
+    description:
+      'Lets the tenant email Marketing Flyers to selected contacts (uses the default campaign sender). Users still need marketing:flyers:share. When AI approval is required, only approved flyers can be shared.',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-share-flyers'
+  },
+  {
+    key: 'allowTenantAiFlyers',
+    code: 'flyers:ai-create',
+    label: 'Create flyers with AI',
+    description:
+      'Lets the tenant create Marketing Flyers with AI (OpenAI, Anthropic, or Gemini). Configure provider, API key, and brand on the AI Flyers tab (key stored encrypted with KMS).',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-ai-flyers'
+  },
+  {
+    key: 'allowTenantRequireAiFlyerApproval',
+    code: 'flyers:ai-approval',
+    label: 'Require AI flyer approval before print',
+    description:
+      'AI-created and AI-revised flyers start as pending until someone with marketing:flyers:approve (or OM/Marketing when CRM codes are omitted) approves them. Uploads are unchanged.',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-require-ai-flyer-approval'
+  },
+  {
+    key: 'allowTenantAiFlyerBrandOverride',
+    code: 'flyers:ai-brand-override',
+    label: 'Tenant can edit AI flyer brand',
+    description:
+      'Shows a settings icon in Create with AI so tenant users with marketing:flyers:ai-config can override the brand name, logo, fonts, colors, color notes, and compliance wording. Provider, model, and API key stay superadmin-only.',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-ai-flyer-brand-override'
+  },
+  {
+    key: 'allowTenantRetailFlyerContact',
+    code: 'flyers:retail-lo-contact',
+    label: 'Retail lender (LO flyer contact info)',
+    description:
+      'On: this tenant is a retail lender — flyer contact info is the loan officer ("Add LO info", LO name, NMLS #) and Retail sends the LOs each user may print for. Off (default): wholesale — flyer contact info is the AE ("Add AE info").',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-retail-flyer-contact'
+  },
+  {
     key: 'allowTenantStatusCampaignRules',
     code: 'campaigns:status-rules',
     label: 'Status-based campaign triggers',
@@ -328,6 +383,11 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantLendingQbStatus: false,
     allowTenantCtaClickTracking: false,
     allowTenantMarketingFlyers: false,
+    allowTenantShareFlyers: false,
+    allowTenantAiFlyers: false,
+    allowTenantRequireAiFlyerApproval: false,
+    allowTenantAiFlyerBrandOverride: false,
+    allowTenantRetailFlyerContact: false,
     allowTenantStatusCampaignRules: false,
     // Default ON — Tracking was always available before this flag existed.
     allowTenantTracking: true,

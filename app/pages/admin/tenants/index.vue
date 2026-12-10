@@ -453,6 +453,15 @@ async function fetchTenants() {
         allowTenantImages?: boolean
         allowTenantAddContactType?: boolean
         allowTenantMarketingFlyers?: boolean
+        allowTenantShareFlyers?: boolean
+        allowTenantAiFlyers?: boolean
+        allowTenantRequireAiFlyerApproval?: boolean
+        allowTenantRetailFlyerContact?: boolean
+        allowTenantAiFlyerBrandOverride?: boolean
+        aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
+        aiFlyerModel?: string | null
+        aiFlyerApiKeyConfigured?: boolean
+        aiFlyerApiKeyPrefix?: string | null
         allowTenantStatusCampaignRules?: boolean
         allowTenantTracking?: boolean
         allowTenantCustomMarketing?: boolean
@@ -507,6 +516,20 @@ async function fetchTenants() {
       allowTenantImages: t.allowTenantImages === true,
       allowTenantAddContactType: t.allowTenantAddContactType === true,
       allowTenantMarketingFlyers: t.allowTenantMarketingFlyers === true,
+      allowTenantShareFlyers: t.allowTenantShareFlyers === true,
+      allowTenantAiFlyers: t.allowTenantAiFlyers === true,
+      allowTenantRequireAiFlyerApproval: t.allowTenantRequireAiFlyerApproval === true,
+      allowTenantRetailFlyerContact: t.allowTenantRetailFlyerContact === true,
+      allowTenantAiFlyerBrandOverride: t.allowTenantAiFlyerBrandOverride === true,
+      aiFlyerProvider:
+        t.aiFlyerProvider === 'openai' ||
+        t.aiFlyerProvider === 'anthropic' ||
+        t.aiFlyerProvider === 'gemini'
+          ? t.aiFlyerProvider
+          : null,
+      aiFlyerModel: typeof t.aiFlyerModel === 'string' ? t.aiFlyerModel : null,
+      aiFlyerApiKeyConfigured: Boolean(t.aiFlyerApiKeyConfigured),
+      aiFlyerApiKeyPrefix: t.aiFlyerApiKeyPrefix ?? null,
       allowTenantStatusCampaignRules: t.allowTenantStatusCampaignRules === true,
       allowTenantTracking: t.allowTenantTracking !== false,
       allowTenantCustomMarketing: t.allowTenantCustomMarketing !== false,

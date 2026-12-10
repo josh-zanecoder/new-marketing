@@ -22,6 +22,15 @@ export type TenantFlyerRow = {
   aeSource?: FlyerAeSource
   aeCurrentRevision?: number
   aeRevisions?: FlyerAeRevisionSummary[]
+  /** `upload` (default) or `ai`. */
+  source?: 'upload' | 'ai'
+  approvalStatus?: 'pending_approval' | 'approved' | 'rejected'
+  approvalSubmittedAt?: string | null
+  approvalReviewedAt?: string | null
+  approvalReviewedBy?: string
+  approvalRejectionReason?: string
+  approvalNotes?: string
+  canApprove?: boolean
   createdAt?: string | null
   updatedAt?: string | null
 }
@@ -92,6 +101,45 @@ export function useFlyerApi() {
       tenantFetchInit({ timeout: 60000 })
     )
   }
+
+  async function fetchPendingFlyerApprovals() {
+    return $fetch<{ flyers: TenantFlyerRow[] }>(
+      '/api/v1/tenant/flyers/approvals',
+      tenantFetchInit()
+    )
+  }
+
+  async function approveFlyer(flyerId: string, notes = '') {
+    return $fetch<{ ok: boolean; flyer: TenantFlyerRow }>(
+      `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/approve`,
+      tenantFetchInit({ method: 'POST', body: { notes } })
+    )
+  }
+
+  async function rejectFlyer(flyerId: string, reason: string) {
+    return $fetch<{ ok: boolean; flyer: TenantFlyerRow }>(
+      `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/reject`,
+      tenantFetchInit({ method: 'POST', body: { reason } })
+    )
+  }
+
+  async function saveFlyerApprovalNotes(flyerId: string, notes: string) {
+    return $fetch<{ ok: boolean; flyer: TenantFlyerRow }>(
+      `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/approval-notes`,
+      tenantFetchInit({ method: 'POST', body: { notes } })
+    )
+  }
+
+  async function shareFlyerToContacts(
+    flyerId: string,
+    body: { contactIds: string[]; recipientListIds?: string[]; subject?: string }
+  ) {
+    return $fetch<{ ok: boolean; sent: number; failed: number; errors: string[] }>(
+      `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/share`,
+      tenantFetchInit({ method: 'POST', body, timeout: 120000 })
+    )
+  }
+
   return {
     fetchFlyers,
     createFlyer,
@@ -99,6 +147,11 @@ export function useFlyerApi() {
     saveAePlacements,
     setAeCurrentRevision,
     fetchAeVersion,
-    fetchAeDirectory
+    fetchAeDirectory,
+    fetchPendingFlyerApprovals,
+    approveFlyer,
+    rejectFlyer,
+    saveFlyerApprovalNotes,
+    shareFlyerToContacts
   }
 }

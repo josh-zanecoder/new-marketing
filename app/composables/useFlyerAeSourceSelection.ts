@@ -30,6 +30,7 @@ export function useFlyerAeSourceSelection(options: {
   initial: () => FlyerAeSource | undefined
 }) {
   const directory = useFlyerAeDirectory()
+  const { contactCopy } = useFlyerContactCopy()
 
   const source = ref<FlyerAePrintSource>(defaultFlyerAeSource().source)
   const search = ref('')
@@ -57,8 +58,8 @@ export function useFlyerAeSourceSelection(options: {
   const blockedHint = computed(() => {
     if (request.value) return ''
     return source.value === FLYER_AE_PRINT_SOURCE_AE
-      ? FLYER_AE_PRINT_PICK_AE_HINT
-      : FLYER_AE_PRINT_MANUAL_EMPTY_HINT
+      ? contactCopy(FLYER_AE_PRINT_PICK_AE_HINT)
+      : contactCopy(FLYER_AE_PRINT_MANUAL_EMPTY_HINT)
   })
 
   function reset() {

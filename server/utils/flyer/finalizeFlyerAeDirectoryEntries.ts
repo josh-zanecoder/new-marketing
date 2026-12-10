@@ -12,7 +12,8 @@ function finalizeEntry(entry: FlyerAeDirectoryEntry): FlyerAeDirectoryEntry {
   return {
     email,
     name: usableName({ ...entry, email }) || flyerAeDisplayNameFromEmail(email) || email,
-    phone: entry.phone.trim()
+    phone: entry.phone.trim(),
+    nmls: entry.nmls.trim()
   }
 }
 

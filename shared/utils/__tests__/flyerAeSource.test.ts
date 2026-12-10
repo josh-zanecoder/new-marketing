@@ -6,7 +6,7 @@ import {
   normalizeStoredFlyerAeSource
 } from '../flyerAeSource'
 
-const values = { name: 'Dana Lee', phone: '555-0101', email: 'dana@acme.com' }
+const values = { name: 'Dana Lee', phone: '555-0101', email: 'dana@acme.com', nmls: '' }
 
 describe('normalizeStoredFlyerAeSource', () => {
   it('defaults missing / unknown sources to "whoever prints it"', () => {
@@ -37,7 +37,7 @@ describe('describeFlyerAeSource', () => {
     expect(describeFlyerAeSource(defaultFlyerAeSource())).toBe('Whoever prints it')
     expect(describeFlyerAeSource({ source: 'ae', aeEmail: 'dana@acme.com', values })).toBe('Dana Lee')
     expect(
-      describeFlyerAeSource({ source: 'manual', aeEmail: '', values: { name: '', phone: '1', email: '' } })
+      describeFlyerAeSource({ source: 'manual', aeEmail: '', values: { name: '', phone: '1', email: '', nmls: '' } })
     ).toBe('Type it in')
   })
 })

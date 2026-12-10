@@ -9,6 +9,7 @@ import { parseAllowTenantEditSender } from "~~/shared/allowTenantEditSender";
 import { parseAllowTenantLoRecipientLists } from "~~/shared/allowTenantLoRecipientLists";
 import { parseAllowTenantTemplateApproval } from "~~/shared/allowTenantTemplateApproval";
 import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
+import { parseAllowTenantRequireAiFlyerApproval } from "~~/shared/allowTenantRequireAiFlyerApproval";
 
 export const ADMIN_ROLE = "admin" as const;
 export const TENANT_ROLE = "tenant" as const;
@@ -31,6 +32,8 @@ export type TenantApiKeyAuthContext = {
   tenantUserFirstName?: string;
   tenantUserLastName?: string;
   tenantUserPhone?: string;
+  /** Launcher's NMLS id from the handoff (Retail LOs) — flyer NMLS field. */
+  tenantUserNmls?: string;
   /** Tenant role display name for templates / UI (not Marketing `role: 'tenant'`). */
   tenantUserRole?: string;
   /** Permission codes from the user's active CRM role (handoff sessions only). */
@@ -57,6 +60,10 @@ export type TenantApiKeyAuthContext = {
    * Missing/false → classic templates (no approval required).
    */
   allowTenantTemplateApproval?: true;
+  /**
+   * Registry feature flag. When true, AI flyers require approval before print.
+   */
+  allowTenantRequireAiFlyerApproval?: true;
 };
 
 /** Firebase session for a tenant or client user (registry row resolved). */
@@ -265,6 +272,8 @@ export async function findRegistryTenantByDbName(
   allowTenantLoRecipientLists: boolean;
   /** When true, email template approval workflow is enabled. */
   allowTenantTemplateApproval: boolean;
+  /** When true, AI flyers require approval before print. */
+  allowTenantRequireAiFlyerApproval: boolean;
   /** When true, campaign buttons are tagged and clicks are recorded per button. */
   allowTenantCtaClickTracking: boolean;
 } | null> {
@@ -286,6 +295,7 @@ export async function findRegistryTenantByDbName(
           allowTenantEditSender?: unknown;
           allowTenantLoRecipientLists?: unknown;
           allowTenantTemplateApproval?: unknown;
+          allowTenantRequireAiFlyerApproval?: unknown;
           allowTenantCtaClickTracking?: unknown;
         } | null,
     );
@@ -306,6 +316,7 @@ export async function findRegistryTenantByDbName(
     allowTenantEditSender: boolean;
     allowTenantLoRecipientLists: boolean;
     allowTenantTemplateApproval: boolean;
+    allowTenantRequireAiFlyerApproval: boolean;
     allowTenantCtaClickTracking: boolean;
   } = {
     tenantName: doc.name,
@@ -320,6 +331,9 @@ export async function findRegistryTenantByDbName(
     ),
     allowTenantTemplateApproval: parseAllowTenantTemplateApproval(
       doc.allowTenantTemplateApproval,
+    ),
+    allowTenantRequireAiFlyerApproval: parseAllowTenantRequireAiFlyerApproval(
+      doc.allowTenantRequireAiFlyerApproval,
     ),
     allowTenantCtaClickTracking: parseAllowTenantCtaClickTracking(
       doc.allowTenantCtaClickTracking,
@@ -343,6 +357,7 @@ export async function findRegistryTenantByApiKey(
   crmAppUrl?: string;
   allowTenantLoRecipientLists: boolean;
   allowTenantTemplateApproval: boolean;
+  allowTenantRequireAiFlyerApproval: boolean;
 } | null> {
   const hash = hashTenantApiKey(apiKey);
   const doc = await registryConn
@@ -357,6 +372,7 @@ export async function findRegistryTenantByApiKey(
           crmAppUrl?: string;
           allowTenantLoRecipientLists?: unknown;
           allowTenantTemplateApproval?: unknown;
+          allowTenantRequireAiFlyerApproval?: unknown;
         } | null,
     );
   if (!doc?.name || !doc?.dbName) return null;
@@ -367,6 +383,7 @@ export async function findRegistryTenantByApiKey(
     crmAppUrl?: string;
     allowTenantLoRecipientLists: boolean;
     allowTenantTemplateApproval: boolean;
+    allowTenantRequireAiFlyerApproval: boolean;
   } = {
     tenantName: doc.name,
     dbName: doc.dbName,
@@ -375,6 +392,9 @@ export async function findRegistryTenantByApiKey(
     ),
     allowTenantTemplateApproval: parseAllowTenantTemplateApproval(
       doc.allowTenantTemplateApproval,
+    ),
+    allowTenantRequireAiFlyerApproval: parseAllowTenantRequireAiFlyerApproval(
+      doc.allowTenantRequireAiFlyerApproval,
     ),
   };
   if (typeof doc.tenantId === "string" && doc.tenantId) {

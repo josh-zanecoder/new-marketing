@@ -38,7 +38,7 @@ describe('handoff `aes` claim', () => {
       crmHandoffToken({ aes: [['hans@mortdash.com', 'Hans Archer', '(639) 936-0320']] })
     )
     expect(parsed.aes).toEqual([
-      { email: 'hans@mortdash.com', name: 'Hans Archer', phone: '(639) 936-0320' }
+      { email: 'hans@mortdash.com', name: 'Hans Archer', phone: '(639) 936-0320', nmls: '' }
     ])
   })
 
@@ -53,10 +53,10 @@ describe('handoff `aes` claim', () => {
       tenantId: 'tenant-1',
       clientKeyHash,
       maxAgeSec: 60,
-      handoffAes: [{ email: 'hans@mortdash.com', name: 'Hans Archer', phone: '' }]
+      handoffAes: [{ email: 'hans@mortdash.com', name: 'Hans Archer', phone: '', nmls: '' }]
     })
     expect(verifyMarketingTenantBrowserSession(session, clientKeyHash, 'acme').handoffAes).toEqual([
-      { email: 'hans@mortdash.com', name: 'Hans Archer', phone: '' }
+      { email: 'hans@mortdash.com', name: 'Hans Archer', phone: '', nmls: '' }
     ])
   })
 
@@ -69,5 +69,25 @@ describe('handoff `aes` claim', () => {
       maxAgeSec: 60
     })
     expect(verifyMarketingTenantBrowserSession(session, clientKeyHash, 'acme').handoffAes).toBeUndefined()
+  })
+})
+
+describe('handoff `nmls` claim', () => {
+  it('is parsed from the CRM handoff JWT and capped', () => {
+    expect(parseMarketingHandoffToken(crmHandoffToken({ nmls: ' 123456 ' })).nmls).toBe('123456')
+    expect(parseMarketingHandoffToken(crmHandoffToken({ nmls: '9'.repeat(40) })).nmls).toHaveLength(20)
+    expect(parseMarketingHandoffToken(crmHandoffToken({})).nmls).toBeUndefined()
+  })
+
+  it('survives the browser session cookie as tenantUserNmls', () => {
+    const clientKeyHash = hashTenantApiKey(API_KEY)
+    const session = signMarketingTenantBrowserSession({
+      dbName: 'acme',
+      tenantId: 'tenant-1',
+      clientKeyHash,
+      maxAgeSec: 60,
+      handoffNmls: '123456'
+    })
+    expect(verifyMarketingTenantBrowserSession(session, clientKeyHash, 'acme').tenantUserNmls).toBe('123456')
   })
 })

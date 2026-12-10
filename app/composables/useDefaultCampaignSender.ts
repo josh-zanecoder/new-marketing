@@ -13,6 +13,10 @@ import {
   resolveMarketingAudienceAccess,
   type MarketingAudienceAccess
 } from '~~/shared/marketingAudienceAccess'
+import {
+  parseAiFlyerProvider,
+  type AiFlyerProvider
+} from '~~/shared/constants/aiFlyerProvider'
 
 export type TenantMeSessionUser = {
   email?: string
@@ -34,6 +38,13 @@ export type TenantMeCampaignSender = {
   allowTenantImages?: boolean
   allowTenantAddContactType?: boolean
   allowTenantMarketingFlyers?: boolean
+  allowTenantShareFlyers?: boolean
+  allowTenantAiFlyers?: boolean
+  allowTenantRequireAiFlyerApproval?: boolean
+  allowTenantRetailFlyerContact?: boolean
+  allowTenantAiFlyerBrandOverride?: boolean
+  aiFlyerProvider?: AiFlyerProvider | null
+  aiFlyerApiKeyConfigured?: boolean
   allowTenantStatusCampaignRules?: boolean
   allowTenantTracking?: boolean
   allowTenantCustomMarketing?: boolean
@@ -89,6 +100,20 @@ export function useDefaultCampaignSender() {
   const allowTenantAddContactType = ref(false)
   /** Superadmin gate; false hides Marketing Flyers. */
   const allowTenantMarketingFlyers = ref(false)
+  /** Superadmin gate; false hides Share flyer to contacts. */
+  const allowTenantShareFlyers = ref(false)
+  /** Superadmin gate; false hides Create with AI on Marketing Flyers. */
+  const allowTenantAiFlyers = ref(false)
+  /** Superadmin gate; false disables AI flyer approval workflow. */
+  const allowTenantRequireAiFlyerApproval = ref(false)
+  /** Superadmin setting; true = retail lender (LO flyer contact info + NMLS). */
+  const allowTenantRetailFlyerContact = ref(false)
+  /** Superadmin gate; false hides the Create with AI brand settings icon. */
+  const allowTenantAiFlyerBrandOverride = ref(false)
+  /** Selected AI flyer provider from registry (no secret). */
+  const aiFlyerProvider = ref<AiFlyerProvider | null>(null)
+  /** True when a KMS-encrypted provider key is configured. */
+  const aiFlyerApiKeyConfigured = ref(false)
   /** Superadmin gate; false hides Status Automation (status-based campaign rules). */
   const allowTenantStatusCampaignRules = ref(false)
   /** Superadmin gate; explicit false hides Tracking. Default ON. */
@@ -184,6 +209,14 @@ export function useDefaultCampaignSender() {
       allowTenantImages.value = me?.allowTenantImages === true
       allowTenantAddContactType.value = me?.allowTenantAddContactType === true
       allowTenantMarketingFlyers.value = me?.allowTenantMarketingFlyers === true
+      allowTenantShareFlyers.value = me?.allowTenantShareFlyers === true
+      allowTenantAiFlyers.value = me?.allowTenantAiFlyers === true
+      allowTenantRequireAiFlyerApproval.value =
+        me?.allowTenantRequireAiFlyerApproval === true
+      allowTenantRetailFlyerContact.value = me?.allowTenantRetailFlyerContact === true
+      allowTenantAiFlyerBrandOverride.value = me?.allowTenantAiFlyerBrandOverride === true
+      aiFlyerProvider.value = parseAiFlyerProvider(me?.aiFlyerProvider)
+      aiFlyerApiKeyConfigured.value = me?.aiFlyerApiKeyConfigured === true
       allowTenantStatusCampaignRules.value = me?.allowTenantStatusCampaignRules === true
       // Default ON when me omits the field (older payloads / existing tenants).
       allowTenantTracking.value = me?.allowTenantTracking !== false
@@ -241,6 +274,13 @@ export function useDefaultCampaignSender() {
       allowTenantImages.value = false
       allowTenantAddContactType.value = false
       allowTenantMarketingFlyers.value = false
+      allowTenantShareFlyers.value = false
+      allowTenantAiFlyers.value = false
+      allowTenantRequireAiFlyerApproval.value = false
+      allowTenantRetailFlyerContact.value = false
+      allowTenantAiFlyerBrandOverride.value = false
+      aiFlyerProvider.value = null
+      aiFlyerApiKeyConfigured.value = false
       allowTenantStatusCampaignRules.value = false
       // Keep default-ON pages visible if /me fails — don't break existing tenants.
       allowTenantTracking.value = true
@@ -280,6 +320,13 @@ export function useDefaultCampaignSender() {
     allowTenantImages,
     allowTenantAddContactType,
     allowTenantMarketingFlyers,
+    allowTenantShareFlyers,
+    allowTenantAiFlyers,
+    allowTenantRequireAiFlyerApproval,
+    allowTenantRetailFlyerContact,
+    allowTenantAiFlyerBrandOverride,
+    aiFlyerProvider,
+    aiFlyerApiKeyConfigured,
     allowTenantStatusCampaignRules,
     allowTenantTracking,
     allowTenantCustomMarketing,
