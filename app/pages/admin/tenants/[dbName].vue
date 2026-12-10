@@ -44,6 +44,15 @@
           Permissions
         </button>
         <button
+          v-if="tenant.allowTenantLoEmailSignature === true"
+          type="button"
+          class="tab-btn"
+          :class="{ 'tab-btn--active': tab === 'loEmailSignature' }"
+          @click="tab = 'loEmailSignature'"
+        >
+          LO email signature
+        </button>
+        <button
           type="button"
           class="tab-btn"
           :class="{ 'tab-btn--active': tab === aiFlyersTab }"
@@ -126,6 +135,14 @@
           @saved="applyAiFlyerConfig"
         />
       </div>
+
+      <AdminTenantLoEmailSignaturePanel
+        v-if="tenant.allowTenantLoEmailSignature === true"
+        v-show="tab === 'loEmailSignature'"
+        :db-name="tenant.dbName"
+        :model-value="tenant.loEmailSignatureHtml ?? null"
+        @saved="applyLoEmailSignatureHtml"
+      />
 
       <TenantTabsRecipientFiltersTab v-show="tab === 'filters'">
         <div
@@ -1352,6 +1369,7 @@ const TENANT_DETAIL_TABS = [
   'overview',
   'permissions',
   ADMIN_TENANT_AI_FLYERS_TAB,
+  'loEmailSignature',
   'filters',
   'dynamicVariables',
   'deletedTemplates',
@@ -1400,6 +1418,8 @@ interface TenantDetail {
   defaultCampaignSenderEmail: string | null
   defaultCampaignSenderName: string | null
   allowTenantEditSender?: boolean
+  allowTenantLoEmailSignature?: boolean
+  loEmailSignatureHtml?: string | null
   allowTenantAdvancedRecipientFiltering?: boolean
   allowTenantCtaClickTracking?: boolean
   allowTenantLendingQbStatus?: boolean
@@ -1494,6 +1514,10 @@ const tenantPermissionValue = computed(() =>
 function applyTenantPermissions(next: TenantFeaturePermissionState) {
   if (!tenant.value) return
   tenant.value = { ...tenant.value, ...next }
+  // Tab only exists while the permission is on (after save).
+  if (next.allowTenantLoEmailSignature !== true && tab.value === 'loEmailSignature') {
+    tab.value = 'permissions'
+  }
 }
 
 function applyAiFlyerConfig(next: Record<string, unknown>) {
@@ -1522,6 +1546,20 @@ function applyAiFlyerConfig(next: Record<string, unknown>) {
         : tenant.value.allowTenantAiFlyers
   }
 }
+
+function applyLoEmailSignatureHtml(html: string | null) {
+  if (!tenant.value) return
+  tenant.value = { ...tenant.value, loEmailSignatureHtml: html }
+}
+
+watch(
+  () => tenant.value?.allowTenantLoEmailSignature === true,
+  (enabled) => {
+    if (!enabled && tab.value === 'loEmailSignature') {
+      tab.value = 'permissions'
+    }
+  }
+)
 
 const filters = ref<FilterRow[]>([])
 const filtersPending = ref(false)

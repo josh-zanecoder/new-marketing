@@ -30,6 +30,7 @@ export type TenantMeCampaignSender = {
   defaultCampaignSenderName?: string
   defaultCampaignSenderEmail?: string
   allowTenantEditSender?: boolean
+  allowTenantLoEmailSignature?: boolean
   allowTenantAdvancedRecipientFiltering?: boolean
   allowTenantCtaClickTracking?: boolean
   allowTenantLendingQbStatus?: boolean
@@ -84,6 +85,8 @@ export function useDefaultCampaignSender() {
   const defaultSenderEmail = ref(DEFAULT_CAMPAIGN_SENDER_EMAIL)
   /** Superadmin gate; false preserves read-only sender UI. */
   const allowTenantEditSender = ref(false)
+  /** Superadmin gate; false skips LO email signature append at send. */
+  const allowTenantLoEmailSignature = ref(false)
   /** Superadmin gate; false keeps classic campaign recipient-list selection. */
   const allowTenantAdvancedRecipientFiltering = ref(false)
   /** Superadmin gate; false keeps a single campaign click total. */
@@ -200,6 +203,7 @@ export function useDefaultCampaignSender() {
       const me = unwrapTenantMePayload(res)
       const allow = me?.allowTenantEditSender === true
       allowTenantEditSender.value = allow
+      allowTenantLoEmailSignature.value = me?.allowTenantLoEmailSignature === true
       allowTenantAdvancedRecipientFiltering.value =
         me?.allowTenantAdvancedRecipientFiltering === true
       allowTenantCtaClickTracking.value = me?.allowTenantCtaClickTracking === true
@@ -266,6 +270,7 @@ export function useDefaultCampaignSender() {
       }
     } catch {
       allowTenantEditSender.value = false
+      allowTenantLoEmailSignature.value = false
       allowTenantAdvancedRecipientFiltering.value = false
       allowTenantCtaClickTracking.value = false
       allowTenantLendingQbStatus.value = false
@@ -312,6 +317,7 @@ export function useDefaultCampaignSender() {
     defaultSenderName,
     defaultSenderEmail,
     allowTenantEditSender,
+    allowTenantLoEmailSignature,
     allowTenantAdvancedRecipientFiltering,
     allowTenantCtaClickTracking,
     allowTenantLendingQbStatus,

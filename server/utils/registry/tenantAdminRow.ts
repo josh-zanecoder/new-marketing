@@ -9,6 +9,8 @@ import {
   type CampaignFromAddressMode
 } from '~~/shared/campaignFromAddressMode'
 import { parseAllowTenantEditSender } from '~~/shared/allowTenantEditSender'
+import { parseAllowTenantLoEmailSignature } from '~~/shared/allowTenantLoEmailSignature'
+import { parseLoEmailSignatureHtml } from '~~/shared/emailLoSignature'
 import { parseAllowTenantAdvancedRecipientFiltering } from '~~/shared/allowTenantAdvancedRecipientFiltering'
 import { parseAllowTenantCtaClickTracking } from '~~/shared/allowTenantCtaClickTracking'
 import { parseAllowTenantLendingQbStatus } from '~~/shared/allowTenantLendingQbStatus'
@@ -67,6 +69,14 @@ export function parseRegistryCampaignFromAddressMode(
 
 export function parseRegistryAllowTenantEditSender(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantEditSender(doc.allowTenantEditSender)
+}
+
+export function parseRegistryAllowTenantLoEmailSignature(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantLoEmailSignature(doc.allowTenantLoEmailSignature)
+}
+
+export function parseRegistryLoEmailSignatureHtml(doc: RegistryTenantDoc): string | null {
+  return parseLoEmailSignatureHtml(doc.loEmailSignatureHtml)
 }
 
 export function parseRegistryAllowTenantAdvancedRecipientFiltering(
@@ -465,6 +475,8 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     parseRegistryCampaignSenderFields(doc)
   const campaignFromAddressMode = parseRegistryCampaignFromAddressMode(doc)
   const allowTenantEditSender = parseRegistryAllowTenantEditSender(doc)
+  const allowTenantLoEmailSignature = parseRegistryAllowTenantLoEmailSignature(doc)
+  const loEmailSignatureHtml = parseRegistryLoEmailSignatureHtml(doc)
   const allowTenantAdvancedRecipientFiltering =
     parseRegistryAllowTenantAdvancedRecipientFiltering(doc)
   const allowTenantCtaClickTracking = parseRegistryAllowTenantCtaClickTracking(doc)
@@ -515,6 +527,8 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     defaultCampaignSenderName,
     campaignFromAddressMode,
     allowTenantEditSender,
+    allowTenantLoEmailSignature,
+    loEmailSignatureHtml,
     allowTenantAdvancedRecipientFiltering,
     allowTenantCtaClickTracking,
     allowTenantLendingQbStatus,

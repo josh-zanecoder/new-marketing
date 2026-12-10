@@ -62,6 +62,7 @@ describe('tenant feature permissions', () => {
       groups.find((group) => group.key === 'campaigns')?.permissions.map((permission) => permission.key)
     ).toEqual([
       'allowTenantEditSender',
+      'allowTenantLoEmailSignature',
       'allowTenantAdvancedRecipientFiltering',
       'allowTenantCtaClickTracking',
       'allowTenantCampaigns',
@@ -95,6 +96,7 @@ describe('tenant feature permissions', () => {
       })
     ).toEqual({
       allowTenantEditSender: true,
+      allowTenantLoEmailSignature: false,
       allowTenantAdvancedRecipientFiltering: true,
       allowTenantLoRecipientLists: false,
       allowTenantAddContactType: false,

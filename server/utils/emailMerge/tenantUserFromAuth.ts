@@ -23,6 +23,10 @@ export function tenantUserFieldsFromAuth(auth: unknown): UserMergeSnapshot | und
     const firstName = a.tenantUserFirstName || (typeof raw.firstName === 'string' ? raw.firstName : '')
     const lastName = a.tenantUserLastName || (typeof raw.lastName === 'string' ? raw.lastName : '')
     const phone = a.tenantUserPhone || (typeof raw.phone === 'string' ? raw.phone : '')
+    const nmls =
+      a.tenantUserNmls ||
+      (typeof raw.nmls === 'string' ? raw.nmls : '') ||
+      (typeof raw.tenantUserNmls === 'string' ? raw.tenantUserNmls : '')
     const crmRole =
       a.tenantUserRole
       || (typeof raw.tenantRole === 'string' ? raw.tenantRole : '')
@@ -33,12 +37,37 @@ export function tenantUserFieldsFromAuth(auth: unknown): UserMergeSnapshot | und
     if (firstName) out.firstName = firstName
     if (lastName) out.lastName = lastName
     if (phone) out.phone = phone
+    if (typeof nmls === 'string' && nmls.trim()) out.nmls = nmls.trim()
     if (crmRole && crmRole !== 'tenant') out.role = crmRole
   } else if (isFirebaseTenantAuthContext(auth) && auth.email?.trim()) {
     if (!out.email) out.email = auth.email.trim().toLowerCase()
   }
 
   return Object.keys(out).length ? out : undefined
+}
+
+/** NMLS for a From email from Retail AES / launcher handoff (when contact metadata has none). */
+export function nmlsFromHandoffLoDirectory(
+  auth: unknown,
+  email: string
+): string {
+  const emailLower = String(email ?? '')
+    .trim()
+    .toLowerCase()
+  if (!emailLower.includes('@') || !isTenantApiKeyAuthContext(auth)) return ''
+  const map = auth.handoffLoNmlsByEmail
+  if (map && typeof map === 'object') {
+    const fromMap = map[emailLower]
+    if (typeof fromMap === 'string' && fromMap.trim()) return fromMap.trim()
+  }
+  // Session user: launcher NMLS from Retail licenseNumber.
+  const selfEmail = String(auth.tenantUserEmail ?? '')
+    .trim()
+    .toLowerCase()
+  if (selfEmail && selfEmail === emailLower && auth.tenantUserNmls?.trim()) {
+    return auth.tenantUserNmls.trim()
+  }
+  return ''
 }
 
 /** Prefer session fields; fill gaps from campaign snapshot (e.g. phone saved at campaign create). */
@@ -53,6 +82,7 @@ export function mergeUserSnapshotsForEmail(
     if (!out.email && src.email) out.email = src.email
     if (!out.phone && src.phone) out.phone = src.phone
     if (!out.role && src.role) out.role = src.role
+    if (!out.nmls && src.nmls) out.nmls = src.nmls
   }
   return Object.keys(out).length ? out : undefined
 }

@@ -29,8 +29,17 @@ import {
 } from '../utils/emailMerge/composeMergeRoot'
 import {
   tenantUserFieldsFromAuth,
-  mergeUserSnapshotsForEmail
+  mergeUserSnapshotsForEmail,
+  nmlsFromHandoffLoDirectory,
+  userMergeSnapshotFromContactOwner
 } from '../utils/emailMerge/tenantUserFromAuth'
+import { findContactOwnerProfileByEmail } from '../utils/campaign/findContactOwnerProfileByEmail'
+import { parseAllowTenantLoEmailSignature } from '~~/shared/allowTenantLoEmailSignature'
+import {
+  appendLoEmailSignature,
+  buildLoEmailSignatureProfile
+} from '~~/shared/emailLoSignature'
+import { hostLoEmailSignatureImagesInHtml } from './loEmailSignatureHostedImages.service'
 import { userMergeSnapshotFromDynamicVariableFallbacks } from '../utils/emailMerge/userFieldFallbacksFromDynamicBindings'
 import {
   buildReplyToFromContactOwner,
@@ -111,6 +120,8 @@ async function resolveRegistryMeta(dbName: string): Promise<{
   campaignFromAddressMode: CampaignFromAddressMode
   allowTenantEditSender: boolean
   allowTenantCtaClickTracking: boolean
+  allowTenantLoEmailSignature: boolean
+  loEmailSignatureHtml: string | null
 }> {
   let brevoTenantTagValue = dbName
   let unsubscribeSigningSecret: string | undefined
@@ -118,6 +129,8 @@ async function resolveRegistryMeta(dbName: string): Promise<{
   let campaignFromAddressMode: CampaignFromAddressMode = 'default'
   let allowTenantEditSender = false
   let allowTenantCtaClickTracking = false
+  let allowTenantLoEmailSignature = false
+  let loEmailSignatureHtml: string | null = null
   try {
     const registry = await getRegistryConnection()
     const row = await findRegistryTenantByDbName(registry, dbName)
@@ -128,6 +141,8 @@ async function resolveRegistryMeta(dbName: string): Promise<{
     if (row?.campaignFromAddressMode) campaignFromAddressMode = row.campaignFromAddressMode
     allowTenantEditSender = row?.allowTenantEditSender === true
     allowTenantCtaClickTracking = parseAllowTenantCtaClickTracking(row?.allowTenantCtaClickTracking)
+    allowTenantLoEmailSignature = parseAllowTenantLoEmailSignature(row?.allowTenantLoEmailSignature)
+    loEmailSignatureHtml = row?.loEmailSignatureHtml ?? null
   } catch (err) {
     console.warn('[TestEmail] registry lookup failed', { dbName, err })
   }
@@ -137,7 +152,9 @@ async function resolveRegistryMeta(dbName: string): Promise<{
     crmAppUrl,
     campaignFromAddressMode,
     allowTenantEditSender,
-    allowTenantCtaClickTracking
+    allowTenantCtaClickTracking,
+    allowTenantLoEmailSignature,
+    loEmailSignatureHtml
   }
 }
 
@@ -189,6 +206,9 @@ export async function sendCampaignTestEmail(
   let campaignTag: string | undefined
   let unsubscribeContactId: string | undefined
   let savedCtaLinks: CampaignCtaLink[] | undefined
+  let useSelectedLoSender = false
+  let signatureContact: { metadata?: Record<string, unknown> } | null = null
+  let campaignMergeUserSnapshot: CampaignLean['mergeUserSnapshot'] | undefined
 
   if (campaignId) {
     if (!mongoose.isValidObjectId(campaignId)) {
@@ -217,14 +237,16 @@ export async function sendCampaignTestEmail(
     }
 
     const contact = await previewContactForSavedCampaign(conn, campaignId)
+    signatureContact = contact ?? null
     unsubscribeContactId = contact?._id ? String(contact._id) : undefined
+    campaignMergeUserSnapshot = campaign.mergeUserSnapshot
     const operatorFallback = mergeUserSnapshotsForEmail(authSnap, campaign.mergeUserSnapshot)
     const storedSender = {
       name: String(campaign.sender?.name ?? '').trim(),
       email: String(campaign.sender?.email ?? '').trim()
     }
     // Honor DB `selected` even if the registry toggle was later turned off.
-    const useSelectedLoSender = shouldUsePersistedSelectedLoSender({
+    useSelectedLoSender = shouldUsePersistedSelectedLoSender({
       senderMode: campaign.senderMode,
       senderEmail: storedSender.email
     })
@@ -292,6 +314,7 @@ export async function sendCampaignTestEmail(
         : undefined
     }
     const contact = await previewContactForDraft(conn, draft)
+    signatureContact = contact ?? null
     unsubscribeContactId = contact?._id ? String(contact._id) : undefined
     mergeRoot = composeEmailMergeRoot(contact ?? null, dynamicVariableBindings, authSnap, true)
     applyDefaultUnsubscribeMergeValue(mergeRoot, {
@@ -309,7 +332,7 @@ export async function sendCampaignTestEmail(
       registryMeta.allowTenantEditSender &&
       isSelectedCampaignSenderMode(input.senderMode) &&
       Boolean(draftSender.email.trim())
-    let useSelectedLoSender = false
+    useSelectedLoSender = false
     if (wantsSelectedLoSender) {
       if (!isRegisteredTenantAuthContext(auth)) {
         throw createError({ statusCode: 403, message: 'Missing or invalid tenant context' })
@@ -375,7 +398,7 @@ export async function sendCampaignTestEmail(
       previewRendered
     )
   )
-  const htmlRendered =
+  let htmlRendered =
     campaignTag && registryMeta.allowTenantCtaClickTracking
       ? rewriteCtaLinksForRedirect(
           htmlMerged,
@@ -388,6 +411,62 @@ export async function sendCampaignTestEmail(
           })
         )
       : htmlMerged
+
+  if (registryMeta.allowTenantLoEmailSignature) {
+    let loForSignature = useSelectedLoSender
+      ? undefined
+      : userMergeSnapshotFromContactOwner(signatureContact)
+    if (useSelectedLoSender && sender.email) {
+      const fromContacts = await findContactOwnerProfileByEmail(
+        Contact as ContactModel,
+        sender.email
+      )
+      const operatorEmail = String(authSnap?.email ?? '')
+        .trim()
+        .toLowerCase()
+      const senderEmail = sender.email.trim().toLowerCase()
+      const operatorIfSelf =
+        operatorEmail && operatorEmail === senderEmail ? authSnap : undefined
+      const campaignSnapEmail = String(campaignMergeUserSnapshot?.email ?? '')
+        .trim()
+        .toLowerCase()
+      const campaignIfSame =
+        campaignSnapEmail && campaignSnapEmail === senderEmail
+          ? campaignMergeUserSnapshot
+          : undefined
+      const handoffNmls = nmlsFromHandoffLoDirectory(auth, sender.email)
+      loForSignature = mergeUserSnapshotsForEmail(
+        fromContacts,
+        operatorIfSelf,
+        campaignIfSame,
+        variableFallback,
+        handoffNmls ? { nmls: handoffNmls } : undefined
+      )
+    } else if (!useSelectedLoSender) {
+      const handoffNmls = nmlsFromHandoffLoDirectory(auth, sender.email)
+      loForSignature = mergeUserSnapshotsForEmail(
+        loForSignature,
+        authSnap,
+        handoffNmls ? { nmls: handoffNmls } : undefined
+      )
+    }
+    const signatureProfile = buildLoEmailSignatureProfile({
+      sender,
+      lo: loForSignature
+    })
+    if (signatureProfile) {
+      htmlRendered = appendLoEmailSignature(
+        htmlRendered,
+        signatureProfile,
+        registryMeta.loEmailSignatureHtml
+      )
+      try {
+        htmlRendered = await hostLoEmailSignatureImagesInHtml(htmlRendered)
+      } catch (err) {
+        console.warn('[TestEmail] LO signature image hosting failed (Gmail needs HTTPS imgs)', err)
+      }
+    }
+  }
 
   const userForTag =
     authSnap?.email?.trim() ||

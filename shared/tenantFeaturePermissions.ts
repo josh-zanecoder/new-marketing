@@ -4,6 +4,7 @@
  */
 export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantEditSender',
+  'allowTenantLoEmailSignature',
   'allowTenantAdvancedRecipientFiltering',
   'allowTenantLoRecipientLists',
   'allowTenantAddContactType',
@@ -59,6 +60,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     group: 'campaigns',
     groupLabel: 'Campaigns',
     patchPath: 'allow-tenant-edit-sender'
+  },
+  {
+    key: 'allowTenantLoEmailSignature',
+    code: 'campaigns:lo-email-signature',
+    label: 'LO email signature',
+    description:
+      'Tenant campaign emails append an LO signature for the From sender (selected LO or contact owner).',
+    group: 'campaigns',
+    groupLabel: 'Campaigns',
+    patchPath: 'allow-tenant-lo-email-signature'
   },
   {
     key: 'allowTenantAdvancedRecipientFiltering',
@@ -368,6 +379,7 @@ export const TENANT_FEATURE_PERMISSION_DEFAULT_ON_KEYS = [
 export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionState {
   return {
     allowTenantEditSender: false,
+    allowTenantLoEmailSignature: false,
     allowTenantAdvancedRecipientFiltering: false,
     allowTenantLoRecipientLists: false,
     allowTenantAddContactType: false,

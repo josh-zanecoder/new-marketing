@@ -445,6 +445,8 @@ async function fetchTenants() {
         defaultCampaignSenderName: string | null
         campaignFromAddressMode?: 'default' | 'contact_owner'
         allowTenantEditSender?: boolean
+        allowTenantLoEmailSignature?: boolean
+        loEmailSignatureHtml?: string | null
         allowTenantAdvancedRecipientFiltering?: boolean
         allowTenantCtaClickTracking?: boolean
         allowTenantLendingQbStatus?: boolean
@@ -508,6 +510,11 @@ async function fetchTenants() {
       campaignFromAddressMode:
         t.campaignFromAddressMode === 'contact_owner' ? 'contact_owner' : 'default',
       allowTenantEditSender: t.allowTenantEditSender === true,
+      allowTenantLoEmailSignature: t.allowTenantLoEmailSignature === true,
+      loEmailSignatureHtml:
+        typeof t.loEmailSignatureHtml === 'string' && t.loEmailSignatureHtml.trim()
+          ? t.loEmailSignatureHtml
+          : null,
       allowTenantAdvancedRecipientFiltering: t.allowTenantAdvancedRecipientFiltering === true,
       allowTenantCtaClickTracking: t.allowTenantCtaClickTracking === true,
       allowTenantLendingQbStatus: t.allowTenantLendingQbStatus === true,
