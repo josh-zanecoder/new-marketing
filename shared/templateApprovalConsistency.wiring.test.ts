@@ -122,7 +122,7 @@ describe('Template approvals icon shows when the sidebar is expanded AND collaps
 
   it('collapsed: the approvals icon (inside its badge wrapper) draws item.iconPath', () => {
     const compactBranch = link.slice(
-      link.indexOf('v-if="sidebarCompact && item.to === APPROVALS_NAV_TO"'),
+      link.indexOf('v-if="sidebarCompact && sidebarNavShowsBadge(item.to)"'),
       elseSvgStart,
     )
     expect(compactBranch).toContain('<svg')
@@ -142,8 +142,9 @@ describe('Template approvals icon shows when the sidebar is expanded AND collaps
   })
 
   it('the pending-count badge exists in both modes', () => {
-    expect(link).toMatch(/v-if="showApprovalsBadge"/)
-    expect(link).toMatch(/v-if="!sidebarCompact && item\.to === APPROVALS_NAV_TO && showApprovalsBadge"/)
+    expect(link).toMatch(/v-if="sidebarNavShowsBadge\(item\.to\)"/)
+    expect(link).toMatch(/v-if="!sidebarCompact && sidebarNavShowsBadge\(item\.to\)"/)
+    expect(layout).toMatch(/to === APPROVALS_NAV_TO && showApprovalsBadge\.value/)
   })
 
   it('collapsed links keep the label as a hover tooltip', () => {
