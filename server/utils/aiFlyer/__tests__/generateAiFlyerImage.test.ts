@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { generateAiFlyerImage } from '../generateAiFlyerImage'
+import { generateOpenAiFlyerImage } from '../generateOpenAiFlyerImage'
+import { generateGeminiFlyerImage } from '../generateGeminiFlyerImage'
+import { generateAnthropicFlyerImage } from '../generateAnthropicFlyerImage'
 
 vi.mock('../generateOpenAiFlyerImage', () => ({
   generateOpenAiFlyerImage: vi.fn(async () => ({
@@ -24,11 +28,6 @@ vi.mock('../generateAnthropicFlyerImage', () => ({
     model: 'claude-sonnet-5-5'
   }))
 }))
-
-import { generateAiFlyerImage } from '../generateAiFlyerImage'
-import { generateOpenAiFlyerImage } from '../generateOpenAiFlyerImage'
-import { generateGeminiFlyerImage } from '../generateGeminiFlyerImage'
-import { generateAnthropicFlyerImage } from '../generateAnthropicFlyerImage'
 
 describe('generateAiFlyerImage', () => {
   it('routes openai / anthropic / gemini to their generators', async () => {

@@ -20,8 +20,8 @@ describe('resolveTenantAiFlyerApiKey', () => {
 
   afterEach(() => {
     resetAiFlyerSecretCipherForTests()
-    delete process.env[ENV_AI_FLYER_MASTER_KEY_HEX]
-    delete process.env[ENV_ENABLE_AI_FLYER_CONFIG_KMS]
+    Reflect.deleteProperty(process.env, ENV_AI_FLYER_MASTER_KEY_HEX)
+    Reflect.deleteProperty(process.env, ENV_ENABLE_AI_FLYER_CONFIG_KMS)
   })
 
   it('returns null when AI flyers are off', async () => {

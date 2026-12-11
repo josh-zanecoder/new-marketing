@@ -69,7 +69,6 @@ import { ensureLoEmailSignatureHostedImageUrls } from './loEmailSignatureHostedI
 import type { UserMergeSnapshot } from '~~/shared/utils/emailTemplateMerge'
 import {
   mergeUserSnapshotsForEmail,
-  nmlsFromHandoffLoDirectory,
   userMergeSnapshotFromContactOwner
 } from '../utils/emailMerge/tenantUserFromAuth'
 import { findContactOwnerProfileByEmail } from '../utils/campaign/findContactOwnerProfileByEmail'

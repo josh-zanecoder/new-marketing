@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_CONTACT_OWNER_EMAILS_IN_SESSION } from "@server/constants/contactOwnerScope.constants";
-import { HANDOFF_AE_NMLS_MAX_LENGTH } from "@server/constants/handoffAes.constants";
 import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
 import { normalizeHandoffCrmAppUrl } from "./normalizeHandoffCrmAppUrl";
 import { parseHandoffAes } from "./parseHandoffAes";

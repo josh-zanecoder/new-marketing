@@ -222,7 +222,7 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     code: 'email-builder:edit-text',
     label: 'Edit text',
     description:
-      'On Email editor / Add template, unlocks the Add panel (text, headings, buttons, rows) and inline word editing. Template Builder always includes Add blocks.',
+      'On Email editor / Add template, lets users click words in the email to change copy only — no Add panel, Sections sidebar, or style controls. Template Builder still includes full structure editing.',
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-edit-text'

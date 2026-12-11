@@ -152,12 +152,11 @@ export function useMarketingFlyersPage() {
 
   function setCategoryFilter(value: string) {
     const next = parseEmailTemplateCategoryFilterQuery(value)
-    const query = { ...route.query }
-    if (next === EMAIL_TEMPLATE_CATEGORY_FILTER_ALL) {
-      delete query[FLYER_CATEGORY_QUERY_KEY]
-    } else {
-      query[FLYER_CATEGORY_QUERY_KEY] = next
-    }
+    const { [FLYER_CATEGORY_QUERY_KEY]: _removed, ...rest } = route.query
+    const query =
+      next === EMAIL_TEMPLATE_CATEGORY_FILTER_ALL
+        ? rest
+        : { ...rest, [FLYER_CATEGORY_QUERY_KEY]: next }
     void router.replace({ query })
   }
 

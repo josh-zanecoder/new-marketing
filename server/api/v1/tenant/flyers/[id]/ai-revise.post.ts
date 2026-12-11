@@ -3,8 +3,10 @@ import { getTenantClientModels } from '@server/models/tenant/tenantClientModels'
 import type { EmailTemplateCategoryModel } from '@server/types/tenant/emailTemplateCategory.model'
 import type { FlyerModel } from '@server/types/tenant/flyer.model'
 import { getTenantConnectionFromEvent } from '@server/tenant/connection'
-import { downloadCustomMarketingObjectBuffer } from '@server/services/customMarketingImageUpload.service'
-import { deleteCustomMarketingTenantImages } from '@server/services/customMarketingImageUpload.service'
+import {
+  deleteCustomMarketingTenantImages,
+  downloadCustomMarketingObjectBuffer
+} from '@server/services/customMarketingImageUpload.service'
 import { resolveCustomMarketingTenantFolderName } from '@server/utils/customMarketing/resolveCustomMarketingTenantFolderName'
 import {
   parseOptionalCategoryId,

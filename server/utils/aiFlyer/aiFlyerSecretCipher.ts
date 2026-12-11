@@ -139,7 +139,7 @@ export function createAiFlyerSecretCipher(
           const message = error instanceof Error ? error.message : String(error)
           if (!localKey) {
             console.error('[aiFlyerKms] KMS encrypt failed', { error: message })
-            throw new Error(`AI flyer KMS encrypt failed: ${message}`)
+            throw new Error(`AI flyer KMS encrypt failed: ${message}`, { cause: error })
           }
           console.error('[aiFlyerKms] KMS encrypt failed; using local fallback', {
             error: message

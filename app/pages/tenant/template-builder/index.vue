@@ -385,6 +385,7 @@ onBeforeUnmount(() => {
         :has-unsaved-changes="isDirty"
         :can-upload-image="true"
         :can-edit-text="true"
+        :can-edit-structure="true"
         :can-resize-image="allowTenantResizeImage"
         :can-replace-image="allowTenantReplaceImage"
         @loaded-template="onLoadedTemplate"

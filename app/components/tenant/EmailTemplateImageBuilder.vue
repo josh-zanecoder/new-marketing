@@ -101,7 +101,10 @@ const TEXT_DECORATION_OPTIONS: { value: EmailTextDecoration; label: string; clas
 const props = defineProps<{
   modelValue: string
   canUploadImage: boolean
+  /** Click words in the email to change copy only (no Add / Sections / style sidebar). */
   canEditText?: boolean
+  /** Add blocks, Sections sidebar, reorder, and typography / decoration controls. */
+  canEditStructure?: boolean
   canResizeImage?: boolean
   canReplaceImage?: boolean
   sourceHtml?: string
@@ -147,10 +150,12 @@ const selectedHosted = computed(() =>
 )
 const previewDropActive = ref(false)
 const replacePickerOpen = ref(false)
-/** Blank / editable builders open on Add so Title, Paragraph, Button, rows are visible immediately. */
+/** Structure editors open on Add; text-only / image-only open on the first available panel. */
 const sidePanel = ref<'add' | 'layout' | 'email' | 'uploads'>(
-  props.canEditText ? 'add' : 'layout'
+  props.canEditStructure ? 'add' : props.canUploadImage ? 'email' : 'layout'
 )
+/** Sections list is for structure work, or for image-only selection — not for text-only copy edits. */
+const showSectionsPanel = computed(() => !!props.canEditStructure || !props.canEditText)
 /** Phone / narrow layout: Tools rail and email preview are alternate full-width surfaces. */
 const mobileSurface = ref<'tools' | 'preview'>(
   defaultEmailTemplateEditorMobileSurface()
@@ -471,7 +476,7 @@ function placeHandlesAt(doc: Document, x: number, y: number, width: number, heig
 }
 
 function placeResizeHandles(doc: Document, img: HTMLImageElement) {
-  if (!props.canResizeImage || (props.canEditText && img.closest('[data-email-block]'))) {
+  if (!props.canResizeImage || (props.canEditStructure && img.closest('[data-email-block]'))) {
     doc.getElementById('email-builder-handles')?.remove()
     return
   }
@@ -1355,7 +1360,7 @@ function paintPreviewTextStyle(el: HTMLElement, patch: EmailTextStylePatch) {
 }
 
 function applyRunStyle(index: number, patch: EmailTextStylePatch) {
-  if (!props.canEditText) return
+  if (!props.canEditStructure) return
   let html = props.modelValue
   if (activeTextEdit?.index === index) {
     const written = writeRunText(html, index, inlineEditorRef.value?.value ?? '', false)
@@ -2158,7 +2163,7 @@ function placeSectionResizeHandle(doc: Document) {
   }
   const move = layer.querySelector<HTMLElement>('[data-section-move]')
   if (move) {
-    move.style.display = props.canEditText ? 'flex' : 'none'
+    move.style.display = props.canEditStructure ? 'flex' : 'none'
     // Sits just outside the block so it never covers the block's words.
     const left = rect.left - bodyRect.left
     const above = rect.top - bodyRect.top - 26
@@ -2370,7 +2375,7 @@ function placeColumnDividers(doc: Document) {
   const view = doc.defaultView
   if (!view || !doc.body) return
   let layer = doc.getElementById(COLUMN_DIVIDER_LAYER)
-  if (!props.canEditText || textEditing.value) {
+  if (!props.canEditStructure || textEditing.value) {
     layer?.remove()
     return
   }
@@ -2812,7 +2817,7 @@ function onFramePointerDown(event: PointerEvent) {
     return
   }
   const target = elementFromEvent(doc, event.target)
-  if (target?.closest('[data-section-move]') && props.canEditText) {
+  if (target?.closest('[data-section-move]') && props.canEditStructure) {
     window.clearTimeout(pendingTextBlur)
     pendingTextBlur = 0
     event.preventDefault()
@@ -2821,7 +2826,7 @@ function onFramePointerDown(event: PointerEvent) {
     return
   }
   const divider = target?.closest<HTMLElement>('[data-column-divider]')
-  if (divider && props.canEditText) {
+  if (divider && props.canEditStructure) {
     window.clearTimeout(pendingTextBlur)
     pendingTextBlur = 0
     event.preventDefault()
@@ -2849,7 +2854,7 @@ function onFramePointerDown(event: PointerEvent) {
   } else {
     img = imageFromTarget(doc, event.target)
     // A photo in an added block moves with its block, never on its own.
-    if (img && props.canEditText && img.closest('[data-email-block]')) img = null
+    if (img && props.canEditStructure && img.closest('[data-email-block]')) img = null
     if (img) index = [...doc.querySelectorAll('img')].indexOf(img)
   }
   const textEl = textElementFromTarget(target)
@@ -3134,7 +3139,7 @@ function markImages() {
     const img = node as HTMLImageElement
     img.draggable = false
     img.style.touchAction = 'none'
-    const inBlock = props.canEditText && !!img.closest('[data-email-block]')
+    const inBlock = props.canEditStructure && !!img.closest('[data-email-block]')
     const selected = index === selectedIndex.value && !inBlock
     img.style.cursor = inBlock ? 'grab' : 'move'
     img.style.outline = selected ? '2px solid #2563eb' : ''
@@ -3263,7 +3268,9 @@ const frameStyle = computed(() => {
     left: `max(16px, calc(50% - ${width / 2}px))`
   }
 })
-const sideTabCount = computed(() => 1 + (props.canEditText ? 1 : 0) + (props.canUploadImage ? 2 : 0))
+const sideTabCount = computed(
+  () => (props.canEditStructure ? 1 : 0) + (showSectionsPanel.value ? 1 : 0) + (props.canUploadImage ? 2 : 0)
+)
 const imageBlockPending = ref(false)
 const blockLinkDraft = ref<{ part: number; index: number; value: string } | null>(null)
 const blockLinkError = ref('')
@@ -3679,7 +3686,7 @@ function setBlockAccent(part: number, patch: { color?: string, size?: number }) 
 
 function splitRunAtCursor(index: number) {
   const field = document.querySelector<HTMLTextAreaElement>(`[data-text-run="${index}"] textarea`)
-  if (!field || !props.canEditText) return
+  if (!field || !props.canEditStructure) return
   const lead = field.value.length - field.value.trimStart().length
   const at = field.selectionStart - lead
   commitTextField(index)
@@ -3944,7 +3951,7 @@ function insertImage(url: string) {
     commitBlockEdit(insertBlockAt('image', target, url))
     return
   }
-  if (props.canEditText) {
+  if (props.canEditStructure) {
     commitBlockEdit(insertBlockAt('image', selectedPart.value == null ? null : { part: selectedPart.value, place: 'after' }, url))
     return
   }
@@ -4000,7 +4007,7 @@ function onHostedDragStart(event: DragEvent, url: string) {
   hostedDragged = true
   event.dataTransfer?.setData(IMAGE_DRAG_TYPE, url)
   event.dataTransfer?.setData('text/plain', url)
-  if (props.canEditText) {
+  if (props.canEditStructure) {
     event.dataTransfer?.setData(BLOCK_DRAG_TYPE, 'image')
     blockDragKind.value = 'image'
     commitActiveTextEdit()
@@ -4029,7 +4036,7 @@ function onHostedClick(item: HostedImage, panel: 'add' | 'uploads' = 'uploads') 
 
 const hostedInsertHint = computed(() => {
   if (imageBlockPending.value) return 'It will fill the new Image block you added.'
-  if (!props.canEditText) {
+  if (!props.canEditStructure) {
     return 'It will go at the end of the email. To place it elsewhere, drag it onto the email.'
   }
   const label = selectedPart.value == null
@@ -4394,13 +4401,20 @@ defineExpose({
         </ul>
       </div>
 
+      <p
+        v-if="!templatesOpen && canEditText && !canEditStructure"
+        class="border-b border-slate-200 px-3 py-2 text-xs leading-relaxed text-slate-600"
+      >
+        Click words in the email to edit them. Layout and styles stay locked.
+      </p>
+
       <div
-        v-if="!templatesOpen"
+        v-if="!templatesOpen && sideTabCount > 0"
         class="grid min-w-0 gap-1 overflow-x-auto border-b border-slate-200 p-2"
         :style="{ gridTemplateColumns: `repeat(${sideTabCount}, minmax(0, 1fr))` }"
       >
         <button
-          v-if="canEditText"
+          v-if="canEditStructure"
           type="button"
           class="min-w-0 truncate rounded-md px-1.5 py-1.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
           :class="sidePanel === 'add' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
@@ -4409,6 +4423,7 @@ defineExpose({
           Add
         </button>
         <button
+          v-if="showSectionsPanel"
           type="button"
           class="min-w-0 truncate rounded-md px-1.5 py-1.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
           :class="sidePanel === 'layout' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
@@ -4441,7 +4456,7 @@ defineExpose({
       <div v-if="!templatesOpen" class="min-h-0 flex-1 overflow-auto p-3">
         <p v-if="uploadError" class="mb-2 text-xs text-red-600">{{ uploadError }}</p>
 
-        <div v-if="sidePanel === 'add' && canEditText">
+        <div v-if="sidePanel === 'add' && canEditStructure">
           <div class="sticky -top-3 z-10 -mx-3 -mt-3 mb-3 grid grid-cols-3 border-b border-slate-200 bg-white" role="tablist" aria-label="Add panel">
             <button
               v-for="tab in (['content', 'rows', 'settings'] as const)"
@@ -4581,12 +4596,12 @@ defineExpose({
           </template>
         </div>
 
-        <div v-else-if="sidePanel === 'layout'">
+        <div v-else-if="sidePanel === 'layout' && showSectionsPanel">
           <p class="mb-3 text-sm leading-relaxed text-slate-600">
-            {{ canEditText ? 'Drag the dots to reorder, or drag blocks inside the email. Click the words to edit them.' : 'Click a block to select it.' }}
+            {{ canEditStructure ? 'Drag the dots to reorder, or drag blocks inside the email. Click the words to edit them.' : 'Click a block to select it.' }}
           </p>
           <p v-if="!sectionCards.length" class="rounded-xl border border-dashed border-slate-300 px-3 py-8 text-center text-sm text-slate-500">
-            {{ canEditText ? 'Nothing here yet. Drag a row or block in from the Add tab.' : 'No blocks found in this email.' }}
+            {{ canEditStructure ? 'Nothing here yet. Drag a row or block in from the Add tab.' : 'No blocks found in this email.' }}
           </p>
           <ul v-else ref="sectionListRef" class="space-y-2">
             <li
@@ -4604,7 +4619,7 @@ defineExpose({
             >
               <div class="flex items-start gap-1.5 px-2.5 py-2">
                 <span
-                  v-if="canEditText"
+                  v-if="canEditStructure"
                   draggable="true"
                   class="mt-1 flex h-7 w-5 shrink-0 cursor-grab items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
                   title="Drag to move"
@@ -4624,7 +4639,7 @@ defineExpose({
                 </button>
               </div>
               <div v-if="selectedPart === item.part" class="space-y-3 border-t border-blue-100 px-2.5 py-2.5">
-                <div v-if="canEditText" class="grid grid-cols-4 gap-1" role="group" aria-label="Block actions">
+                <div v-if="canEditStructure" class="grid grid-cols-4 gap-1" role="group" aria-label="Block actions">
                   <button
                     type="button"
                     class="rounded-md border border-slate-200 bg-white px-1 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-white"
@@ -4656,7 +4671,7 @@ defineExpose({
                     Delete
                   </button>
                 </div>
-                <template v-if="canEditText">
+                <template v-if="canEditStructure">
                   <label
                     v-for="link in blockLinks(item.part)"
                     :key="`link-${item.part}-${link.index}`"
@@ -4717,7 +4732,7 @@ defineExpose({
                     </div>
                   </div>
                 </template>
-                <div v-if="canEditText && blockAccent(item.part)" class="flex items-center justify-between gap-2 rounded-lg bg-white/80 p-2">
+                <div v-if="canEditStructure && blockAccent(item.part)" class="flex items-center justify-between gap-2 rounded-lg bg-white/80 p-2">
                   <label class="flex items-center gap-2">
                     <span class="text-xs font-medium text-slate-700">{{ blockAccent(item.part)!.kind === 'button' ? 'Button color' : 'Line color' }}</span>
                     <span class="relative inline-flex h-8 w-8 overflow-hidden rounded-md border border-slate-300 bg-slate-100">
@@ -4747,7 +4762,7 @@ defineExpose({
                     </span>
                   </label>
                 </div>
-                <div v-if="item.kind !== 'image'" class="space-y-3 rounded-lg bg-white/80 p-2">
+                <div v-if="canEditStructure && item.kind !== 'image'" class="space-y-3 rounded-lg bg-white/80 p-2">
                   <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Decorations</p>
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-medium text-slate-700">Background</span>
@@ -4844,14 +4859,14 @@ defineExpose({
                     Change photo
                   </button>
                 </template>
-                <template v-else-if="selectedTextRuns.length && canEditText">
+                <template v-else-if="selectedTextRuns.length && (canEditText || canEditStructure)">
                   <template v-for="(run, runPosition) in selectedTextRuns" :key="`${run.index}-${run.start}`">
                     <div
                       v-if="selectedTextIndex === run.index || (selectedTextIndex == null && runPosition === 0)"
                       :data-text-run="run.index"
                       class="space-y-2 rounded-lg bg-white p-2 ring-2 ring-blue-500"
                     >
-                      <label class="block">
+                      <label v-if="canEditText" class="block">
                         <span class="text-[11px] font-medium text-slate-500">Words</span>
                         <textarea
                           rows="2"
@@ -4862,6 +4877,7 @@ defineExpose({
                           @blur="commitTextField(run.index)"
                         />
                       </label>
+                      <template v-if="canEditStructure">
                       <button
                         type="button"
                         class="text-left text-[11px] font-medium text-blue-700 hover:underline"
@@ -5013,6 +5029,7 @@ defineExpose({
                           </button>
                         </div>
                       </div>
+                      </template>
                     </div>
                     <button
                       v-else
