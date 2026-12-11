@@ -1462,6 +1462,7 @@ interface TenantDetail {
   allowTenantBeefreeBuilder?: boolean
   allowTenantTemplateBuilder?: boolean
   allowTenantEditText?: boolean
+  allowTenantEditTextGrapes?: boolean
   allowTenantResizeImage?: boolean
   campaignFromAddressMode?: 'default' | 'contact_owner'
   brevoApiKeyConfigured?: boolean

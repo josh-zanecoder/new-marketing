@@ -40,6 +40,7 @@ import { parseAllowTenantBeefreeBuilder } from '~~/shared/allowTenantBeefreeBuil
 import { parseGrapesBuilderUrl } from '~~/shared/grapesBuilderUrl'
 import { parseAllowTenantTemplateBuilder } from '~~/shared/allowTenantTemplateBuilder'
 import { parseAllowTenantEditText } from '~~/shared/allowTenantEditText'
+import { parseAllowTenantEditTextGrapes } from '~~/shared/allowTenantEditTextGrapes'
 import { parseAllowTenantResizeImage } from '~~/shared/allowTenantResizeImage'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -187,6 +188,10 @@ export function parseRegistryAllowTenantTemplateBuilder(doc: RegistryTenantDoc):
 
 export function parseRegistryAllowTenantEditText(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantEditText(doc.allowTenantEditText)
+}
+
+export function parseRegistryAllowTenantEditTextGrapes(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantEditTextGrapes(doc.allowTenantEditTextGrapes)
 }
 
 export function parseRegistryAllowTenantResizeImage(doc: RegistryTenantDoc): boolean {
@@ -507,6 +512,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantBeefreeBuilder = parseRegistryAllowTenantBeefreeBuilder(doc)
   const allowTenantTemplateBuilder = parseRegistryAllowTenantTemplateBuilder(doc)
   const allowTenantEditText = parseRegistryAllowTenantEditText(doc)
+  const allowTenantEditTextGrapes = parseRegistryAllowTenantEditTextGrapes(doc)
   const allowTenantResizeImage = parseRegistryAllowTenantResizeImage(doc)
   const { brevoApiKeyConfigured, brevoApiKeyPrefix } = parseRegistryBrevoApiKey(doc)
   const { brevoWebhookSecretConfigured, brevoWebhookSecretPrefix } =
@@ -565,6 +571,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantBeefreeBuilder,
     allowTenantTemplateBuilder,
     allowTenantEditText,
+    allowTenantEditTextGrapes,
     allowTenantResizeImage,
     brevoApiKeyConfigured,
     brevoApiKeyPrefix,

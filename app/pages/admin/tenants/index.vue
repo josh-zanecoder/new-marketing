@@ -479,6 +479,7 @@ async function fetchTenants() {
         allowTenantBeefreeBuilder?: boolean
         allowTenantTemplateBuilder?: boolean
         allowTenantEditText?: boolean
+        allowTenantEditTextGrapes?: boolean
         allowTenantResizeImage?: boolean
         brevoApiKeyConfigured?: boolean
         brevoApiKeyPrefix?: string | null
@@ -552,6 +553,7 @@ async function fetchTenants() {
       allowTenantBeefreeBuilder: t.allowTenantBeefreeBuilder === true,
       allowTenantTemplateBuilder: t.allowTenantTemplateBuilder === true,
       allowTenantEditText: t.allowTenantEditText === true,
+      allowTenantEditTextGrapes: t.allowTenantEditTextGrapes === true,
       allowTenantResizeImage: t.allowTenantResizeImage === true,
       brevoApiKeyConfigured: Boolean(t.brevoApiKeyConfigured),
       brevoApiKeyPrefix: t.brevoApiKeyPrefix ?? null,

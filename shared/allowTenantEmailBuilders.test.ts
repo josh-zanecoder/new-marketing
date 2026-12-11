@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseAllowTenantEditText } from './allowTenantEditText'
+import { parseAllowTenantEditTextGrapes } from './allowTenantEditTextGrapes'
 import { parseAllowTenantBeefreeBuilder } from './allowTenantBeefreeBuilder'
 import { parseAllowTenantGrapesBuilder } from './allowTenantGrapesBuilder'
 import { parseAllowTenantResizeImage } from './allowTenantResizeImage'
@@ -15,6 +16,8 @@ describe('email builder tenant flags', () => {
     expect(parseAllowTenantTemplateBuilder(1)).toBe(false)
     expect(parseAllowTenantEditText(undefined)).toBe(false)
     expect(parseAllowTenantEditText('true')).toBe(false)
+    expect(parseAllowTenantEditTextGrapes(undefined)).toBe(false)
+    expect(parseAllowTenantEditTextGrapes('true')).toBe(false)
     expect(parseAllowTenantResizeImage(null)).toBe(false)
     expect(parseAllowTenantResizeImage(1)).toBe(false)
   })
@@ -28,6 +31,8 @@ describe('email builder tenant flags', () => {
     expect(parseAllowTenantTemplateBuilder(false)).toBe(false)
     expect(parseAllowTenantEditText(true)).toBe(true)
     expect(parseAllowTenantEditText(false)).toBe(false)
+    expect(parseAllowTenantEditTextGrapes(true)).toBe(true)
+    expect(parseAllowTenantEditTextGrapes(false)).toBe(false)
     expect(parseAllowTenantResizeImage(true)).toBe(true)
     expect(parseAllowTenantResizeImage(false)).toBe(false)
   })

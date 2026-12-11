@@ -54,6 +54,7 @@ const {
   allowTenantGrapesBuilder,
   allowTenantTemplateBuilder,
   allowTenantEditText,
+  allowTenantEditTextGrapes,
   allowTenantResizeImage,
   allowTenantReplaceImage,
   loaded: imagePermissionLoaded,
@@ -67,10 +68,11 @@ const canUseTemplate = computed(
     imagePermissionLoaded.value &&
     (allowTenantTemplateBuilder.value || allowTenantEditText.value)
 )
+/** Sidebar Grapes builder OR Edit-text nested Grapes (Edit only — not sidebar). */
 const canUseGrapes = computed(
   () =>
     imagePermissionLoaded.value &&
-    (allowTenantGrapesBuilder.value || import.meta.dev)
+    (allowTenantGrapesBuilder.value || allowTenantEditTextGrapes.value || import.meta.dev)
 )
 const canUseEmailBuilder = computed(() => canUseTemplate.value || canUseGrapes.value)
 
@@ -242,6 +244,8 @@ const builderId = computed(() => queryParamString(route.query.builderId))
 const campaignId = computed(() => queryParamString(route.query.campaignId))
 const standaloneTemplateId = computed(() => queryParamString(route.query.templateId))
 const isStandalone = computed(() => queryParamString(route.query.standalone) === '1')
+/** Edit→Grapes text-only: no Blocks panel / drag-in blocks — click existing copy only. */
+const isTextOnly = computed(() => queryParamString(route.query.textOnly) === '1')
 const tenantIdFromQuery = computed(() => queryParamString(route.query.tenantId))
 const resolvedTenantId = ref('')
 const standaloneName = ref('')
@@ -613,6 +617,45 @@ function limitStyleSectors(editor: Editor) {
   }
 }
 
+const NEWSLETTER_PRESET_BLOCK_IDS = [
+  'sect100',
+  'sect50',
+  'sect30',
+  'sect37',
+  'button',
+  'divider',
+  'text',
+  'text-sect',
+  'image',
+  'quote',
+  'link',
+  'link-block',
+  'grid-items',
+  'list-items'
+] as const
+
+/** Edit text Grapes: strip drag-in blocks and hide the Blocks panel. */
+function applyTextOnlyGrapesBlocks(editor: Editor) {
+  const bm = editor.BlockManager
+  for (const id of NEWSLETTER_PRESET_BLOCK_IDS) {
+    if (bm.get(id)) bm.remove(id)
+  }
+  bm.render()
+
+  try {
+    editor.Commands.stop('open-blocks')
+  } catch {
+    /* panel may not be open */
+  }
+
+  const panels = editor.Panels
+  const blocksBtn = panels.getButton('views', 'open-blocks')
+  if (blocksBtn) {
+    blocksBtn.set('active', false)
+    panels.removeButton('views', 'open-blocks')
+  }
+}
+
 function hardenTextBlocks(editor: Editor) {
   const bm = editor.BlockManager
   const safeTextContent = `
@@ -682,9 +725,9 @@ function destroyEditorInstance() {
   }
 }
 
-watch([editorRef, dynamicVariables], () => {
+watch([editorRef, dynamicVariables, isTextOnly], () => {
   const editor = editorRef.value
-  if (!editor) return
+  if (!editor || isTextOnly.value) return
   queueDynamicVariableBlocksSync()
 })
 
@@ -860,7 +903,7 @@ watch([isMounted, htmlReady, builderMode, canUseGrapes], async () => {
             inlineCss: false,
             updateStyleManager: true,
             showStylesOnChange: true,
-            showBlocksOnLoad: true,
+            showBlocksOnLoad: !isTextOnly.value,
             useCustomTheme: true,
             textCleanCanvas: 'Are you sure you want to clear the canvas?'
           })
@@ -981,7 +1024,11 @@ watch([isMounted, htmlReady, builderMode, canUseGrapes], async () => {
         })
       }
       limitStyleSectors(editor)
-      hardenTextBlocks(editor)
+      if (isTextOnly.value) {
+        applyTextOnlyGrapesBlocks(editor)
+      } else {
+        hardenTextBlocks(editor)
+      }
       setupGrapesEmailImageRow(editor)
       if (initialHtml.value) {
         try {
@@ -993,7 +1040,9 @@ watch([isMounted, htmlReady, builderMode, canUseGrapes], async () => {
         editor.setComponents(DEFAULT_EMAIL_TEMPLATE)
       }
 
-      queueDynamicVariableBlocksSync()
+      if (!isTextOnly.value) {
+        queueDynamicVariableBlocksSync()
+      }
     })
     editor.on('error', (err: unknown) => {
       logEditorCrash('grapesjs.error', err)
@@ -1040,32 +1089,32 @@ function handleSaveAndExit() {
       <div
         class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-800 px-4 py-2.5"
       >
-        <div v-if="canUseTemplate && canUseGrapes" class="flex items-center gap-1 rounded-lg bg-slate-900 p-1">
-          <button
-            type="button"
-            class="rounded-md px-3 py-1.5 text-sm font-medium"
-            :class="builderMode === 'template' ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'"
-            @click="showTemplateBuilder"
-          >
-            Template
-          </button>
-          <button
-            type="button"
-            class="rounded-md px-3 py-1.5 text-sm font-medium"
-            :class="builderMode === 'grapes' ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'"
-            @click="showGrapesBuilder"
-          >
-            Grapes
-          </button>
-        </div>
-        <div class="min-w-0">
+        <div class="flex min-w-0 items-center gap-3">
           <NuxtLink
             v-if="isStandalone"
             to="/tenant/email-templates"
-            class="text-sm font-medium text-slate-300 hover:text-white"
+            class="shrink-0 text-sm font-medium text-slate-300 hover:text-white"
           >
             ← Templates
           </NuxtLink>
+          <div v-if="canUseTemplate && canUseGrapes" class="flex items-center gap-1 rounded-lg bg-slate-900 p-1">
+            <button
+              type="button"
+              class="rounded-md px-3 py-1.5 text-sm font-medium"
+              :class="builderMode === 'template' ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'"
+              @click="showTemplateBuilder"
+            >
+              Template
+            </button>
+            <button
+              type="button"
+              class="rounded-md px-3 py-1.5 text-sm font-medium"
+              :class="builderMode === 'grapes' ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'"
+              @click="showGrapesBuilder"
+            >
+              Grapes
+            </button>
+          </div>
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <p

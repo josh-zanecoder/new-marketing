@@ -24,6 +24,17 @@ const emit = defineEmits<{
 
 const groups = groupTenantFeaturePermissions()
 
+const NESTED_UNDER_EDIT_TEXT_KEY =
+  'allowTenantEditTextGrapes' satisfies TenantFeaturePermissionKey
+
+const nestedUnderEditTextPermission = TENANT_FEATURE_PERMISSIONS.find(
+  (permission) => permission.key === NESTED_UNDER_EDIT_TEXT_KEY
+)
+
+function visibleGroupPermissions(permissions: TenantFeaturePermission[]) {
+  return permissions.filter((permission) => permission.key !== NESTED_UNDER_EDIT_TEXT_KEY)
+}
+
 const search = ref('')
 const expanded = reactive<Record<string, boolean>>(
   Object.fromEntries(groups.map((group) => [group.key, true]))
@@ -52,13 +63,21 @@ const isDirty = computed(() =>
 
 const filteredGroups = computed(() => {
   const q = search.value.trim().toLowerCase()
-  if (!q) return groups
   return groups
     .map((group) => ({
       ...group,
-      permissions: group.permissions.filter((permission) => {
+      permissions: visibleGroupPermissions(group.permissions).filter((permission) => {
+        if (!q) return true
         const haystack = `${permission.code} ${permission.label} ${permission.description}`.toLowerCase()
-        return haystack.includes(q) || group.label.toLowerCase().includes(q)
+        const nestedHaystack =
+          permission.key === 'allowTenantEditText' && nestedUnderEditTextPermission
+            ? `${nestedUnderEditTextPermission.code} ${nestedUnderEditTextPermission.label} ${nestedUnderEditTextPermission.description}`.toLowerCase()
+            : ''
+        return (
+          haystack.includes(q)
+          || nestedHaystack.includes(q)
+          || group.label.toLowerCase().includes(q)
+        )
       })
     }))
     .filter((group) => group.permissions.length > 0)
@@ -71,7 +90,16 @@ function isSelected(key: TenantFeaturePermissionKey) {
 function toggle(key: TenantFeaturePermissionKey) {
   if (saving.value) return
   savedMessage.value = ''
-  draft.value = { ...draft.value, [key]: !draft.value[key] }
+  const next = !draft.value[key]
+  if (key === 'allowTenantEditText' && !next) {
+    draft.value = {
+      ...draft.value,
+      allowTenantEditText: false,
+      allowTenantEditTextGrapes: false
+    }
+    return
+  }
+  draft.value = { ...draft.value, [key]: next }
 }
 
 function setGroup(permissions: TenantFeaturePermission[], selected: boolean) {
@@ -79,6 +107,10 @@ function setGroup(permissions: TenantFeaturePermission[], selected: boolean) {
   savedMessage.value = ''
   const next = { ...draft.value }
   for (const permission of permissions) next[permission.key] = selected
+  // Nested Grapes follows the group select for Email builder / Edit text visibility.
+  if (permissions.some((permission) => permission.key === 'allowTenantEditText')) {
+    next.allowTenantEditTextGrapes = selected ? next.allowTenantEditTextGrapes : false
+  }
   draft.value = next
 }
 
@@ -208,6 +240,23 @@ async function save() {
                 {{ ADMIN_TENANT_AI_FLYERS_PERMISSION_REDIRECT_LABEL }}
               </NuxtLink>
             </div>
+            <label
+              v-if="permission.key === 'allowTenantEditText' && isSelected('allowTenantEditText') && nestedUnderEditTextPermission"
+              class="mt-3 ml-7 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5"
+            >
+              <input
+                type="checkbox"
+                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500/30"
+                :checked="isSelected('allowTenantEditTextGrapes')"
+                :disabled="saving"
+                @change="toggle('allowTenantEditTextGrapes')"
+              >
+              <span class="min-w-0">
+                <span class="block text-sm font-medium text-slate-900">{{ nestedUnderEditTextPermission.label }}</span>
+                <span class="mt-0.5 block font-mono text-[11px] text-slate-400">{{ nestedUnderEditTextPermission.code }}</span>
+                <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ nestedUnderEditTextPermission.description }}</span>
+              </span>
+            </label>
           </li>
         </ul>
       </section>

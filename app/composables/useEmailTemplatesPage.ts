@@ -33,6 +33,8 @@ export function useEmailTemplatesPage() {
   const toast = useAppToast()
   const {
     allowTenantTemplateApproval,
+    allowTenantEditText,
+    allowTenantEditTextGrapes,
     canSelectAnyLoanOfficer,
     loadDefaultCampaignSender,
     loaded: tenantFlagsLoaded
@@ -202,7 +204,11 @@ export function useEmailTemplatesPage() {
   }
 
   function editTemplateHref(templateId: string): string {
-    return `/tenant/email-templates/add?templateId=${encodeURIComponent(templateId)}`
+    const id = encodeURIComponent(templateId)
+    if (allowTenantEditText.value && allowTenantEditTextGrapes.value) {
+      return `/tenant/email-editor?standalone=1&templateId=${id}&mode=grapes&textOnly=1`
+    }
+    return `/tenant/email-templates/add?templateId=${id}`
   }
 
   function applyCategoryFilter(categoryId: string | null | undefined) {
