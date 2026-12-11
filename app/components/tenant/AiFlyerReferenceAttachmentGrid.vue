@@ -27,8 +27,28 @@ const emit = defineEmits<{
       class="relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
     >
       <div class="aspect-[4/3] bg-slate-50">
-        <img :src="item.imageUrl" :alt="item.name" class="h-full w-full object-cover">
+        <img
+          v-if="item.contentType !== 'application/pdf'"
+          :src="item.imageUrl"
+          :alt="item.name"
+          class="h-full w-full object-cover"
+        >
+        <ClientOnly v-else>
+          <TenantFlyerPdfThumbnail :flyer-id="item.id" :alt="item.name" />
+          <template #fallback>
+            <div class="flex h-full w-full items-center justify-center bg-slate-50 text-xs font-semibold text-slate-400">
+              PDF
+            </div>
+          </template>
+        </ClientOnly>
       </div>
+      <span
+        v-if="item.categoryName"
+        class="absolute left-1.5 top-1.5 z-10 max-w-[calc(100%-3rem)] truncate rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-primary-700 shadow-sm ring-1 ring-primary-200/80 backdrop-blur-sm"
+        :title="item.categoryName"
+      >
+        {{ item.categoryName }}
+      </span>
       <div class="space-y-0.5 px-2.5 py-2">
         <p class="truncate text-xs font-medium text-slate-800" :title="item.name">
           {{ item.name }}

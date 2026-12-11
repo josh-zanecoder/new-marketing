@@ -137,6 +137,8 @@ const {
   toggleList: toggleShareList,
   isListSelected: isShareListSelected,
   searchQuery: shareSearchQuery,
+  messageBody: shareMessageBody,
+  messageModalOpen: shareMessageModalOpen,
   pendingLoad: sharePendingLoad,
   pendingSend: sharePendingSend,
   loadError: shareLoadError,
@@ -146,9 +148,12 @@ const {
   canShareFlyerRow,
   openShare,
   closeShare,
+  openMessageComposer: openShareMessageComposer,
+  closeMessageComposer: closeShareMessageComposer,
   toggleContact: toggleShareContact,
   isSelected: isShareContactSelected,
   sendShare,
+  sendShareWithoutMessage,
   loadContacts: refreshShareContacts
 } = useShareFlyerToContacts()
 
@@ -185,6 +190,7 @@ const {
   flyerName: aiFlyerName,
   selectedCategoryId: aiSelectedCategoryId,
   prompt: aiPrompt,
+  outputFormat: aiOutputFormat,
   referenceAttachments: aiReferenceAttachments,
   referenceCount: aiReferenceCount,
   library: aiReferenceLibrary,
@@ -451,6 +457,7 @@ onActivated(() => {
       :flyer-name="aiFlyerName"
       :selected-category-id="aiSelectedCategoryId"
       :prompt="aiPrompt"
+      :output-format="aiOutputFormat"
       :reference-attachments="aiReferenceAttachments"
       :library-refs="aiReferenceLibrary.selected.value"
       :reference-count="aiReferenceCount"
@@ -469,6 +476,7 @@ onActivated(() => {
       @update:flyer-name="aiFlyerName = $event"
       @update:selected-category-id="aiSelectedCategoryId = $event"
       @update:prompt="aiPrompt = $event"
+      @update:output-format="aiOutputFormat = $event"
       @reference-files="addAiReferenceFiles"
       @remove-reference="removeAiReferenceAttachment"
       @remove-library-reference="aiReferenceLibrary.remove"
@@ -534,8 +542,10 @@ onActivated(() => {
 
     <TenantShareFlyerModal
       :open="shareOpen"
+      :flyer-id="shareFlyer?.id"
       :flyer-name="shareFlyer?.name || ''"
       :flyer-image-url="shareFlyer?.imageUrl"
+      :flyer-content-type="shareFlyer?.contentType"
       :contacts="shareContacts"
       :filtered-contacts="shareFilteredContacts"
       :selected-count="shareSelectedCount"
@@ -550,12 +560,23 @@ onActivated(() => {
       :load-error="shareLoadError"
       :is-selected="isShareContactSelected"
       @close="closeShare"
-      @send="sendShare"
+      @continue="openShareMessageComposer"
       @refresh="refreshShareContacts"
       @update:search-query="shareSearchQuery = $event"
       @toggle="toggleShareContact"
       @toggle-list="toggleShareList"
       @update:mode="setShareMode"
+    />
+
+    <TenantShareFlyerMessageModal
+      :open="shareMessageModalOpen"
+      :flyer-name="shareFlyer?.name || ''"
+      :message-body="shareMessageBody"
+      :pending-send="sharePendingSend"
+      @close="closeShareMessageComposer"
+      @send="sendShare"
+      @send-without-message="sendShareWithoutMessage"
+      @update:message-body="shareMessageBody = $event"
     />
 
     <TenantFlyerShareSendingLoader

@@ -11,12 +11,18 @@ import {
   requireFlyerApprover
 } from '@server/utils/flyer/flyerApproval'
 import { serializeFlyer } from '@server/utils/flyer/flyerSerialize'
-import { AI_FLYER_APPROVAL_PENDING } from '~~/shared/aiFlyerApproval'
+import {
+  AI_FLYER_APPROVAL_PENDING,
+  AI_FLYER_APPROVAL_REJECTED
+} from '~~/shared/aiFlyerApproval'
 import { ACTIVE_FLYER_FILTER } from '~~/shared/utils/flyerActive'
 
-/** Pending AI flyer approvals queue (approvers only). */
+/** Pending or rejected AI flyer review queue (approvers only). */
 export default defineEventHandler(async (event) => {
   const { auth } = await requireFlyerApprover(event)
+  const status = getQuery(event).status === AI_FLYER_APPROVAL_REJECTED
+    ? AI_FLYER_APPROVAL_REJECTED
+    : AI_FLYER_APPROVAL_PENDING
 
   const conn = await getTenantConnectionFromEvent(event)
   const { Flyer, EmailTemplateCategory } = getTenantClientModels(conn)
@@ -26,7 +32,7 @@ export default defineEventHandler(async (event) => {
   const docs = await flyerModel
     .find({
       ...ACTIVE_FLYER_FILTER,
-      approvalStatus: AI_FLYER_APPROVAL_PENDING
+      approvalStatus: status
     })
     .sort({ approvalSubmittedAt: -1, updatedAt: -1 })
     .lean<FlyerDoc[]>()

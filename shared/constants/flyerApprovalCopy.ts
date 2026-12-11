@@ -38,6 +38,10 @@ export const FLYER_APPROVAL_APPROVING_LABEL = 'Approving…' as const
 
 export const FLYER_APPROVAL_REJECT_LABEL = 'Reject' as const
 
+export const FLYER_APPROVAL_RESUBMIT_LABEL = 'Move to approvals' as const
+
+export const FLYER_APPROVAL_RESUBMITTING_LABEL = 'Moving…' as const
+
 export const FLYER_APPROVAL_NOTES_SAVING_LABEL = 'Saving…' as const
 
 export const FLYER_APPROVAL_NOTES_SAVED_LABEL = 'Saved' as const

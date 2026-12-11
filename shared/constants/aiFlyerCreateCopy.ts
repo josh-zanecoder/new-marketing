@@ -18,6 +18,14 @@ export const AI_FLYER_CREATE_NAME_PLACEHOLDER = 'e.g. Spring promo'
 
 export const AI_FLYER_CREATE_CATEGORY_LABEL = 'Template category'
 
+export const AI_FLYER_CREATE_OUTPUT_FORMAT_LABEL = 'Save as'
+
+export const AI_FLYER_CREATE_OUTPUT_IMAGE_LABEL = 'Image'
+
+export const AI_FLYER_CREATE_OUTPUT_PDF_LABEL = 'PDF'
+
+export const AI_FLYER_CREATE_OUTPUT_PDF_HINT = 'Print-ready PDF of the generated design.'
+
 export const AI_FLYER_CREATE_MANAGE_CATEGORIES_LABEL = 'Manage categories'
 
 export const AI_FLYER_CREATE_PROMPT_LABEL = 'Prompt'

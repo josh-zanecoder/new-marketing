@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Check, Clock3, Expand, Folder, Loader2, StickyNote, X } from 'lucide-vue-next'
+import { Check, Clock3, Expand, Folder, Loader2, RotateCcw, StickyNote, X } from 'lucide-vue-next'
 import type { TenantFlyerRow } from '~/composables/useFlyerApi'
+import { isFlyerImageMime, isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
 import {
   FLYER_APPROVAL_APPROVE_LABEL,
   FLYER_APPROVAL_APPROVING_LABEL,
@@ -12,11 +13,14 @@ import {
   FLYER_APPROVAL_NOTES_SAVED_LABEL,
   FLYER_APPROVAL_NOTES_SAVING_LABEL,
   FLYER_APPROVAL_REJECT_LABEL,
+  FLYER_APPROVAL_RESUBMIT_LABEL,
+  FLYER_APPROVAL_RESUBMITTING_LABEL,
   FLYER_APPROVAL_SUBMITTED_PREFIX,
   FLYER_APPROVAL_UNCATEGORIZED_LABEL
 } from '~~/shared/constants/flyerApprovalCopy'
 import {
   FLYER_APPROVAL_ACTION_APPROVE,
+  FLYER_APPROVAL_ACTION_RESUBMIT,
   FLYER_APPROVAL_ACTION_SAVE_NOTE,
   type FlyerApprovalAction
 } from '~~/shared/constants/flyerApprovalAction'
@@ -30,6 +34,8 @@ const props = defineProps<{
   busyAction: FlyerApprovalAction | null
   /** Another card is busy — lock this one too. */
   locked: boolean
+  /** Rejected flyers can be returned to the pending queue. */
+  rejected?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -38,11 +44,15 @@ const emit = defineEmits<{
   approve: []
   'save-note': []
   reject: []
+  resubmit: []
 }>()
 
 const disabled = computed(() => props.locked || props.busyAction !== null)
 const approving = computed(() => props.busyAction === FLYER_APPROVAL_ACTION_APPROVE)
 const savingNote = computed(() => props.busyAction === FLYER_APPROVAL_ACTION_SAVE_NOTE)
+const resubmitting = computed(() => props.busyAction === FLYER_APPROVAL_ACTION_RESUBMIT)
+const isImage = computed(() => isFlyerImageMime(props.flyer.contentType || ''))
+const isPdf = computed(() => isFlyerPdfMime(props.flyer.contentType || ''))
 </script>
 
 <template>
@@ -57,11 +67,25 @@ const savingNote = computed(() => props.busyAction === FLYER_APPROVAL_ACTION_SAV
         @click="emit('full-view')"
       >
         <img
-          v-if="flyer.imageUrl"
+          v-if="isImage && flyer.imageUrl"
           :src="flyer.imageUrl"
           :alt="flyer.name"
           class="aspect-[4/5] w-full object-cover object-top transition max-sm:max-h-72 sm:h-full duration-300 group-hover:scale-[1.03]"
         >
+        <ClientOnly v-else-if="isPdf">
+          <TenantFlyerPdfThumbnail :flyer-id="flyer.id" :alt="flyer.name" />
+          <template #fallback>
+            <div class="flex h-full w-full items-center justify-center bg-slate-100 text-xs font-semibold text-slate-400">
+              PDF
+            </div>
+          </template>
+        </ClientOnly>
+        <div
+          v-else
+          class="flex h-full w-full items-center justify-center bg-slate-100 text-xs font-semibold text-slate-400"
+        >
+          Preview unavailable
+        </div>
         <span
           class="absolute inset-0 flex items-center justify-center bg-slate-950/0 transition group-hover:bg-slate-950/35"
           aria-hidden="true"
@@ -113,10 +137,10 @@ const savingNote = computed(() => props.busyAction === FLYER_APPROVAL_ACTION_SAV
             :maxlength="FLYER_APPROVAL_NOTES_MAX_LENGTH"
             :placeholder="FLYER_APPROVAL_NOTES_PLACEHOLDER"
             class="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-300 focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-primary-500/20 disabled:opacity-60"
-            :disabled="disabled"
+            :disabled="disabled || rejected"
             @input="emit('update:notes', ($event.target as HTMLTextAreaElement).value)"
           />
-          <div class="mt-1.5 flex justify-end">
+          <div v-if="!rejected" class="mt-1.5 flex justify-end">
             <button
               type="button"
               class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed"
@@ -142,7 +166,19 @@ const savingNote = computed(() => props.busyAction === FLYER_APPROVAL_ACTION_SAV
           </div>
         </div>
 
-        <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
+        <div v-if="rejected" class="flex border-t border-slate-100 pt-4 sm:justify-end">
+          <button
+            type="button"
+            class="inline-flex min-w-[10rem] items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="disabled"
+            @click="emit('resubmit')"
+          >
+            <Loader2 v-if="resubmitting" class="h-4 w-4 animate-spin" aria-hidden="true" />
+            <RotateCcw v-else class="h-4 w-4" aria-hidden="true" />
+            {{ resubmitting ? FLYER_APPROVAL_RESUBMITTING_LABEL : FLYER_APPROVAL_RESUBMIT_LABEL }}
+          </button>
+        </div>
+        <div v-else class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
           <button
             type="button"
             class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:border-red-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"

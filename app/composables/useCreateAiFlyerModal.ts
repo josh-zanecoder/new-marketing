@@ -32,6 +32,11 @@ import type { TenantFlyerRow } from '~/composables/useFlyerApi'
 import { useMarketingEmbedOverlay } from '~/composables/useMarketingEmbedOverlay'
 import { useAiFlyerLibraryReferences } from '~/composables/useAiFlyerLibraryReferences'
 import { AI_FLYER_LIBRARY_REFERENCE_BODY_KEY } from '~~/shared/constants/aiFlyerLibraryReference'
+import {
+  AI_FLYER_OUTPUT_FORMAT_BODY_KEY,
+  AI_FLYER_OUTPUT_FORMAT_IMAGE,
+  type AiFlyerOutputFormat
+} from '~~/shared/constants/aiFlyerOutputFormat'
 
 export type AiFlyerReferenceAttachment = {
   id: string
@@ -66,6 +71,7 @@ export function useCreateAiFlyerModal(options: {
   const flyerName = ref('')
   const selectedCategoryId = ref('')
   const prompt = ref('')
+  const outputFormat = ref<AiFlyerOutputFormat>(AI_FLYER_OUTPUT_FORMAT_IMAGE)
   const referenceAttachments = ref<AiFlyerReferenceAttachment[]>([])
   const library = useAiFlyerLibraryReferences({
     flyers: options.libraryFlyers,
@@ -122,6 +128,7 @@ export function useCreateAiFlyerModal(options: {
     flyerName.value = ''
     selectedCategoryId.value = ''
     prompt.value = ''
+    outputFormat.value = AI_FLYER_OUTPUT_FORMAT_IMAGE
     reviseFlyerId.value = null
     revisePreviewUrl.value = ''
     clearReferenceAttachments()
@@ -273,6 +280,7 @@ export function useCreateAiFlyerModal(options: {
               name: validated.name,
               prompt: validated.prompt,
               categoryId: selectedCategoryId.value || null,
+              [AI_FLYER_OUTPUT_FORMAT_BODY_KEY]: outputFormat.value,
               references,
               [AI_FLYER_LIBRARY_REFERENCE_BODY_KEY]: library.selectedIds.value
             },
@@ -318,6 +326,7 @@ export function useCreateAiFlyerModal(options: {
     flyerName,
     selectedCategoryId,
     prompt,
+    outputFormat,
     referenceAttachments,
     referenceCount,
     library,

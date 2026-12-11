@@ -24,14 +24,14 @@ describe('buildFlyerShareEmailHtml', () => {
     expect(html).toContain('margin: 0 auto')
   })
 
-  it('links PDF flyers', () => {
+  it('tells recipients to view the attached PDF flyer', () => {
     const html = buildFlyerShareEmailHtml({
       flyerName: 'Guide',
       imageUrl: 'https://cdn.example.com/guide.pdf',
       isPdf: true
     })
-    expect(html).toContain('Open PDF flyer')
-    expect(html).toContain('https://cdn.example.com/guide.pdf')
-    expect(html).not.toContain('Guide')
+    expect(html).toContain('Guide is attached as a PDF.')
+    expect(html).not.toContain('Open PDF flyer')
+    expect(html).not.toContain('https://cdn.example.com/guide.pdf')
   })
 })

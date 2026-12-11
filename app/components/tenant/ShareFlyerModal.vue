@@ -14,14 +14,17 @@ import {
   FLYER_SHARE_RECIPIENT_MODE_LISTS,
   type FlyerShareRecipientMode
 } from '~~/shared/constants/flyerShareRecipientMode'
+import { isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
 import type { ShareRecipientListRow } from '~/composables/useShareFlyerRecipientLists'
 import { FLYER_SHARE_MODAL_TRANSITION } from '~~/shared/constants/flyerShareModalMotion'
 import { MARKETING_EMBED_OVERLAY_FLYER_SHARE } from '~~/shared/constants/marketingEmbedOverlaySources'
 
 const props = defineProps<{
   open: boolean
+  flyerId?: string
   flyerName: string
   flyerImageUrl?: string
+  flyerContentType?: string
   contacts: Array<{ id: string; name: string; email: string }>
   filteredContacts: Array<{ id: string; name: string; email: string }>
   selectedCount: number
@@ -39,6 +42,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
+  continue: []
   send: []
   refresh: []
   'update:searchQuery': [value: string]
@@ -48,6 +52,8 @@ const emit = defineEmits<{
 }>()
 
 const listMode = computed(() => props.mode === FLYER_SHARE_RECIPIENT_MODE_LISTS)
+const isPdfFlyer = computed(() => isFlyerPdfMime(props.flyerContentType || ''))
+const isImageFlyer = computed(() => Boolean(props.flyerImageUrl) && !isPdfFlyer.value)
 
 useMarketingModalEmbedOverlay(
   MARKETING_EMBED_OVERLAY_FLYER_SHARE,
@@ -102,10 +108,21 @@ useMarketingModalEmbedOverlay(
 
           <div v-if="flyerImageUrl" class="shrink-0 border-b border-slate-100 bg-slate-50 px-4 py-3 sm:px-5">
             <img
+              v-if="isImageFlyer"
               :src="flyerImageUrl"
               :alt="flyerName"
               class="mx-auto h-36 w-auto rounded-lg object-contain ring-1 ring-slate-200"
             >
+            <ClientOnly v-else-if="isPdfFlyer && flyerId">
+              <div class="mx-auto h-36 w-56 overflow-hidden rounded-lg ring-1 ring-slate-200">
+                <TenantFlyerPdfThumbnail :flyer-id="flyerId" :alt="flyerName" />
+              </div>
+              <template #fallback>
+                <div class="mx-auto flex h-36 w-56 items-center justify-center rounded-lg bg-white text-xs font-semibold text-slate-500 ring-1 ring-slate-200">
+                  PDF
+                </div>
+              </template>
+            </ClientOnly>
           </div>
 
           <div class="shrink-0 border-b border-slate-100 px-4 pt-3 sm:px-5">
@@ -201,7 +218,7 @@ useMarketingModalEmbedOverlay(
                 type="button"
                 class="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="pendingSend || !hasSelection"
-                @click="emit('send')"
+                @click="emit('continue')"
               >
                 <Loader2 v-if="pendingSend" class="h-4 w-4 animate-spin" aria-hidden="true" />
                 <Send v-else class="h-4 w-4" aria-hidden="true" />

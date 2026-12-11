@@ -9,7 +9,7 @@ import {
   AI_FLYER_LIBRARY_REFERENCE_NOT_IMAGE_MESSAGE
 } from '~~/shared/constants/aiFlyerLibraryReference'
 import { ACTIVE_FLYER_FILTER } from '~~/shared/utils/flyerActive'
-import { normalizeFlyerMime } from '~~/shared/utils/flyerUpload'
+import { isFlyerImageMime, normalizeFlyerMime } from '~~/shared/utils/flyerUpload'
 import { isAiFlyerLibraryReferenceMime } from '~~/shared/utils/isAiFlyerLibraryReferenceMime'
 import { buildAiFlyerReferenceFromBuffer } from './buildAiFlyerReferenceFromBuffer'
 import type { AiFlyerParsedReferences } from './parseAiFlyerUploadReferences'
@@ -34,7 +34,8 @@ export function parseAiFlyerLibraryReferenceIds(raw: unknown): string[] {
 
 /**
  * Load picked library flyers from the **current tenant** DB (same visibility as the
- * library list) and download their stored images as generate references.
+ * library list). Images are passed to the provider; PDFs remain named
+ * references, matching files attached directly in the create form.
  */
 export async function resolveAiFlyerLibraryReferences(input: {
   Flyer: FlyerModel
@@ -65,10 +66,12 @@ export async function resolveAiFlyerLibraryReferences(input: {
     if (!isAiFlyerLibraryReferenceMime(mime)) {
       throw createError({ statusCode: 400, message: AI_FLYER_LIBRARY_REFERENCE_NOT_IMAGE_MESSAGE })
     }
-    const downloaded = await downloadCustomMarketingObjectBuffer(objectPath)
     const fileName = sanitizeAiFlyerReferenceFileName(doc.name || doc.fileName)
     fileNames.push(fileName)
-    images.push(buildAiFlyerReferenceFromBuffer({ buffer: downloaded.buffer, mime, fileName }))
+    if (isFlyerImageMime(mime)) {
+      const downloaded = await downloadCustomMarketingObjectBuffer(objectPath)
+      images.push(buildAiFlyerReferenceFromBuffer({ buffer: downloaded.buffer, mime, fileName }))
+    }
   }
   return { images, fileNames }
 }

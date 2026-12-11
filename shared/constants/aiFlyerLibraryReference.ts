@@ -14,12 +14,12 @@ export const AI_FLYER_LIBRARY_REFERENCE_PICKER_SUBTITLE =
 
 export const AI_FLYER_LIBRARY_REFERENCE_SEARCH_PLACEHOLDER = 'Search flyers by name or category' as const
 
-export const AI_FLYER_LIBRARY_REFERENCE_EMPTY = 'No image flyers in your library yet.' as const
+export const AI_FLYER_LIBRARY_REFERENCE_EMPTY = 'No flyers in your library yet.' as const
 
 export const AI_FLYER_LIBRARY_REFERENCE_NO_MATCH = 'No flyers match your search.' as const
 
 export const AI_FLYER_LIBRARY_REFERENCE_IMAGE_ONLY_HINT =
-  'Only image flyers (PNG, JPEG, WebP) can be used as AI references.' as const
+  'PDF and image flyers from your library can be used as AI references.' as const
 
 export const AI_FLYER_LIBRARY_REFERENCE_DONE_LABEL = 'Use selected' as const
 
@@ -34,7 +34,7 @@ export const AI_FLYER_LIBRARY_REFERENCE_NOT_FOUND_MESSAGE =
   'One or more reference flyers no longer exist.' as const
 
 export const AI_FLYER_LIBRARY_REFERENCE_NOT_IMAGE_MESSAGE =
-  'Only image flyers can be used as AI references.' as const
+  'Only PDF and image flyers can be used as AI references.' as const
 
 export function aiFlyerLibraryReferenceSelectedLabel(selected: number, remaining: number): string {
   return `${selected} selected · ${remaining} slot${remaining === 1 ? '' : 's'} left`

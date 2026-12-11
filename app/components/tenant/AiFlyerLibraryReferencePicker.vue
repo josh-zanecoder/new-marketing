@@ -109,12 +109,28 @@ const emit = defineEmits<{
                 >
                   <div class="aspect-[4/5] bg-slate-50">
                     <img
+                      v-if="option.contentType !== 'application/pdf'"
                       :src="option.imageUrl"
                       :alt="option.name"
                       loading="lazy"
                       class="h-full w-full object-cover"
                     >
+                    <ClientOnly v-else>
+                      <TenantFlyerPdfThumbnail :flyer-id="option.id" :alt="option.name" />
+                      <template #fallback>
+                        <div class="flex h-full w-full items-center justify-center bg-slate-50 text-xs font-semibold text-slate-400">
+                          PDF
+                        </div>
+                      </template>
+                    </ClientOnly>
                   </div>
+                  <span
+                    v-if="option.categoryName"
+                    class="absolute left-2 top-2 z-10 max-w-[calc(100%-3.5rem)] truncate rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-primary-700 shadow-sm ring-1 ring-primary-200/80 backdrop-blur-sm"
+                    :title="option.categoryName"
+                  >
+                    {{ option.categoryName }}
+                  </span>
                   <span
                     class="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full ring-1 transition"
                     :class="
@@ -129,9 +145,6 @@ const emit = defineEmits<{
                   <div class="space-y-0.5 px-2.5 py-2">
                     <p class="truncate text-xs font-medium text-slate-800" :title="option.name">
                       {{ option.name }}
-                    </p>
-                    <p v-if="option.categoryName" class="truncate text-[11px] text-slate-500">
-                      {{ option.categoryName }}
                     </p>
                   </div>
                 </button>

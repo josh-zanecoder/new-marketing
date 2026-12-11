@@ -32,6 +32,7 @@ import {
   aiFlyerGeneratedDataUrl,
   type AiFlyerReferenceImage
 } from '@server/utils/aiFlyer/aiFlyerGenerateTypes'
+import { aiFlyerGeneratedPdfDataUrl } from '@server/utils/aiFlyer/aiFlyerGeneratedPdfDataUrl'
 import { generateAiFlyerImage } from '@server/utils/aiFlyer/generateAiFlyerImage'
 import { resolveAiFlyerRequestReferences } from '@server/utils/aiFlyer/resolveAiFlyerRequestReferences'
 import { resolveAiFlyerBrandLogoReferenceForGenerate } from '@server/utils/aiFlyer/resolveAiFlyerBrandLogoReference'
@@ -40,6 +41,11 @@ import {
   flyerApprovalApiPayload,
   flyerApprovalFieldsOnAiMutation
 } from '@server/utils/flyer/flyerApproval'
+import {
+  AI_FLYER_OUTPUT_FORMAT_BODY_KEY,
+  AI_FLYER_OUTPUT_FORMAT_PDF,
+  parseAiFlyerOutputFormat
+} from '~~/shared/constants/aiFlyerOutputFormat'
 
 /**
  * Tenant: generate a Marketing Flyer image with the tenant's configured provider.
@@ -141,7 +147,11 @@ export default defineEventHandler(async (event) => {
   }
 
   const tenantName = await resolveCustomMarketingTenantFolderName(auth)
-  const dataUrl = aiFlyerGeneratedDataUrl(generated)
+  const outputFormat = parseAiFlyerOutputFormat(body[AI_FLYER_OUTPUT_FORMAT_BODY_KEY])
+  const dataUrl =
+    outputFormat === AI_FLYER_OUTPUT_FORMAT_PDF
+      ? aiFlyerGeneratedPdfDataUrl(generated)
+      : aiFlyerGeneratedDataUrl(generated)
   const uploaded = await uploadFlyerDataUrlToGcs({
     tenantName,
     dataUrl,
@@ -153,7 +163,7 @@ export default defineEventHandler(async (event) => {
     categoryId: categoryObjectId ?? null,
     imageUrl: uploaded.url,
     objectPath: uploaded.objectPath,
-    fileName: uploaded.objectPath.split('/').pop() || `${name}.png`,
+    fileName: uploaded.objectPath.split('/').pop() || `${name}.${outputFormat === AI_FLYER_OUTPUT_FORMAT_PDF ? 'pdf' : 'png'}`,
     contentType: uploaded.contentType,
     size: uploaded.size,
     source: FLYER_SOURCE_AI,
