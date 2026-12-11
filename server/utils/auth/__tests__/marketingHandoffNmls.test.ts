@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { loNmlsByEmailFromHandoffAes } from '../marketingHandoffJwt'
-import { nmlsFromHandoffLoDirectory } from '@server/utils/emailMerge/tenantUserFromAuth'
+import {
+  handoffLoDirectoryFieldsForEmail,
+  nmlsFromHandoffLoDirectory,
+  phoneFromHandoffLoDirectory
+} from '@server/utils/emailMerge/tenantUserFromAuth'
 
 describe('loNmlsByEmailFromHandoffAes', () => {
   it('maps Retail AES tuples to email → NMLS', () => {
@@ -48,5 +52,63 @@ describe('nmlsFromHandoffLoDirectory', () => {
         'amy@acme.com'
       )
     ).toBe('999')
+  })
+})
+
+describe('phoneFromHandoffLoDirectory', () => {
+  it('returns launcher phone when email matches session user', () => {
+    expect(
+      phoneFromHandoffLoDirectory(
+        {
+          type: 'tenantApiKey',
+          role: 'tenant',
+          tenantName: 'Demo',
+          dbName: 'demo',
+          tenantUserEmail: 'hello+test@zanecoder.com',
+          tenantUserPhone: '(192) 020-0202'
+        },
+        'hello+test@zanecoder.com'
+      )
+    ).toBe('(192) 020-0202')
+  })
+
+  it('returns AES directory phone for another LO', () => {
+    expect(
+      phoneFromHandoffLoDirectory(
+        {
+          type: 'tenantApiKey',
+          role: 'tenant',
+          tenantName: 'Demo',
+          dbName: 'demo',
+          tenantUserEmail: 'om@acme.com',
+          handoffAes: [
+            {
+              email: 'amy@acme.com',
+              name: 'Amy Li',
+              phone: '(586) 894-7969',
+              nmls: '999'
+            }
+          ]
+        },
+        'amy@acme.com'
+      )
+    ).toBe('(586) 894-7969')
+  })
+
+  it('bundles phone + nmls for signature gap-fill', () => {
+    expect(
+      handoffLoDirectoryFieldsForEmail(
+        {
+          type: 'tenantApiKey',
+          role: 'tenant',
+          tenantName: 'Demo',
+          dbName: 'demo',
+          tenantUserEmail: 'lo@acme.com',
+          tenantUserPhone: '555-0100',
+          tenantUserNmls: '1234'
+        },
+        'lo@acme.com'
+      )
+    ).toEqual({ phone: '555-0100', nmls: '1234' })
   })
 })

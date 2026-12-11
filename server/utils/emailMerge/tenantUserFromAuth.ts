@@ -60,6 +60,10 @@ export function nmlsFromHandoffLoDirectory(
     const fromMap = map[emailLower]
     if (typeof fromMap === 'string' && fromMap.trim()) return fromMap.trim()
   }
+  const fromAes = auth.handoffAes?.find(
+    (entry) => String(entry.email ?? '').trim().toLowerCase() === emailLower
+  )
+  if (fromAes?.nmls?.trim()) return fromAes.nmls.trim()
   // Session user: launcher NMLS from Retail licenseNumber.
   const selfEmail = String(auth.tenantUserEmail ?? '')
     .trim()
@@ -68,6 +72,43 @@ export function nmlsFromHandoffLoDirectory(
     return auth.tenantUserNmls.trim()
   }
   return ''
+}
+
+/** Phone for a From email from Retail AES / launcher handoff (when contact metadata has none). */
+export function phoneFromHandoffLoDirectory(
+  auth: unknown,
+  email: string
+): string {
+  const emailLower = String(email ?? '')
+    .trim()
+    .toLowerCase()
+  if (!emailLower.includes('@') || !isTenantApiKeyAuthContext(auth)) return ''
+  const fromAes = auth.handoffAes?.find(
+    (entry) => String(entry.email ?? '').trim().toLowerCase() === emailLower
+  )
+  if (fromAes?.phone?.trim()) return fromAes.phone.trim()
+  // Session user: launcher phone from Retail User.phone (JWT / session).
+  const selfEmail = String(auth.tenantUserEmail ?? '')
+    .trim()
+    .toLowerCase()
+  if (selfEmail && selfEmail === emailLower && auth.tenantUserPhone?.trim()) {
+    return auth.tenantUserPhone.trim()
+  }
+  return ''
+}
+
+/** Phone + NMLS gap-fill from Retail handoff for LO email signatures. */
+export function handoffLoDirectoryFieldsForEmail(
+  auth: unknown,
+  email: string
+): { phone?: string; nmls?: string } | undefined {
+  const phone = phoneFromHandoffLoDirectory(auth, email)
+  const nmls = nmlsFromHandoffLoDirectory(auth, email)
+  if (!phone && !nmls) return undefined
+  return {
+    ...(phone ? { phone } : {}),
+    ...(nmls ? { nmls } : {})
+  }
 }
 
 /** Prefer session fields; fill gaps from campaign snapshot (e.g. phone saved at campaign create). */

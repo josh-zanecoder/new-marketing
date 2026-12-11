@@ -106,14 +106,18 @@ const {
   aiFlyerProvider,
   aiFlyerApiKeyConfigured,
   loadDefaultCampaignSender,
-  loaded: flyersFlagLoaded
+  loaded: flyersFlagLoaded,
+  loadSucceeded: flyersMeLoadSucceeded
 } = useDefaultCampaignSender()
 const { setRetailFlag } = useFlyerContactCopy()
 watch(allowTenantRetailFlyerContact, setRetailFlag, { immediate: true })
 void loadDefaultCampaignSender()
 
 const canUseMarketingFlyers = computed(
-  () => flyersFlagLoaded.value && allowTenantMarketingFlyers.value === true
+  () =>
+    flyersFlagLoaded.value &&
+    flyersMeLoadSucceeded.value &&
+    allowTenantMarketingFlyers.value === true
 )
 
 const { canCreateAiFlyers, canReviseAiFlyers, canConfigureAiFlyers } =
@@ -294,9 +298,9 @@ function historyPreviewFlyer() {
 }
 
 watch(
-  [flyersFlagLoaded, allowTenantMarketingFlyers],
-  ([loaded, allowed]) => {
-    if (!loaded) return
+  [flyersFlagLoaded, flyersMeLoadSucceeded, allowTenantMarketingFlyers],
+  ([loaded, succeeded, allowed]) => {
+    if (!loaded || !succeeded) return
     if (!allowed) {
       void router.replace('/tenant/dashboard')
       return

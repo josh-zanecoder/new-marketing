@@ -127,20 +127,49 @@ describe('renderLoEmailSignatureHtml', () => {
     expect(html).toContain('alt="Twitter"')
     expect(html).toContain('alt="LinkedIn"')
     expect(html).toContain('alt="Instagram"')
+    expect(html).toContain('instagram.com/sistar_mortgage_company')
+    expect(html).toContain('/email-signature/instagram.png')
     expect(html).not.toContain('data:image/png;base64,')
     expect(html).not.toMatch(/>F<\/a>/)
     expect(html).not.toMatch(/>T<\/a>/)
   })
 
-  it('refreshes stale Instagram data URI to the public asset path', () => {
-    const stale =
-      '<img src="data:image/png;base64,AAA" alt="Instagram" width="22" height="22" />'
+  it('keeps Instagram in custom templates and rewrites to the brand URL + hosted icon', () => {
+    const stale = [
+      '<td><a href="https://www.instagram.com/old-handle" title="Instagram">',
+      '<img src="data:image/png;base64,AAA" alt="Instagram" width="22" height="22" />',
+      '</a></td>'
+    ].join('')
     const html = renderLoEmailSignatureHtml(stale, profile)
+    expect(html).toContain('instagram.com/sistar_mortgage_company')
     expect(html).toContain('alt="Instagram"')
     expect(html).not.toContain('data:image/png;base64,AAA')
-    expect(html).toMatch(
-      /<img[^>]*src="\/email-signature\/instagram\.png"[^>]*alt="Instagram"/i
-    )
+  })
+
+  it('renders the phone row when the LO phone is present', () => {
+    const html = renderLoEmailSignatureHtml(null, profile)
+    expect(html).toContain('(586) 894-7969')
+    expect(html).toMatch(/href="tel:5868947969"/)
+    expect(html).toMatch(/>p:\s*</)
+  })
+
+  it('formats raw digit phones as US (xxx) xxx-xxxx in the signature', () => {
+    const html = renderLoEmailSignatureHtml(null, {
+      name: 'John Broker',
+      email: 'hello+sistarlo@zanecoder.com',
+      phone: '5123123323',
+      nmls: '12345678'
+    })
+    expect(html).toContain('(512) 312-3323')
+    expect(html).not.toMatch(/>5123123323</)
+    expect(html).toMatch(/href="tel:5123123323"/)
+  })
+
+  it('hides the hollow p: row when phone is missing', () => {
+    const html = renderLoEmailSignatureHtml(null, { name: 'Amy', email: 'a@b.com', phone: '' })
+    expect(html).not.toMatch(/>p:\s*</)
+    expect(html).toContain('Sistar Mortgage')
+    expect(html).toMatch(/>e:\s*</)
   })
 
   it('top-aligns the company logo instead of vertically centering it', () => {

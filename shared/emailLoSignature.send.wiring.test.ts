@@ -11,11 +11,13 @@ const root = resolve(__dirname, '..')
 const read = (rel: string) => readFileSync(resolve(root, rel), 'utf8')
 
 describe('LO email signature send behavior (Option A — sender)', () => {
-  it('selected LO uses directory/operator profile; contact_owner uses contact metadata', () => {
+  it('selected LO uses directory/operator profile; contact_owner fills phone gaps from operator', () => {
     const send = read('server/services/send-campaign.service.ts')
     expect(send).toContain('findContactOwnerProfileByEmail')
     expect(send).toContain('selectedLoSignatureProfile')
     expect(send).toContain('userMergeSnapshotFromContactOwner(contact)')
+    expect(send).toContain('operatorIfFrom')
+    expect(send).toContain('mergeUserSnapshotsForEmail')
     expect(send).toContain('useSelectedLoSender')
   })
 
@@ -32,11 +34,12 @@ describe('LO email signature send behavior (Option A — sender)', () => {
     expect(html).toMatch(/>e:\s*</)
   })
 
-  it('test send mirrors campaign send gating', () => {
+  it('test send mirrors campaign send gating and fills phone from handoff', () => {
     const testSend = read('server/services/send-test-email.service.ts')
     expect(testSend).toContain('registryMeta.allowTenantLoEmailSignature')
     expect(testSend).toContain('appendLoEmailSignature')
     expect(testSend).toContain('findContactOwnerProfileByEmail')
+    expect(testSend).toContain('handoffLoDirectoryFieldsForEmail')
   })
 
   it('hosts signature images to HTTPS GCS before Gmail delivery', () => {

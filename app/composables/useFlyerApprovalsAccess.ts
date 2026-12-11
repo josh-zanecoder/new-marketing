@@ -9,8 +9,8 @@ export type FlyerApprovalsTenantFlags = Pick<
  * Who may open Flyer approvals. `accessResolved` stays false until both the tenant flags and
  * `/me` (approver permission) have loaded, so the page never decides "empty" or "no access" early.
  *
- * `tenantFlags` must be the caller's `useDefaultCampaignSender()` instance that actually runs
- * `loadDefaultCampaignSender()` — each call creates fresh refs, so a private instance never loads.
+ * `tenantFlags` should be the caller's `useDefaultCampaignSender()` (shared `useState` cache).
+ * Prefer passing the same object that awaits `loadDefaultCampaignSender()` so access waits on that load.
  */
 export function useFlyerApprovalsAccess(tenantFlags: FlyerApprovalsTenantFlags) {
   const {

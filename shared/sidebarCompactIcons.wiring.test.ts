@@ -4,6 +4,16 @@ import { describe, expect, it } from 'vitest'
 
 const layout = readFileSync(resolve(__dirname, '..', 'app/layouts/default.vue'), 'utf8')
 
+describe('Sidebar active state: only one item looks selected', () => {
+  it('uses longest-prefix active helper instead of NuxtLink inclusive active-class', () => {
+    expect(layout).toContain('isMarketingSidebarNavActive')
+    expect(layout).toContain('sidebarNavItemIsActive(item.to)')
+    expect(layout).toContain('active-class="marketing-sidebar-link-match"')
+    expect(layout).toContain('exact-active-class="marketing-sidebar-link-exact"')
+    expect(layout).not.toContain(':active-class="navLinkActiveClass"')
+  })
+})
+
 describe('Sidebar collapsed (icons only): every item keeps its icon', () => {
   it('hides only the text label, not every direct <span> of the link', () => {
     // `[&>span]:sr-only` also hid the span that wraps the Template approvals icon + badge.

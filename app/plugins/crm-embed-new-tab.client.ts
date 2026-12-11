@@ -10,6 +10,7 @@ import {
 
 const CRM_MARKETING_BASE_KEY = 'marketing.crmMarketingBase'
 const CRM_TAB_BASE_COOKIE = 'marketing_crm_tab_base'
+const ORIG_HREF_ATTR = 'data-marketing-orig-href'
 
 function readStoredCrmMarketingBase(): string {
   try {
@@ -32,6 +33,10 @@ function writeStoredCrmMarketingBase(value: string): void {
 /**
  * CRM iframe: rewrite internal links so “open in new tab” stays in CRM (Back stays visible).
  * Top-level tab with the CRM embed cookie: bounce to CRM `/marketing?path=…`.
+ *
+ * Left-clicks on same-origin `/tenant/...` hrefs are NOT intercepted — NuxtLink navigates.
+ * Intercept only when href was rewritten to the CRM host (new-tab arm), using the stored
+ * tenant path so we never navigate to a stale/wrong page (e.g. Images → Campaigns).
  */
 export default defineNuxtPlugin((nuxtApp) => {
   if (!import.meta.client) return
@@ -102,10 +107,29 @@ export default defineNuxtPlugin((nuxtApp) => {
     return anchor instanceof HTMLAnchorElement ? anchor : null
   }
 
+  /** Prefer explicit tenant path (sidebar sets data-marketing-path) over href parsing. */
   function pathFromAnchor(anchor: HTMLAnchorElement): string {
-    const fromHref = marketingTenantPathFromHref(anchor.getAttribute('href') || '', window.location.origin)
-    if (fromHref) return fromHref
-    return safeMarketingTenantPath(anchor.dataset.marketingPath || '')
+    const fromData = safeMarketingTenantPath(anchor.dataset.marketingPath || '')
+    if (fromData) return fromData
+    return marketingTenantPathFromHref(anchor.getAttribute('href') || '', window.location.origin)
+  }
+
+  function hrefIsRewrittenToCrm(anchor: HTMLAnchorElement): boolean {
+    const href = (anchor.getAttribute('href') || '').trim()
+    if (!href) return false
+    try {
+      const u = new URL(href, window.location.origin)
+      return u.origin !== window.location.origin
+    } catch {
+      return false
+    }
+  }
+
+  function restoreOrigHref(anchor: HTMLAnchorElement): void {
+    const orig = anchor.getAttribute(ORIG_HREF_ATTR)
+    if (!orig) return
+    anchor.setAttribute('href', orig)
+    anchor.removeAttribute(ORIG_HREF_ATTR)
   }
 
   /** Point one link at CRM only for the gesture that is about to open a new tab. */
@@ -116,9 +140,13 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (!base) return
     const crmHref = buildCrmMarketingTabUrl(base, path)
     if (!crmHref) return
+    const currentHref = anchor.getAttribute('href') || ''
+    if (!anchor.getAttribute(ORIG_HREF_ATTR) && currentHref && currentHref !== crmHref) {
+      anchor.setAttribute(ORIG_HREF_ATTR, currentHref)
+    }
     anchor.dataset.marketingPath = path
     anchor.dataset.marketingCrmHref = crmHref
-    if (anchor.getAttribute('href') !== crmHref) anchor.setAttribute('href', crmHref)
+    if (currentHref !== crmHref) anchor.setAttribute('href', crmHref)
   }
 
   function isNewTabGesture(event: MouseEvent | PointerEvent): boolean {
@@ -139,16 +167,35 @@ export default defineNuxtPlugin((nuxtApp) => {
   function onClick(event: MouseEvent): void {
     const anchor = anchorFromEvent(event)
     if (!anchor || event.defaultPrevented || isNewTabGesture(event) || event.button !== 0) return
+
+    // Same-origin tenant links: let NuxtLink handle navigation (avoids wrong-path jumps).
+    if (!hrefIsRewrittenToCrm(anchor)) {
+      restoreOrigHref(anchor)
+      return
+    }
+
     const path = pathFromAnchor(anchor)
-    if (!path) return
+    if (!path) {
+      restoreOrigHref(anchor)
+      return
+    }
     event.preventDefault()
     event.stopImmediatePropagation()
+    restoreOrigHref(anchor)
     void navigateTo(path)
+  }
+
+  // After a context-menu / cancelled new-tab, put the in-app href back.
+  function onFocusOut(): void {
+    document.querySelectorAll(`a[${ORIG_HREF_ATTR}]`).forEach((node) => {
+      if (node instanceof HTMLAnchorElement) restoreOrigHref(node)
+    })
   }
 
   nuxtApp.hook('app:mounted', () => {
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('contextmenu', onContextMenu, true)
     document.addEventListener('click', onClick, true)
+    window.addEventListener('focus', onFocusOut)
   })
 })
