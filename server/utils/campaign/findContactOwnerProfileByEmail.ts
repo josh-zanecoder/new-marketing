@@ -113,9 +113,9 @@ export async function findContactOwnerProfileByEmail(
     email?: unknown
   }>
 
-  if (!rows.length) return undefined
-
-  const bestName = pickBestOwnerNameFields(rows)
+  const bestName = rows.length
+    ? pickBestOwnerNameFields(rows)
+    : { firstName: '', lastName: '', avatarUrl: '' }
   let bestNmls = ''
   let bestPhone = ''
   for (const row of rows) {
@@ -127,6 +127,20 @@ export async function findContactOwnerProfileByEmail(
     if (!bestPhone && phone) bestPhone = phone
     if (bestNmls && bestPhone) break
   }
+
+  // Fallback: LO may exist as a contact row (email match) with `phone` even when
+  // ownerPhone metadata was never synced from Retail.
+  if (!bestPhone) {
+    const selfContact = (await Contact.findOne({
+      $expr: { $eq: [emailLowerExpr('$email'), emailLower] }
+    })
+      .select({ phone: 1 })
+      .lean()) as { phone?: unknown } | null
+    const ownPhone = coerceOwnerMetadataString(selfContact?.phone)
+    if (ownPhone) bestPhone = ownPhone
+  }
+
+  if (!rows.length && !bestPhone && !bestNmls) return undefined
 
   return userMergeSnapshotFromContactOwnerMetadata({
     ownerEmail: emailLower,

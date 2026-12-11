@@ -19,6 +19,8 @@ describe('LO email signature send behavior (Option A — sender)', () => {
     expect(send).toContain('operatorIfFrom')
     expect(send).toContain('mergeUserSnapshotsForEmail')
     expect(send).toContain('useSelectedLoSender')
+    expect(send).toContain('signatureLoSnapshot')
+    expect(send).toContain('resolveSelectedLoSignatureSnapshot')
   })
 
   it('flag off path never requires a profile; missing NMLS still builds HTML', () => {

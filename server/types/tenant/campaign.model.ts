@@ -46,6 +46,11 @@ export interface CampaignLean {
   updatedAt?: Date
   clientId?: string
   mergeUserSnapshot?: CampaignMergeUserSnapshot
+  /**
+   * Selected-LO phone/NMLS for the email signature, frozen at send-start (auth/AES available).
+   * Workers use this when contact owner metadata has no phone.
+   */
+  signatureLoSnapshot?: CampaignMergeUserSnapshot
   /** Set at create from creator session; not updated on edit. */
   replyTo?: CampaignReplyTo
   metadata?: CampaignMetadata

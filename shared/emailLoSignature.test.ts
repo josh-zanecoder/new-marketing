@@ -165,11 +165,13 @@ describe('renderLoEmailSignatureHtml', () => {
     expect(html).toMatch(/href="tel:5123123323"/)
   })
 
-  it('hides the hollow p: row when phone is missing', () => {
+  it('keeps the p: label when phone is missing', () => {
     const html = renderLoEmailSignatureHtml(null, { name: 'Amy', email: 'a@b.com', phone: '' })
-    expect(html).not.toMatch(/>p:\s*</)
+    expect(html).toMatch(/>p:\s*</)
+    expect(html).not.toMatch(/href="tel:[^"]*\d/)
     expect(html).toContain('Sistar Mortgage')
     expect(html).toMatch(/>e:\s*</)
+    expect(html.indexOf('>p:')).toBeLessThan(html.indexOf('>e:'))
   })
 
   it('top-aligns the company logo instead of vertically centering it', () => {

@@ -73,6 +73,11 @@ export const campaignSchema = new mongoose.Schema({
   clientId: { type: String, default: '' },
   /** CRM user profile at last save; used at send time for {{ user.* }} when worker has no session. */
   mergeUserSnapshot: { type: mergeUserSnapshotSchema, required: false },
+  /**
+   * Selected-LO signature fields (phone/NMLS) frozen at send-start while auth/AES is available.
+   * Workers merge this into the LO signature when contact metadata lacks phone.
+   */
+  signatureLoSnapshot: { type: mergeUserSnapshotSchema, required: false },
   /** Reply-To header from the user who created the campaign (frozen at create). */
   replyTo: { type: replyToSchema, required: false },
   metadata: { type: campaignMetadataSchema, default: () => ({}) },

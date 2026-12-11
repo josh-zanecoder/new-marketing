@@ -115,7 +115,7 @@ export const LO_EMAIL_SIGNATURE_MERGE_TOKENS = [
   {
     token: '{{lo.phoneLine}}',
     label: 'Phone line',
-    description: 'Full “p: …” row, or empty when phone is unknown'
+    description: 'Always shows the “p:” row; number included when known'
   },
   { token: '{{lo.email}}', label: 'Email', description: 'From sender address' },
   { token: '{{lo.phoneTel}}', label: 'Phone (tel:)', description: 'Digits-only for tel: links' }
@@ -730,6 +730,15 @@ function mergeValuesFromProfile(profile: LoEmailSignatureProfile): Record<string
   const phoneEscaped = escapeHtml(phoneDisplay)
   const phoneTel = escapeHtml(phoneRaw.replace(/[^\d+]/g, ''))
   const red = LO_EMAIL_SIGNATURE_BRAND_RED
+  // Always show the `p:` row (even with no number) so layout matches `e:`.
+  const phoneLine = [
+    `<div style="margin-top:1px;line-height:1.2;color:${red};">`,
+    `<span style="font-weight:700;">p:</span>`,
+    phoneDisplay
+      ? ` <a href="tel:${phoneTel}" style="color:${red};text-decoration:none;">${phoneEscaped}</a>`
+      : '',
+    `</div>`
+  ].join('')
   return {
     name: escapeHtml(trimField(profile.name) || 'Loan Officer'),
     title: escapeHtml(trimField(profile.title) || LO_EMAIL_SIGNATURE_TITLE),
@@ -738,14 +747,7 @@ function mergeValuesFromProfile(profile: LoEmailSignatureProfile): Record<string
       ? `<div style="margin-top:2px;font-size:13px;line-height:1.4;color:#333333;">NMLS: #${nmlsEscaped}</div>`
       : '',
     phone: phoneEscaped,
-    phoneLine: phoneDisplay
-      ? [
-          `<div style="margin-top:1px;line-height:1.2;color:${red};">`,
-          `<span style="font-weight:700;">p:</span> `,
-          `<a href="tel:${phoneTel}" style="color:${red};text-decoration:none;">${phoneEscaped}</a>`,
-          `</div>`
-        ].join('')
-      : '',
+    phoneLine,
     email: escapeHtml(email),
     phoneTel
   }
@@ -770,29 +772,29 @@ export function ensureLoEmailSignatureNmlsLine(html: string, nmlsLine: string): 
 }
 
 /**
- * Insert / repair the phone row for custom templates that still use a bare `p:` line.
- * When phone is empty, strip hollow `p:` rows so the signature does not show a blank phone.
+ * Insert / repair the phone row for custom templates that omit `{{lo.phoneLine}}`.
+ * Always keeps a visible `p:` label (number optional).
  */
 export function ensureLoEmailSignaturePhoneLine(html: string, phoneLine: string): string {
   const line = String(phoneLine ?? '').trim()
-  let out = String(html ?? '')
-  // Hollow p: row (no digits in the tel link / text) → remove or replace.
-  const hollowPhoneRow =
-    /<div\b[^>]*>\s*(?:<span\b[^>]*>\s*)?p:\s*(?:<\/span>)?\s*(?:<a\b[^>]*href="tel:"[^>]*>\s*<\/a>)?\s*<\/div>/gi
-  if (line) {
-    if (/href="tel:[^"]*\d/i.test(out) || />\s*p:\s*<\/span>\s*<a\b[^>]*>[^<]*\d/i.test(out)) {
-      return out
-    }
+  if (!line) return String(html ?? '')
+  const out = String(html ?? '')
+  const hasPhoneLabel = /<span\b[^>]*>\s*p:\s*<\/span>|>\s*p:\s*</i.test(out)
+  if (hasPhoneLabel) {
+    // Replace hollow/empty p: row with the canonical line when the number is known.
+    if (!/href="tel:[^"]*\d/i.test(line)) return out
+    const hollowPhoneRow =
+      /<div\b[^>]*>\s*(?:<span\b[^>]*>\s*)?p:\s*(?:<\/span>)?\s*(?:<a\b[^>]*href="tel:"[^>]*>\s*<\/a>)?\s*<\/div>/i
     if (hollowPhoneRow.test(out)) {
       return out.replace(hollowPhoneRow, line)
     }
-    // After company name, before email row.
-    return out.replace(
-      /(Sistar Mortgage\s*<\/div>)(\s*<div\b[^>]*>\s*(?:<span\b[^>]*>\s*)?e:)/i,
-      `$1${line}$2`
-    )
+    return out
   }
-  return out.replace(hollowPhoneRow, '')
+  // After company name, before email row.
+  return out.replace(
+    /(Sistar Mortgage\s*<\/div>)(\s*<div\b[^>]*>\s*(?:<span\b[^>]*>\s*)?e:)/i,
+    `$1${line}$2`
+  )
 }
 
 /**

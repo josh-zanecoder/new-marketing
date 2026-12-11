@@ -72,6 +72,7 @@ import {
   userMergeSnapshotFromContactOwner
 } from '../utils/emailMerge/tenantUserFromAuth'
 import { findContactOwnerProfileByEmail } from '../utils/campaign/findContactOwnerProfileByEmail'
+import { resolveSelectedLoSignatureSnapshot } from '../utils/campaign/resolveLoSignatureSnapshot'
 import { ctaClickUrlBuilder } from '../utils/ctaClickToken'
 import { inlineEmailCss } from '../utils/email/inlineEmailCss'
 import { campaignBatchBrevoIdempotencyKey } from '../utils/campaignSend/campaignBatchBrevoIdempotencyKey'
@@ -96,6 +97,32 @@ const MISSING_PROVIDER_MESSAGE_ID_MESSAGE =
 
 function logSend(event: string, details: Record<string, unknown>) {
   console.log(`[SendCampaign] ${event}`, details)
+}
+
+/** Freeze selected-LO phone/NMLS while HTTP auth (AES) is still available for workers. */
+async function signatureLoSnapshotForSend(input: {
+  Contact: ContactModel
+  campaign: CampaignLean
+  auth?: unknown
+  operatorUser?: CampaignMergeUserSnapshot | null
+}): Promise<CampaignMergeUserSnapshot | undefined> {
+  const email = String(input.campaign.sender?.email ?? '')
+    .trim()
+    .toLowerCase()
+  if (
+    !shouldUsePersistedSelectedLoSender({
+      senderMode: input.campaign.senderMode,
+      senderEmail: email
+    })
+  ) {
+    return undefined
+  }
+  return resolveSelectedLoSignatureSnapshot({
+    Contact: input.Contact as ContactModel,
+    senderEmail: email,
+    operatorUser: input.operatorUser ?? input.campaign.mergeUserSnapshot,
+    auth: input.auth
+  })
 }
 
 function logSendWarn(event: string, details: Record<string, unknown>) {
@@ -466,12 +493,20 @@ export async function beginCampaignSend(
     }
 
     const snap = options?.mergeUserSnapshot
+    const { Contact } = models
+    const signatureLoSnapshot = await signatureLoSnapshotForSend({
+      Contact: Contact as ContactModel,
+      campaign,
+      auth: options?.auth,
+      operatorUser: snap ?? campaign.mergeUserSnapshot
+    })
     await (Campaign as CampaignModel).updateOne(campaignScope, {
       $set: {
         status: 'Sending',
         sendRunId,
         sendPage: 0,
-        ...(snap ? { mergeUserSnapshot: snap } : {})
+        ...(snap ? { mergeUserSnapshot: snap } : {}),
+        ...(signatureLoSnapshot ? { signatureLoSnapshot } : {})
       }
     })
 
@@ -603,12 +638,19 @@ export async function beginCampaignSend(
   }
 
   const snap = options?.mergeUserSnapshot
+  const signatureLoSnapshot = await signatureLoSnapshotForSend({
+    Contact: models.Contact as ContactModel,
+    campaign,
+    auth: options?.auth,
+    operatorUser: snap ?? campaign.mergeUserSnapshot
+  })
   await (Campaign as CampaignModel).updateOne(campaignScope, {
     $set: {
       status: 'Sending',
       sendRunId,
       sendPage: 0,
-      ...(snap ? { mergeUserSnapshot: snap } : {})
+      ...(snap ? { mergeUserSnapshot: snap } : {}),
+      ...(signatureLoSnapshot ? { signatureLoSnapshot } : {})
     },
     $unset: { scheduledAt: 1 }
   })
@@ -928,7 +970,8 @@ export async function processBatch(
       selectedLoSignatureProfile = mergeUserSnapshotsForEmail(
         fromContacts,
         operatorIfSelf,
-        variableFallback
+        variableFallback,
+        campaign.signatureLoSnapshot
       )
     }
     // Gmail strips data: / relative signature images — host once per batch to HTTPS GCS.
