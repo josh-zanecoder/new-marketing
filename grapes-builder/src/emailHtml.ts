@@ -3,6 +3,8 @@
  * save full HTML documents to Mongo; load body+styles into Grapes.
  */
 
+import { hardenEmailIconImageWidths } from '../../shared/utils/emailEditorIconWidths'
+
 const BODY_WRAP_RE = /^<body[^>]*>([\s\S]*)<\/body>$/i
 const HTML_DOC_RE = /<html[^>]*>([\s\S]*)<\/html>/i
 const HEAD_BLOCK_RE = /<head[^>]*>([\s\S]*?)<\/head>/i
@@ -117,7 +119,9 @@ export function deserializeEmailEditorHtml(stored: string): string {
   if (!trimmed) return trimmed
 
   const htmlMatch = trimmed.match(HTML_DOC_RE)
-  if (!htmlMatch?.[1]) return trimmed
+  if (!htmlMatch?.[1]) {
+    return hardenEmailIconImageWidths(trimmed)
+  }
 
   const docInner = htmlMatch[1]
   const headContent = docInner.match(HEAD_BLOCK_RE)?.[1] ?? ''
@@ -133,5 +137,7 @@ export function deserializeEmailEditorHtml(stored: string): string {
   const headTags = headWithoutStyle.replace(/<!--[\s\S]*?-->/g, '').trim()
   const styleBlock = styles.length ? `<style>${styles.join('\n')}</style>` : ''
 
-  return `${styleBlock}${headTags ? `${headTags}\n` : ''}${bodyContent}`
+  return hardenEmailIconImageWidths(
+    `${styleBlock}${headTags ? `${headTags}\n` : ''}${bodyContent}`
+  )
 }

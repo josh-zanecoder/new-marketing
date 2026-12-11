@@ -29,13 +29,32 @@ export { rearrangeImageInRow, wrapAdjacentImages }
 
 const PLACEMENT_RETRY_MS = [0, 50, 120, 250]
 
+/** Depth counter: suppress auto-wrap while loading HTML into Grapes (`setComponents`). */
+let imageRowLoadSuspendDepth = 0
+
+export function isGrapesEmailImageRowLoadSuspended(): boolean {
+  return imageRowLoadSuspendDepth > 0
+}
+
+/** Run `fn` without image-row auto-wrap on `component:add` (initial template load). */
+export function withGrapesEmailImageRowLoadSuspended<T>(fn: () => T): T {
+  imageRowLoadSuspendDepth += 1
+  try {
+    return fn()
+  } finally {
+    imageRowLoadSuspendDepth -= 1
+  }
+}
+
 function scheduleImagePlacement(component: GrapesComponent | undefined) {
   if (!component || !isGrapesImageComponent(component)) return
   if (isGrapesEmailImageRowMerging()) return
+  if (isGrapesEmailImageRowLoadSuspended()) return
 
   for (const delay of PLACEMENT_RETRY_MS) {
     window.setTimeout(() => {
       if (isGrapesEmailImageRowMerging()) return
+      if (isGrapesEmailImageRowLoadSuspended()) return
       // Component may already have been removed/merged by an earlier retry.
       if (!component.getEl?.() && !component.parent?.()) return
       onGrapesEmailImagePlacement(component)

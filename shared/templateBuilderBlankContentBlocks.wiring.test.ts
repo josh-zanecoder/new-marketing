@@ -91,6 +91,8 @@ describe('Template Builder blank content blocks', () => {
     expect(emailEditor).toContain("removeButton('views', 'open-blocks')")
     expect(emailEditor).toContain('showBlocksOnLoad: !isTextOnly.value')
     expect(emailEditor).toContain('if (!isTextOnly.value)')
+    expect(emailEditor).toMatch(/if \(isTextOnly\.value\)[\s\S]*else[\s\S]*setupGrapesEmailImageRow\(editor\)/)
+    expect(emailEditor).toContain('withGrapesEmailImageRowLoadSuspended')
   })
 
   it('sidebar Email builder stays gated by Grapes builder only', () => {

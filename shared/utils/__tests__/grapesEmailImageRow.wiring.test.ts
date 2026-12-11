@@ -31,10 +31,15 @@ describe('grapesEmailImageRow wiring', () => {
     const grapesMain = readFileSync(resolve(root, 'grapes-builder/src/main.ts'), 'utf8')
     expect(grapesMain).toContain("from '../../shared/utils/grapesEmailImageRow'")
     expect(grapesMain).toContain('setupGrapesEmailImageRow(editor')
+    expect(grapesMain).toContain('withGrapesEmailImageRowLoadSuspended')
 
     const emailEditor = readFileSync(resolve(root, 'app/pages/tenant/email-editor/index.vue'), 'utf8')
     expect(emailEditor).toContain("from '~~/shared/utils/grapesEmailImageRow'")
     expect(emailEditor).toContain('setupGrapesEmailImageRow(editor)')
+    expect(emailEditor).toContain('withGrapesEmailImageRowLoadSuspended')
+    // Text-only Edit must not register image-row auto-wrap.
+    expect(emailEditor).toContain('setupGrapesEmailImageRow(editor)')
+    expect(emailEditor).toMatch(/if \(isTextOnly\.value\)[\s\S]*else[\s\S]*setupGrapesEmailImageRow\(editor\)/)
   })
 
   it('listens for drag end and component add so same-row drop works', () => {
@@ -44,6 +49,8 @@ describe('grapesEmailImageRow wiring', () => {
     expect(source).toContain('onGrapesEmailImagePlacement')
     expect(source).toContain('enableGrapesIndependentImageResize')
     expect(source).toContain('setupGrapesEmailImageBesideDrop')
+    expect(source).toContain('withGrapesEmailImageRowLoadSuspended')
+    expect(source).toContain('isGrapesEmailImageRowLoadSuspended')
 
     const resize = readFileSync(resolve(root, 'shared/utils/grapesEmailImageRowResize.ts'), 'utf8')
     expect(resize).toContain('emailImageIndependentWidthStyle')
