@@ -46,7 +46,7 @@ describe('Template Builder blank content blocks', () => {
     expect(EMAIL_BLOCK_OPTIONS.some((entry) => entry.group === 'Layout')).toBe(true)
   })
 
-  it('admin copy states Edit text is copy-only and Template Builder keeps structure', () => {
+  it('admin copy states Edit text is copy-only and does not require Template Builder', () => {
     const templateBuilder = TENANT_FEATURE_PERMISSIONS.find(
       (permission) => permission.key === 'allowTenantTemplateBuilder'
     )
@@ -55,7 +55,16 @@ describe('Template Builder blank content blocks', () => {
       (permission) => permission.key === 'allowTenantEditText'
     )
     expect(editText?.description).toMatch(/copy only/i)
-    expect(editText?.description).toMatch(/no Add panel/i)
-    expect(editText?.description).toMatch(/Template Builder still includes full structure editing/i)
+    expect(editText?.description).toMatch(/no Template Builder nav/i)
+    expect(editText?.description).toMatch(/Does not require Template Builder/i)
+  })
+
+  it('Email editor and Add template open the canvas for Edit text without Template Builder', () => {
+    const emailEditor = readFileSync(resolve(root, 'app/pages/tenant/email-editor/index.vue'), 'utf8')
+    const addTemplate = readFileSync(resolve(root, 'app/pages/tenant/email-templates/add.vue'), 'utf8')
+    expect(emailEditor).toContain('allowTenantTemplateBuilder.value || allowTenantEditText.value')
+    expect(emailEditor).toContain(':can-edit-structure="allowTenantTemplateBuilder"')
+    expect(addTemplate).toContain('allowTenantTemplateBuilder.value || allowTenantEditText.value')
+    expect(addTemplate).toContain(':can-edit-structure="allowTenantTemplateBuilder"')
   })
 })

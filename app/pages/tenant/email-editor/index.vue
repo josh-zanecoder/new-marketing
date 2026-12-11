@@ -61,7 +61,12 @@ const {
 } = useDefaultCampaignSender()
 const builderMode = ref<'template' | 'grapes'>('template')
 const visualHtml = ref('')
-const canUseTemplate = computed(() => imagePermissionLoaded.value && allowTenantTemplateBuilder.value)
+/** Visual canvas: Template Builder (structure) and/or Edit text (copy-only). */
+const canUseTemplate = computed(
+  () =>
+    imagePermissionLoaded.value &&
+    (allowTenantTemplateBuilder.value || allowTenantEditText.value)
+)
 const canUseGrapes = computed(
   () =>
     imagePermissionLoaded.value &&
@@ -1133,6 +1138,7 @@ function handleSaveAndExit() {
         :source-html="initialHtml || ''"
         :can-upload-image="true"
         :can-edit-text="allowTenantEditText"
+        :can-edit-structure="allowTenantTemplateBuilder"
         :can-resize-image="allowTenantResizeImage"
         :can-replace-image="allowTenantReplaceImage"
         @loaded-template="onLoadedTemplate"

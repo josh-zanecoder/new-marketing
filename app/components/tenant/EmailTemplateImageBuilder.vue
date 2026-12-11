@@ -814,13 +814,21 @@ function textElementFromTarget(target: HTMLElement | null): HTMLElement | null {
   return null
 }
 
+function setFrameEditingActive(doc: Document | null, active: boolean) {
+  if (!doc?.body) return
+  if (active) doc.body.setAttribute('data-email-editing-active', '')
+  else doc.body.removeAttribute('data-email-editing-active')
+}
+
 function detachTextEdit(el: HTMLElement, previousColor: string) {
   unbindEditorScroll()
   clearEditBreaks(el)
   el.removeAttribute('data-email-editing')
   el.style.color = previousColor
+  el.style.opacity = ''
   el.style.outline = ''
   el.style.outlineOffset = ''
+  setFrameEditingActive(el.ownerDocument, false)
 }
 
 function clearEditBreaks(el: HTMLElement) {
@@ -854,7 +862,7 @@ function paintEditLines(el: HTMLElement, text: string) {
     span.style.fontStyle = style.fontStyle
     span.style.lineHeight = style.lineHeight
     span.style.letterSpacing = style.letterSpacing
-    span.style.color = 'transparent'
+    span.style.opacity = '0'
     span.textContent = lines[index] ? lines[index] : '\u00a0'
     after.parentNode?.insertBefore(br, after.nextSibling)
     br.parentNode?.insertBefore(span, br.nextSibling)
@@ -883,11 +891,15 @@ function clearEditingMarks() {
 function paintedTextColor(el: HTMLElement) {
   const view = el.ownerDocument.defaultView
   if (!view) return '#111111'
-  const nested = el.querySelectorAll('*')
-  const source = nested.length ? nested[nested.length - 1] : el
-  if (!(source instanceof view.Element)) return '#111111'
-  const color = view.getComputedStyle(source).color
-  return color && color !== 'transparent' ? color : '#111111'
+  let node: Element | null = el
+  while (node && node !== el.ownerDocument.documentElement) {
+    const color = view.getComputedStyle(node).color
+    if (color && color !== 'transparent' && !/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0\s*\)/i.test(color)) {
+      return color
+    }
+    node = node.parentElement
+  }
+  return '#111111'
 }
 
 function textPaintWidth(el: HTMLElement, text: string) {
@@ -967,8 +979,7 @@ function syncInlineEditorLook(el: HTMLElement) {
   const style = view?.getComputedStyle(el)
   if (!box) return
   const editing = activeTextEdit?.el === el ? activeTextEdit : null
-  const textColor = editing?.textColor
-    || (style?.color && style.color !== 'transparent' ? style.color : '#111111')
+  const textColor = editing?.textColor || paintedTextColor(el)
   const padX = (Number.parseFloat(style?.paddingLeft || '0') || 0) + (Number.parseFloat(style?.paddingRight || '0') || 0)
   const typed = editing ? (inlineEditorRef.value?.value || editing.original) : ''
   const lines = typed.split('\n')
@@ -1306,6 +1317,7 @@ function openTextEditor(el: HTMLElement, index: number, event?: PointerEvent) {
   syncInlineEditorLook(el)
   bindEditorScroll(el)
   const editDoc = el.ownerDocument
+  setFrameEditingActive(editDoc, true)
   if (editDoc) placeSectionResizeHandle(editDoc)
   const caret = caretIndexForClick(el, original, event)
   void nextTick(() => {
@@ -1319,6 +1331,7 @@ function openTextEditor(el: HTMLElement, index: number, event?: PointerEvent) {
       }
       openingTextEdit = false
       clearEditingMarks()
+      setFrameEditingActive(editDoc, false)
       return
     }
     field.value = original
@@ -3119,10 +3132,15 @@ function markImages() {
     keepFrameScroll(doc, top)
   }
   bindFrameInteractions(doc)
-  const textRule = '[data-email-text]{cursor:text}[data-email-text]:hover{outline:1px dashed #93c5fd;outline-offset:0}[data-email-editing],[data-email-editing] *{color:transparent!important;-webkit-text-fill-color:transparent!important}'
+  // While editing: no hover outlines, and hide the source label with opacity (keep its real color for the overlay).
+  const textRule = '[data-email-text]{cursor:text}'
+    + '[data-email-text]:hover{outline:1px dashed #93c5fd;outline-offset:0}'
+    + '[data-email-box]:hover{outline:1px dashed #93c5fd;outline-offset:0}'
+    + 'body[data-email-editing-active] [data-email-text]:hover,'
+    + 'body[data-email-editing-active] [data-email-box]:hover{outline:none!important}'
+    + '[data-email-editing],[data-email-editing] *{opacity:0!important}'
     + "[data-email-cell]:empty{outline:1px dashed #94a3b8;outline-offset:-4px}[data-email-cell]:empty::after{content:'Drop a block here';display:block;text-align:center;font:12px Arial,sans-serif;color:#94a3b8;padding-top:44px}"
     + '[data-email-drop-cell]{outline:2px solid #2563eb!important;outline-offset:-4px;background-color:rgba(37,99,235,.08)!important}'
-    + '[data-email-box]:hover{outline:1px dashed #93c5fd;outline-offset:0}'
   let textStyle = doc.getElementById('email-builder-text-style')
   if (props.canEditText) {
     if (!textStyle) {
@@ -5370,7 +5388,7 @@ defineExpose({
       <textarea
         v-show="textEditing"
         ref="inlineEditorRef"
-        class="absolute z-20 m-0 box-border resize-none overflow-hidden border-0 bg-transparent p-0 outline-none focus:outline-none"
+        class="absolute z-[40] m-0 box-border resize-none overflow-hidden border-0 bg-transparent p-0 outline-none focus:outline-none"
         :style="inlineEditorStyle"
         aria-label="Edit text"
         spellcheck="true"
