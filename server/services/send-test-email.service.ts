@@ -30,7 +30,7 @@ import {
 import {
   tenantUserFieldsFromAuth,
   mergeUserSnapshotsForEmail,
-  nmlsFromHandoffLoDirectory,
+  handoffLoDirectoryFieldsForEmail,
   userMergeSnapshotFromContactOwner
 } from '../utils/emailMerge/tenantUserFromAuth'
 import { findContactOwnerProfileByEmail } from '../utils/campaign/findContactOwnerProfileByEmail'
@@ -434,20 +434,18 @@ export async function sendCampaignTestEmail(
         campaignSnapEmail && campaignSnapEmail === senderEmail
           ? campaignMergeUserSnapshot
           : undefined
-      const handoffNmls = nmlsFromHandoffLoDirectory(auth, sender.email)
       loForSignature = mergeUserSnapshotsForEmail(
         fromContacts,
         operatorIfSelf,
         campaignIfSame,
         variableFallback,
-        handoffNmls ? { nmls: handoffNmls } : undefined
+        handoffLoDirectoryFieldsForEmail(auth, sender.email)
       )
     } else if (!useSelectedLoSender) {
-      const handoffNmls = nmlsFromHandoffLoDirectory(auth, sender.email)
       loForSignature = mergeUserSnapshotsForEmail(
         loForSignature,
         authSnap,
-        handoffNmls ? { nmls: handoffNmls } : undefined
+        handoffLoDirectoryFieldsForEmail(auth, sender.email)
       )
     }
     const signatureProfile = buildLoEmailSignatureProfile({

@@ -69,7 +69,6 @@ import { ensureLoEmailSignatureHostedImageUrls } from './loEmailSignatureHostedI
 import type { UserMergeSnapshot } from '~~/shared/utils/emailTemplateMerge'
 import {
   mergeUserSnapshotsForEmail,
-  nmlsFromHandoffLoDirectory,
   userMergeSnapshotFromContactOwner
 } from '../utils/emailMerge/tenantUserFromAuth'
 import { findContactOwnerProfileByEmail } from '../utils/campaign/findContactOwnerProfileByEmail'
@@ -914,16 +913,18 @@ export async function processBatch(
       senderEmail: storedSenderForBatch.email
     })
     let selectedLoSignatureProfile: UserMergeSnapshot | undefined
+    const operatorEmailLower = String(operatorUser?.email ?? '')
+      .trim()
+      .toLowerCase()
     if (loEmailSignatureOn && useSelectedLoSenderForBatch && storedSenderForBatch.email) {
       const fromContacts = await findContactOwnerProfileByEmail(
         Contact as ContactModel,
         storedSenderForBatch.email
       )
-      const operatorEmail = String(operatorUser?.email ?? '')
-        .trim()
-        .toLowerCase()
       const operatorIfSelf =
-        operatorEmail && operatorEmail === storedSenderForBatch.email ? operatorUser : undefined
+        operatorEmailLower && operatorEmailLower === storedSenderForBatch.email
+          ? operatorUser
+          : undefined
       selectedLoSignatureProfile = mergeUserSnapshotsForEmail(
         fromContacts,
         operatorIfSelf,
@@ -1066,9 +1067,24 @@ export async function processBatch(
           )
       let htmlContent = htmlRendered
       if (loEmailSignatureOn) {
+        const senderEmailLower = String(sender.email ?? '')
+          .trim()
+          .toLowerCase()
+        const operatorIfFrom =
+          operatorEmailLower &&
+          senderEmailLower &&
+          operatorEmailLower === senderEmailLower
+            ? operatorUser
+            : undefined
+        // Contact metadata often has NMLS but not phone — fill gaps from the campaign
+        // operator snapshot (Retail handoff phone captured at create) when From is self.
         const loForSignature = useSelectedLoSender
           ? selectedLoSignatureProfile
-          : userMergeSnapshotFromContactOwner(contact)
+          : mergeUserSnapshotsForEmail(
+              userMergeSnapshotFromContactOwner(contact),
+              operatorIfFrom,
+              variableFallback
+            )
         const signatureProfile = buildLoEmailSignatureProfile({
           sender,
           lo: loForSignature

@@ -8,6 +8,7 @@ import {
   LO_EMAIL_SIGNATURE_PUBLIC_ASSET_PATHS,
   loEmailSignaturePublicSrcForSocialAlt
 } from './emailLoSignatureAssets'
+import { formatUsPhoneNumber } from './utils/formatUsPhoneNumber'
 
 export const EMAIL_LO_SIGNATURE_MARKER = 'data-marketing-lo-signature'
 
@@ -26,11 +27,14 @@ export const LO_EMAIL_SIGNATURE_APPLY_URL = 'https://www.sistarmortgage.com/appl
 /** Brand red from the Sistar signature mockup. */
 export const LO_EMAIL_SIGNATURE_BRAND_RED = '#9b1c1c'
 
+/**
+ * Brand social destinations for the LO signature icons.
+ */
 export const LO_EMAIL_SIGNATURE_SOCIAL = {
   facebook: 'https://www.facebook.com/sistarmortgage',
   twitter: 'https://twitter.com/sistarmortgage',
   linkedin: 'https://www.linkedin.com/company/sistar-mortgage',
-  instagram: 'https://www.instagram.com/sistarmortgage'
+  instagram: 'https://www.instagram.com/sistar_mortgage_company/'
 } as const
 
 /** Spaced WARNING! (brand red) + advisory title (grey) — matches Sistar mockup tracking. */
@@ -108,6 +112,11 @@ export const LO_EMAIL_SIGNATURE_MERGE_TOKENS = [
     description: 'Full “NMLS: #…” line, or empty when unknown'
   },
   { token: '{{lo.phone}}', label: 'Phone', description: 'Empty when unknown' },
+  {
+    token: '{{lo.phoneLine}}',
+    label: 'Phone line',
+    description: 'Full “p: …” row, or empty when phone is unknown'
+  },
   { token: '{{lo.email}}', label: 'Email', description: 'From sender address' },
   { token: '{{lo.phoneTel}}', label: 'Phone (tel:)', description: 'Digits-only for tel: links' }
 ] as const
@@ -194,13 +203,22 @@ function socialIconCell(
   href: string,
   iconSrc: string
 ): string {
+  const url = trimField(href)
+  if (!url) return ''
   return [
-    `<td style="padding:0 6px 0 0;vertical-align:middle;">`,
-    `<a href="${escapeHtml(href)}" style="display:inline-block;text-decoration:none;border:0;outline:none;" title="${escapeHtml(label)}">`,
+    `<td style="padding:0 6px 0 0;vertical-align:middle;width:28px;">`,
+    `<a href="${escapeHtml(url)}" style="display:inline-block;width:22px;height:22px;text-decoration:none;border:0;outline:none;line-height:0;" title="${escapeHtml(label)}">`,
     `<img src="${iconSrc}" alt="${escapeHtml(label)}" width="22" height="22" style="display:block;width:22px;height:22px;border:0;" />`,
     `</a>`,
     `</td>`
   ].join('')
+}
+
+const SOCIAL_HREF_BY_LABEL: Record<string, string> = {
+  Facebook: LO_EMAIL_SIGNATURE_SOCIAL.facebook,
+  Twitter: LO_EMAIL_SIGNATURE_SOCIAL.twitter,
+  LinkedIn: LO_EMAIL_SIGNATURE_SOCIAL.linkedin,
+  Instagram: LO_EMAIL_SIGNATURE_SOCIAL.instagram
 }
 
 /** Keep social icon PNGs current (public paths; send hosts to HTTPS). */
@@ -212,6 +230,43 @@ export function syncLoEmailSignatureSocialIcons(html: string): string {
     if (!nextSrc || !/\bsrc\s*=\s*["'][^"']*["']/i.test(tag)) return tag
     return tag.replace(/\bsrc\s*=\s*["'][^"']*["']/i, `src="${nextSrc}"`)
   })
+}
+
+/**
+ * Rewrite social `<a title="…">` hrefs to current brand URLs.
+ * Drops any social whose destination is empty.
+ */
+export function syncLoEmailSignatureSocialHrefs(html: string): string {
+  let out = String(html ?? '')
+  out = out.replace(
+    /<a\b([^>]*\btitle\s*=\s*["'](Facebook|Twitter|LinkedIn|Instagram)["'][^>]*)>/gi,
+    (_full, attrs: string, label: string) => {
+      const canonical = SOCIAL_HREF_BY_LABEL[label] ?? ''
+      const href = trimField(canonical)
+      if (!href) return '<!-- lo-sig-social-omitted -->'
+      if (/\bhref\s*=\s*["'][^"']*["']/i.test(attrs)) {
+        const nextAttrs = attrs.replace(
+          /\bhref\s*=\s*["'][^"']*["']/i,
+          `href="${escapeHtml(href)}"`
+        )
+        return `<a${nextAttrs}>`
+      }
+      return `<a href="${escapeHtml(href)}"${attrs}>`
+    }
+  )
+  // Drop the table cell around an omitted social link (empty destination).
+  out = out.replace(
+    /<td\b[^>]*>\s*<!-- lo-sig-social-omitted -->[\s\S]*?<\/td>/gi,
+    ''
+  )
+  // Custom templates may use alt=Instagram without title — strip when no live URL.
+  if (!trimField(LO_EMAIL_SIGNATURE_SOCIAL.instagram)) {
+    out = out.replace(
+      /<td\b[^>]*>\s*<a\b[^>]*>\s*<img\b[^>]*\balt\s*=\s*["']Instagram["'][^>]*>\s*<\/a>\s*<\/td>/gi,
+      ''
+    )
+  }
+  return out
 }
 
 /**
@@ -626,10 +681,7 @@ export function getDefaultLoEmailSignatureHtmlTemplate(): string {
     `<div style="margin-top:2px;color:#333333;line-height:1.25;">{{lo.title}}</div>`,
     `{{lo.nmlsLine}}`,
     `<div style="margin-top:18px;font-weight:700;color:${red};line-height:1.2;">${company}</div>`,
-    `<div style="margin-top:1px;line-height:1.2;color:${red};">`,
-    `<span style="font-weight:700;">p:</span> `,
-    `<a href="tel:{{lo.phoneTel}}" style="color:${red};text-decoration:none;">{{lo.phone}}</a>`,
-    `</div>`,
+    `{{lo.phoneLine}}`,
     `<div style="margin-top:1px;line-height:1.2;">`,
     `<span style="font-weight:700;color:${red};">e:</span> `,
     `<a href="mailto:{{lo.email}}" style="color:#2563eb;text-decoration:underline;">{{lo.email}}</a>`,
@@ -669,10 +721,15 @@ export function getDefaultLoEmailSignatureHtmlTemplate(): string {
 }
 
 function mergeValuesFromProfile(profile: LoEmailSignatureProfile): Record<string, string> {
-  const phone = trimField(profile.phone)
+  const phoneRaw = trimField(profile.phone)
+  // Display as US `(512) 312-3323`; tel: href stays digits-only for dialers.
+  const phoneDisplay = phoneRaw ? formatUsPhoneNumber(phoneRaw) || phoneRaw : ''
   const email = trimField(profile.email).toLowerCase()
   const nmls = trimField(profile.nmls)
   const nmlsEscaped = escapeHtml(nmls)
+  const phoneEscaped = escapeHtml(phoneDisplay)
+  const phoneTel = escapeHtml(phoneRaw.replace(/[^\d+]/g, ''))
+  const red = LO_EMAIL_SIGNATURE_BRAND_RED
   return {
     name: escapeHtml(trimField(profile.name) || 'Loan Officer'),
     title: escapeHtml(trimField(profile.title) || LO_EMAIL_SIGNATURE_TITLE),
@@ -680,9 +737,17 @@ function mergeValuesFromProfile(profile: LoEmailSignatureProfile): Record<string
     nmlsLine: nmls
       ? `<div style="margin-top:2px;font-size:13px;line-height:1.4;color:#333333;">NMLS: #${nmlsEscaped}</div>`
       : '',
-    phone: escapeHtml(phone),
+    phone: phoneEscaped,
+    phoneLine: phoneDisplay
+      ? [
+          `<div style="margin-top:1px;line-height:1.2;color:${red};">`,
+          `<span style="font-weight:700;">p:</span> `,
+          `<a href="tel:${phoneTel}" style="color:${red};text-decoration:none;">${phoneEscaped}</a>`,
+          `</div>`
+        ].join('')
+      : '',
     email: escapeHtml(email),
-    phoneTel: escapeHtml(phone.replace(/[^\d+]/g, ''))
+    phoneTel
   }
 }
 
@@ -702,6 +767,32 @@ export function ensureLoEmailSignatureNmlsLine(html: string, nmlsLine: string): 
     /(<\/div>)(\s*<div\b[^>]*style="[^"]*font-weight:\s*700[^"]*"[^>]*>\s*Sistar Mortgage)/i,
     `$1${line}$2`
   )
+}
+
+/**
+ * Insert / repair the phone row for custom templates that still use a bare `p:` line.
+ * When phone is empty, strip hollow `p:` rows so the signature does not show a blank phone.
+ */
+export function ensureLoEmailSignaturePhoneLine(html: string, phoneLine: string): string {
+  const line = String(phoneLine ?? '').trim()
+  let out = String(html ?? '')
+  // Hollow p: row (no digits in the tel link / text) → remove or replace.
+  const hollowPhoneRow =
+    /<div\b[^>]*>\s*(?:<span\b[^>]*>\s*)?p:\s*(?:<\/span>)?\s*(?:<a\b[^>]*href="tel:"[^>]*>\s*<\/a>)?\s*<\/div>/gi
+  if (line) {
+    if (/href="tel:[^"]*\d/i.test(out) || />\s*p:\s*<\/span>\s*<a\b[^>]*>[^<]*\d/i.test(out)) {
+      return out
+    }
+    if (hollowPhoneRow.test(out)) {
+      return out.replace(hollowPhoneRow, line)
+    }
+    // After company name, before email row.
+    return out.replace(
+      /(Sistar Mortgage\s*<\/div>)(\s*<div\b[^>]*>\s*(?:<span\b[^>]*>\s*)?e:)/i,
+      `$1${line}$2`
+    )
+  }
+  return out.replace(hollowPhoneRow, '')
 }
 
 /**
@@ -770,21 +861,25 @@ export function renderLoEmailSignatureHtml(
   const source = trimField(template) || getDefaultLoEmailSignatureHtmlTemplate()
   const values = mergeValuesFromProfile(profile)
   let rendered = source.replace(
-    /\{\{\s*lo\.(name|title|nmlsLine|nmls|phone|email|phoneTel)\s*\}\}/gi,
+    /\{\{\s*lo\.(name|title|nmlsLine|nmls|phoneLine|phone|email|phoneTel)\s*\}\}/gi,
     (_m, key: string) => {
       const k = String(key).toLowerCase()
       if (k === 'phonetel') return values.phoneTel
       if (k === 'nmlsline') return values.nmlsLine
+      if (k === 'phoneline') return values.phoneLine
       return values[k as keyof typeof values] ?? ''
     }
   )
   rendered = ensureLoEmailSignatureNmlsLine(rendered, values.nmlsLine)
+  rendered = ensureLoEmailSignaturePhoneLine(rendered, values.phoneLine)
   if (!htmlHasLoEmailSignature(rendered)) {
     rendered = `<div ${EMAIL_LO_SIGNATURE_MARKER}="1">${rendered}</div>`
   }
   return syncLoEmailSignatureCompanySpacing(
     syncLoEmailSignatureCtaAndLegal(
-      syncLoEmailSignatureLogoPlacement(syncLoEmailSignatureSocialIcons(rendered))
+      syncLoEmailSignatureLogoPlacement(
+        syncLoEmailSignatureSocialHrefs(syncLoEmailSignatureSocialIcons(rendered))
+      )
     )
   )
 }

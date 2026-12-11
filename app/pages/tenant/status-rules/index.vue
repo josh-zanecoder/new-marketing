@@ -24,11 +24,17 @@ const api = useStatusRulesApi()
 const {
   allowTenantStatusCampaignRules,
   loadDefaultCampaignSender,
-  loaded: flagLoaded
+  loaded: flagLoaded,
+  loadSucceeded: meLoadSucceeded
 } = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
 
-const canUse = computed(() => flagLoaded.value && allowTenantStatusCampaignRules.value === true)
+const canUse = computed(
+  () =>
+    flagLoaded.value &&
+    meLoadSucceeded.value &&
+    allowTenantStatusCampaignRules.value === true
+)
 
 const pending = ref(false)
 const loadError = ref('')
@@ -93,9 +99,9 @@ async function load() {
 }
 
 watch(
-  [flagLoaded, allowTenantStatusCampaignRules],
-  ([loaded, allowed]) => {
-    if (!loaded) return
+  [flagLoaded, meLoadSucceeded, allowTenantStatusCampaignRules],
+  ([loaded, succeeded, allowed]) => {
+    if (!loaded || !succeeded) return
     if (!allowed) {
       void router.replace('/tenant/dashboard')
       return

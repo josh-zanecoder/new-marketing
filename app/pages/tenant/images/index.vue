@@ -14,12 +14,16 @@ const { copyText } = useClipboardCopy()
 const {
   allowTenantImages,
   loadDefaultCampaignSender,
-  loaded: imagesFlagLoaded
+  loaded: imagesFlagLoaded,
+  loadSucceeded: imagesLoadSucceeded
 } = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
 
 const canUseImageLibrary = computed(
-  () => imagesFlagLoaded.value && allowTenantImages.value === true
+  () =>
+    imagesFlagLoaded.value &&
+    imagesLoadSucceeded.value &&
+    allowTenantImages.value === true
 )
 
 const pending = ref(true)
@@ -60,7 +64,9 @@ const deleteConfirmMessage = computed(() => {
 const busy = computed(() => pending.value || uploadPending.value || deletePending.value)
 
 watch(canUseImageLibrary, (ok) => {
-  if (imagesFlagLoaded.value && !ok) {
+  // Only bounce after a successful /tenant/me apply. A failed load sets loaded=true with
+  // allowTenantImages=false — redirecting then looked like “Images → Campaigns/Dashboard”.
+  if (imagesLoadSucceeded.value && imagesFlagLoaded.value && !ok) {
     void router.replace('/tenant/dashboard')
   }
 })
@@ -259,10 +265,10 @@ async function confirmDelete() {
 }
 
 onMounted(async () => {
-  if (!imagesFlagLoaded.value) {
+  if (!imagesLoadSucceeded.value) {
     await loadDefaultCampaignSender()
   }
-  if (imagesFlagLoaded.value && !allowTenantImages.value) {
+  if (imagesLoadSucceeded.value && !allowTenantImages.value) {
     await router.replace('/tenant/dashboard')
     return
   }

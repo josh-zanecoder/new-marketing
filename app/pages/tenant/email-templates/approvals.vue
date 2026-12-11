@@ -10,7 +10,8 @@ const {
   allowTenantTemplateApproval,
   canSelectAnyLoanOfficer,
   loadDefaultCampaignSender,
-  loaded: tenantFlagsLoaded
+  loaded: tenantFlagsLoaded,
+  loadSucceeded: tenantMeLoadSucceeded
 } = useDefaultCampaignSender()
 void loadDefaultCampaignSender()
 
@@ -30,6 +31,7 @@ const rejectReason = ref('')
 const canAccess = computed(
   () =>
     tenantFlagsLoaded.value &&
+    tenantMeLoadSucceeded.value &&
     allowTenantTemplateApproval.value === true &&
     canSelectAnyLoanOfficer.value === true
 )
@@ -161,7 +163,10 @@ watch(canAccess, (ok) => {
   }
 })
 
-onMounted(() => {
+onMounted(async () => {
+  if (!tenantMeLoadSucceeded.value) {
+    await loadDefaultCampaignSender()
+  }
   void loadApprovals()
 })
 </script>
@@ -194,7 +199,7 @@ onMounted(() => {
     </header>
 
     <div
-      v-if="tenantFlagsLoaded && !canAccess"
+      v-if="tenantFlagsLoaded && tenantMeLoadSucceeded && !canAccess"
       class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-950"
       role="status"
     >

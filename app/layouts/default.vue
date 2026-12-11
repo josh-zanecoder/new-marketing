@@ -4,6 +4,7 @@ import {
   marketingSidebarNavItems,
 } from "~/constants/marketingSidebarNav";
 import { marketingTenantHandoffCookieBase } from "~~/shared/marketingTenantHandoffCookies";
+import { isMarketingSidebarNavActive } from "~~/shared/utils/marketingSidebarNavActive";
 
 const { data: me, pending, refresh } = useMarketingMe();
 const {
@@ -111,9 +112,13 @@ const sidebarTitle = computed(() =>
   me.value?.authType === "apiKey" ? me.value.tenantName : "Mortdash",
 );
 
-/** Cancel any in-flight `/me` request so each tab sees fresh `crmAppUrl` (Retail return URL). */
+/**
+ * Refresh `/auth/me` once on mount for a fresh `crmAppUrl` (Retail return URL).
+ * Do NOT refresh on every route change — that stampeded `/me` on sidebar clicks and
+ * Images/Approvals false-redirect bounces (see Network: many useMarketingMe calls).
+ */
 function refreshMe() {
-  return refresh({ dedupe: "cancel" });
+  return refresh({ dedupe: "defer" });
 }
 
 function syncMobileViewport() {
@@ -188,13 +193,6 @@ function collapseSidebarIfMobileExpanded() {
   if (sidebarCompact.value) return;
   if (window.matchMedia(MOBILE_SIDEBAR_MQ).matches) sidebarCompact.value = true;
 }
-
-watch(
-  () => route.fullPath,
-  () => {
-    if (import.meta.client) void refreshMe();
-  },
-);
 
 const sidebarAccount = computed(() => {
   if (!me.value)
@@ -353,10 +351,32 @@ const navLinkActiveClass = "nav-item-active";
 
 const navIconClass = "nav-item-icon";
 
+const sidebarNavItemTos = computed(() =>
+  visibleSidebarNavItems.value.map((item) => item.to),
+);
+
+function sidebarNavItemIsActive(to: string): boolean {
+  return isMarketingSidebarNavActive(
+    route.path,
+    to,
+    sidebarNavItemTos.value,
+  );
+}
+
 function navLinkLayoutClass(compact: boolean) {
   return compact
     ? "justify-center px-2 py-2.5 [&>.nav-item-label]:sr-only"
     : "px-3 py-2.5";
+}
+
+function onSidebarNavClick(event: MouseEvent) {
+  collapseSidebarIfMobileExpanded();
+  // Drop focus-visible blue rings so a previously focused item does not look
+  // “still selected” next to the real active page.
+  const target = event.currentTarget;
+  if (target instanceof HTMLElement) {
+    target.blur();
+  }
 }
 </script>
 
@@ -466,10 +486,17 @@ function navLinkLayoutClass(compact: boolean) {
           v-for="item in visibleSidebarNavItems"
           :key="item.to"
           :to="item.to"
+          :data-marketing-path="item.to"
           :title="sidebarCompact ? item.label : undefined"
-          :class="[navLinkClass, navLinkLayoutClass(sidebarCompact), sidebarCompact && sidebarNavShowsBadge(item.to) ? 'relative' : '']"
-          :active-class="navLinkActiveClass"
-          @click="collapseSidebarIfMobileExpanded"
+          :class="[
+            navLinkClass,
+            navLinkLayoutClass(sidebarCompact),
+            sidebarCompact && sidebarNavShowsBadge(item.to) ? 'relative' : '',
+            sidebarNavItemIsActive(item.to) ? navLinkActiveClass : '',
+          ]"
+          active-class="marketing-sidebar-link-match"
+          exact-active-class="marketing-sidebar-link-exact"
+          @click="onSidebarNavClick"
         >
           <span
             v-if="sidebarCompact && sidebarNavShowsBadge(item.to)"

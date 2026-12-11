@@ -110,8 +110,14 @@
     @apply text-slate-600;
   }
 
-  .nav-item.router-link-active .nav-item-icon {
+  .nav-item-active .nav-item-icon {
     @apply !text-white;
+  }
+
+  /* NuxtLink still emits match classes; visual active state is `.nav-item-active` only. */
+  .marketing-sidebar-link-match,
+  .marketing-sidebar-link-exact {
+    /* no-op: prevents falling back to `.router-link-active` styles */
   }
 }
 
