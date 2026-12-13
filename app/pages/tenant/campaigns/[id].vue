@@ -36,7 +36,9 @@ const {
   loaded: tenantMeLoaded,
   loadDefaultCampaignSender
 } = useDefaultCampaignSender()
+const loSignaturePreview = useCampaignLoEmailSignaturePreview()
 void loadDefaultCampaignSender()
+void loSignaturePreview.ensureLoEmailSignatureConfig()
 
 // Default ON: show while flags load (ref starts true). Redirect only after load says off.
 const canUseCampaigns = computed(() => allowTenantCampaigns.value !== false)
@@ -479,7 +481,11 @@ const mergeRoot = computed(() => mergeRootPayload.value?.mergeRoot ?? {})
 const previewHtml = computed(() => {
   const raw = campaign.value?.templateHtml
   if (!raw) return ''
-  return mergeMustacheTemplate(raw, mergeRoot.value)
+  const merged = mergeMustacheTemplate(raw, mergeRoot.value)
+  return loSignaturePreview.decoratePreviewHtml(merged, mergeRoot.value, {
+    name: campaign.value?.sender?.name,
+    email: campaign.value?.sender?.email
+  })
 })
 
 const previewSubject = computed(() => {

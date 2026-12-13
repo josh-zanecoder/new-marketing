@@ -1,5 +1,7 @@
 import type { Ref } from 'vue'
+import type { CampaignPreviewLoSender } from '~~/shared/campaignEmailPreviewLoSignature'
 import { mergeMustacheTemplate } from '~~/shared/utils/emailTemplateMerge'
+import { useCampaignLoEmailSignaturePreview } from '~/composables/useCampaignLoEmailSignaturePreview'
 
 /** Merge-tag preview for campaign design iframe (upload + editor templates). */
 export function useCampaignDesignPreview(
@@ -10,9 +12,11 @@ export function useCampaignDesignPreview(
     recipientsListId: string
     recipientsManual: string[]
   }>,
-  campaignIdRef: Ref<string | null>
+  campaignIdRef: Ref<string | null>,
+  senderRef?: Ref<CampaignPreviewLoSender | null | undefined>
 ) {
   const designPreviewMergeRoot = ref<Record<string, unknown>>({})
+  const loSignaturePreview = useCampaignLoEmailSignaturePreview()
   let mergePreviewTimer: ReturnType<typeof setTimeout> | null = null
 
   function isManualContactIdString(raw: string): boolean {
@@ -26,6 +30,7 @@ export function useCampaignDesignPreview(
       .filter(isManualContactIdString)
     const campaignId = campaignIdRef.value?.trim()
     try {
+      void loSignaturePreview.ensureLoEmailSignatureConfig()
       if (campaignId && /^[a-f0-9]{24}$/i.test(campaignId)) {
         const res = await marketingApi.fetchEmailMergeContext({ campaignId })
         designPreviewMergeRoot.value = res.mergeRoot ?? {}
@@ -60,7 +65,12 @@ export function useCampaignDesignPreview(
   const designPreviewHtml = computed(() => {
     const raw = savedTemplateHtml.value
     if (!raw) return ''
-    return mergeMustacheTemplate(raw, designPreviewMergeRoot.value)
+    const merged = mergeMustacheTemplate(raw, designPreviewMergeRoot.value)
+    return loSignaturePreview.decoratePreviewHtml(
+      merged,
+      designPreviewMergeRoot.value,
+      senderRef?.value ?? null
+    )
   })
 
   watch(
@@ -74,6 +84,14 @@ export function useCampaignDesignPreview(
       ] as const,
     () => scheduleDesignPreviewMerge(),
     { immediate: true }
+  )
+
+  // Permission off → signature drops from design preview immediately.
+  watch(
+    () => loSignaturePreview.enabled.value,
+    (on) => {
+      if (on === true) void loSignaturePreview.ensureLoEmailSignatureConfig({ force: true })
+    }
   )
 
   onBeforeUnmount(() => {

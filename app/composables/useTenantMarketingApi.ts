@@ -211,6 +211,17 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
     }
   }
 
+  /** Live LO signature permission + template (for campaign previews). */
+  async function fetchLoEmailSignatureConfig() {
+    return $fetch<{
+      ok: true
+      allowTenantLoEmailSignature: boolean
+      loEmailSignatureHtml: string | null
+      defaultHtml: string
+      effectiveHtml: string
+    }>('/api/v1/tenant/lo-email-signature', tenantFetchInit())
+  }
+
   async function fetchRecipientListResource(opts?: { scope?: 'index' | 'form' }) {
     const scope = opts?.scope
     return $fetch<TenantRecipientListResponse>(
@@ -807,6 +818,7 @@ export function useTenantMarketingApi(options?: { adminTenantDb?: MaybeRef<strin
     fetchCampaignById,
     fetchEmailMergeContext,
     fetchEmailMergeContextOrEmpty,
+    fetchLoEmailSignatureConfig,
     fetchRecipientListResource,
     fetchRecipientListById,
     previewRecipientFilters,

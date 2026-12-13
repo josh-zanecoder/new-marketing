@@ -1,3 +1,7 @@
+import {
+  applyLoEmailSignatureToCampaignPreviewHtml,
+  type CampaignPreviewLoSender
+} from './campaignEmailPreviewLoSignature'
 import { mergeMustacheTemplate } from './utils/emailTemplateMerge'
 
 /** Campaign list card action + modal copy. */
@@ -17,6 +21,13 @@ export type CampaignListFullPreviewSource = {
   templateHtml?: string | null
 }
 
+export type CampaignListFullPreviewLoSignature = {
+  /** Admin Marketing LO email signature permission. */
+  enabled: boolean
+  templateHtml?: string | null
+  sender?: CampaignPreviewLoSender | null
+}
+
 export type CampaignListFullPreviewContent = {
   name: string
   subject: string
@@ -27,11 +38,13 @@ export type CampaignListFullPreviewContent = {
 
 /**
  * Build read-only list preview fields from campaign detail + merge context.
+ * Optionally appends the LO signature when the admin permission is on.
  * Does not mutate the source campaign.
  */
 export function buildCampaignListFullPreviewContent(
   source: CampaignListFullPreviewSource,
-  mergeRoot: Record<string, unknown> = {}
+  mergeRoot: Record<string, unknown> = {},
+  loSignature?: CampaignListFullPreviewLoSignature | null
 ): CampaignListFullPreviewContent {
   const rawHtml = String(source.templateHtml ?? '').trim()
   const rawSubject = String(source.subject ?? '').trim()
@@ -39,10 +52,19 @@ export function buildCampaignListFullPreviewContent(
   const name =
     String(source.name ?? '').trim() || CAMPAIGN_LIST_FULL_PREVIEW_FALLBACK_NAME
 
+  const mergedHtml = rawHtml ? mergeMustacheTemplate(rawHtml, mergeRoot) : ''
+  const html = applyLoEmailSignatureToCampaignPreviewHtml({
+    html: mergedHtml,
+    enabled: loSignature?.enabled === true,
+    templateHtml: loSignature?.templateHtml,
+    mergeRoot,
+    sender: loSignature?.sender
+  })
+
   return {
     name,
     subject: rawSubject ? mergeMustacheTemplate(rawSubject, mergeRoot) : '',
-    html: rawHtml ? mergeMustacheTemplate(rawHtml, mergeRoot) : '',
+    html,
     previewText: rawPreviewText ? mergeMustacheTemplate(rawPreviewText, mergeRoot) : '',
     hasHtml: Boolean(rawHtml)
   }

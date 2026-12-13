@@ -7,6 +7,7 @@ import {
   CAMPAIGN_LIST_FULL_PREVIEW_LOG_TAG
 } from '~~/shared/campaignListFullPreview'
 import { useAppToast } from '~/composables/useAppToast'
+import { useCampaignLoEmailSignaturePreview } from '~/composables/useCampaignLoEmailSignaturePreview'
 import { useTenantMarketingApi } from '~/composables/useTenantMarketingApi'
 import { useCampaignStore } from '~/store/campaignStore'
 
@@ -17,12 +18,14 @@ type CampaignListPreviewTarget = {
 
 /**
  * Campaign list Full Preview: fetch detail + merge tags, open read-only modal.
+ * Appends LO signature when admin Marketing permission is on.
  * Never mutates campaign content or settings.
  */
 export function useCampaignListFullPreview() {
   const marketingApi = useTenantMarketingApi()
   const campaignStore = useCampaignStore()
   const toast = useAppToast()
+  const loSignaturePreview = useCampaignLoEmailSignaturePreview()
 
   const open = ref(false)
   const loading = ref(false)
@@ -45,8 +48,17 @@ export function useCampaignListFullPreview() {
         campaignStore.setCampaignDetailCache(campaignId, detail)
       }
 
-      const mergeRoot = await marketingApi.fetchEmailMergeContextOrEmpty({ campaignId })
-      const content = buildCampaignListFullPreviewContent(detail, mergeRoot)
+      const [mergeRoot] = await Promise.all([
+        marketingApi.fetchEmailMergeContextOrEmpty({ campaignId }),
+        loSignaturePreview.ensureLoEmailSignatureConfig({ force: true })
+      ])
+      const content = buildCampaignListFullPreviewContent(detail, mergeRoot, {
+        enabled: loSignaturePreview.enabled.value,
+        templateHtml: loSignaturePreview.templateHtml.value,
+        sender: detail.sender
+          ? { name: detail.sender.name, email: detail.sender.email }
+          : null
+      })
       if (!content.hasHtml) {
         toast.info(CAMPAIGN_LIST_FULL_PREVIEW_EMPTY)
         return
