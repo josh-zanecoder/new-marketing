@@ -7,6 +7,7 @@ import {
   CAMPAIGN_LIST_FULL_PREVIEW_FALLBACK_NAME,
   CAMPAIGN_LIST_FULL_PREVIEW_LOAD_ERROR
 } from '../campaignListFullPreview'
+import { EMAIL_LO_SIGNATURE_MARKER } from '../emailLoSignature'
 
 describe('campaignListFullPreview', () => {
   it('exposes list action and empty/error copy', () => {
@@ -37,6 +38,34 @@ describe('campaignListFullPreview', () => {
       hasHtml: true
     })
     expect(source).toEqual(before)
+  })
+
+  it('appends LO signature in full preview only when permission is on', () => {
+    const source = {
+      name: 'Spring promo',
+      subject: 'Hi',
+      templateHtml: '<table><tr><td><p>Body</p></td></tr></table>'
+    }
+    const mergeRoot = {
+      user: {
+        firstName: 'Ada',
+        email: 'ada@example.com',
+        phone: '5550100'
+      }
+    }
+    const withSig = buildCampaignListFullPreviewContent(source, mergeRoot, {
+      enabled: true,
+      sender: { name: 'Ada', email: 'ada@example.com' }
+    })
+    expect(withSig.html).toContain(EMAIL_LO_SIGNATURE_MARKER)
+    expect(withSig.html).toContain('p:')
+
+    const withoutSig = buildCampaignListFullPreviewContent(source, mergeRoot, {
+      enabled: false,
+      sender: { name: 'Ada', email: 'ada@example.com' }
+    })
+    expect(withoutSig.html).toBe('<table><tr><td><p>Body</p></td></tr></table>')
+    expect(withoutSig.html).not.toContain(EMAIL_LO_SIGNATURE_MARKER)
   })
 
   it('marks empty templateHtml as not previewable and uses fallback name', () => {

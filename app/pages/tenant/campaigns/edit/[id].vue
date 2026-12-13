@@ -1784,11 +1784,17 @@ const campaignIdForMergePreview = computed(
   () => returnCampaignId.value || editId.value || null
 )
 
+const designPreviewSender = computed(() => ({
+  name: form.value.senderName,
+  email: form.value.senderEmail
+}))
+
 const { designPreviewHtml } = useCampaignDesignPreview(
   marketingApi,
   savedTemplateHtml,
   form,
-  campaignIdForMergePreview
+  campaignIdForMergePreview,
+  designPreviewSender
 )
 
 const cancelOrBackHref = computed(() =>

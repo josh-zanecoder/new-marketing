@@ -1696,11 +1696,17 @@ const designMergeTagHints = computed(() => {
   return [...new Set([...fromDyn, ...extras])].slice(0, 12)
 })
 
+const designPreviewSender = computed(() => ({
+  name: form.value.senderName,
+  email: form.value.senderEmail
+}))
+
 const { designPreviewHtml } = useCampaignDesignPreview(
   marketingApi,
   savedTemplateHtml,
   form,
-  returnCampaignId
+  returnCampaignId,
+  designPreviewSender
 )
 
 /** Subject “Insert variable” options come only from tenant dynamic variables (API). */
