@@ -1,38 +1,38 @@
 <script setup lang="ts">
-import { CircleCheck, Keyboard, UserRound, Users } from 'lucide-vue-next'
+import { CircleCheck, Keyboard, UserRound, Users } from "lucide-vue-next";
 import {
   FLYER_AE_PRINT_SOURCE_DESCRIPTIONS,
-  FLYER_AE_PRINT_SOURCE_LABELS
-} from '~~/shared/constants/flyerAePrintCopy'
+  FLYER_AE_PRINT_SOURCE_LABELS,
+} from "~~/shared/constants/flyerAePrintCopy";
 import {
   FLYER_AE_PRINT_SOURCE_AE,
   FLYER_AE_PRINT_SOURCE_MANUAL,
   FLYER_AE_PRINT_SOURCE_SELF,
-  FLYER_AE_PRINT_SOURCES,
-  type FlyerAePrintSource
-} from '~~/shared/constants/flyerAePrintSource'
+  type FlyerAePrintSource,
+} from "~~/shared/constants/flyerAePrintSource";
 
 defineProps<{
-  modelValue: FlyerAePrintSource
-  disabled?: boolean
-}>()
+  modelValue: FlyerAePrintSource;
+  sources: readonly FlyerAePrintSource[];
+  disabled?: boolean;
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [source: FlyerAePrintSource]
-}>()
+  "update:modelValue": [source: FlyerAePrintSource];
+}>();
 
 const SOURCE_ICONS = {
   [FLYER_AE_PRINT_SOURCE_SELF]: UserRound,
   [FLYER_AE_PRINT_SOURCE_AE]: Users,
-  [FLYER_AE_PRINT_SOURCE_MANUAL]: Keyboard
-} as const
-const { contactCopy } = useFlyerContactCopy()
+  [FLYER_AE_PRINT_SOURCE_MANUAL]: Keyboard,
+} as const;
+const { contactCopy } = useFlyerContactCopy();
 </script>
 
 <template>
   <div class="grid gap-2" role="radiogroup">
     <button
-      v-for="source in FLYER_AE_PRINT_SOURCES"
+      v-for="source in sources"
       :key="source"
       type="button"
       role="radio"
@@ -53,12 +53,24 @@ const { contactCopy } = useFlyerContactCopy()
       />
       <span
         class="row-span-2 flex h-8 w-8 items-center justify-center rounded-lg"
-        :class="modelValue === source ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-600'"
+        :class="
+          modelValue === source
+            ? 'bg-primary-600 text-white'
+            : 'bg-slate-100 text-slate-600'
+        "
       >
-        <component :is="SOURCE_ICONS[source]" class="h-4 w-4" aria-hidden="true" />
+        <component
+          :is="SOURCE_ICONS[source]"
+          class="h-4 w-4"
+          aria-hidden="true"
+        />
       </span>
-      <span class="text-sm font-semibold text-slate-900">{{ contactCopy(FLYER_AE_PRINT_SOURCE_LABELS[source]) }}</span>
-      <span class="text-xs leading-snug text-slate-500">{{ contactCopy(FLYER_AE_PRINT_SOURCE_DESCRIPTIONS[source]) }}</span>
+      <span class="text-sm font-semibold text-slate-900">{{
+        contactCopy(FLYER_AE_PRINT_SOURCE_LABELS[source])
+      }}</span>
+      <span class="text-xs leading-snug text-slate-500">{{
+        contactCopy(FLYER_AE_PRINT_SOURCE_DESCRIPTIONS[source])
+      }}</span>
     </button>
   </div>
 </template>
