@@ -2,7 +2,15 @@ import { getRegistryConnection } from "../../../lib/mongoose";
 import { hashTenantApiKey } from "../../../tenant/api-key";
 import { findRegistryTenantByApiKey } from "../../../tenant/registry-auth";
 import { parseMarketingHandoffToken } from "../../../utils/auth/marketingHandoffJwt";
-import { signMarketingTenantBrowserSession } from "../../../utils/auth/marketingTenantBrowserSession";
+import {
+  marketingTenantSessionCookieFits,
+  signMarketingTenantBrowserSession,
+} from "../../../utils/auth/marketingTenantBrowserSession";
+import {
+  createMarketingTenantSessionId,
+  deleteMarketingTenantSessionPayload,
+  saveMarketingTenantSessionPayload,
+} from "../../../utils/auth/marketingTenantSessionStore";
 import {
   MARKETING_CRM_EMBED_COOKIE,
   MARKETING_TENANT_BRIDGE_COOKIE,
@@ -66,26 +74,44 @@ export default defineEventHandler(async (event) => {
   }
 
   const clientKeyHash = hashTenantApiKey(apiKey);
+  const sessionId = createMarketingTenantSessionId();
+  await saveMarketingTenantSessionPayload(
+    sessionId,
+    row.dbName,
+    {
+      permissionsPresent: permissions !== undefined,
+      ...(permissions !== undefined ? { permissions } : {}),
+      ...(handoffLoNmlsByEmail ? { handoffLoNmlsByEmail } : {}),
+      ...(handoffCrmAppUrl ? { handoffCrmAppUrl } : {}),
+      ...(allowedOwnerEmails?.length
+        ? { contactOwnerEmails: allowedOwnerEmails }
+        : {}),
+      ...(handoffAes?.length ? { handoffAes } : {}),
+    },
+    TENANT_AUTH_COOKIE_MAX_AGE,
+  );
   const sessionJwt = signMarketingTenantBrowserSession({
     dbName: row.dbName,
     tenantId: row.tenantId ?? null,
     clientKeyHash,
     maxAgeSec: TENANT_AUTH_COOKIE_MAX_AGE,
+    sessionId,
     ...(handoffEmail ? { handoffEmail } : {}),
     ...(handoffFirstName ? { handoffFirstName } : {}),
     ...(handoffLastName ? { handoffLastName } : {}),
     ...(handoffPhone ? { handoffPhone } : {}),
     ...(handoffNmls ? { handoffNmls } : {}),
     ...(handoffRole ? { handoffRole } : {}),
-    ...(handoffLoNmlsByEmail ? { handoffLoNmlsByEmail } : {}),
-    ...(permissions !== undefined ? { permissions } : {}),
-    ...(handoffCrmAppUrl ? { handoffCrmAppUrl } : {}),
     ...(tenantWideContacts === true ? { tenantWideContacts: true } : {}),
-    ...(allowedOwnerEmails?.length
-      ? { contactOwnerEmails: allowedOwnerEmails }
-      : {}),
-    ...(handoffAes?.length ? { handoffAes } : {}),
   });
+
+  if (!marketingTenantSessionCookieFits(sessionJwt)) {
+    await deleteMarketingTenantSessionPayload(sessionId);
+    throw createError({
+      statusCode: 500,
+      message: "Marketing session cookie is too large",
+    });
+  }
 
   const base = marketingTenantHandoffCookieBase();
 

@@ -16,3 +16,6 @@ export const MARKETING_CRM_EMBED_COOKIE = 'marketing_crm_embed'
 
 /** Align with typical session length (7 days). */
 export const TENANT_AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+
+/** Browser limit for one cookie's name plus value. */
+export const MARKETING_TENANT_SESSION_COOKIE_MAX_BYTES = 4096

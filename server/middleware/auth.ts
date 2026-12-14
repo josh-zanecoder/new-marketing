@@ -12,7 +12,11 @@ import {
 } from "../tenant/registry-auth";
 import { MARKETING_TENANT_SESSION_COOKIE } from "../constants/tenantAuth.constants";
 import { MAX_CONTACT_OWNER_EMAILS_IN_SESSION } from "../constants/contactOwnerScope.constants";
-import { verifyMarketingTenantBrowserSession } from "../utils/auth/marketingTenantBrowserSession";
+import {
+  mergeStoredMarketingTenantSession,
+  verifyMarketingTenantBrowserSession,
+} from "../utils/auth/marketingTenantBrowserSession";
+import { loadMarketingTenantSessionPayload } from "../utils/auth/marketingTenantSessionStore";
 import { ADMIN_TENANT_DB_HEADER } from "../constants/adminTenantProxy.constants";
 import { adminTenantProxyBlocksRequest } from "../utils/admin/adminTenantProxyRestrictions";
 
@@ -170,6 +174,20 @@ export default defineEventHandler(async (event) => {
         if (dbName) {
           const row = await findRegistryTenantByDbName(registryConn, dbName);
           if (row?.clientKeyHash) {
+            const verified = verifyMarketingTenantBrowserSession(
+              sessionCookie,
+              row.clientKeyHash,
+              dbName,
+            );
+            let claims = verified;
+            if (verified.sessionId) {
+              const stored = await loadMarketingTenantSessionPayload(
+                verified.sessionId,
+                dbName,
+              );
+              if (!stored) throw new Error("Missing marketing session");
+              claims = mergeStoredMarketingTenantSession(verified, stored);
+            }
             const {
               tenantId: tidFromJwt,
               tenantUserEmail,
@@ -184,11 +202,7 @@ export default defineEventHandler(async (event) => {
               contactOwnerEmails,
               tenantWideContacts,
               handoffAes,
-            } = verifyMarketingTenantBrowserSession(
-              sessionCookie,
-              row.clientKeyHash,
-              dbName,
-            );
+            } = claims;
             const resolvedCrmAppUrl = handoffCrmAppUrl || row.crmAppUrl;
             const tidMismatch = Boolean(
               row.tenantId && tidFromJwt && row.tenantId !== tidFromJwt,

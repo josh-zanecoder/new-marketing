@@ -1,8 +1,40 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_CONTACT_OWNER_EMAILS_IN_SESSION } from "@server/constants/contactOwnerScope.constants";
+import {
+  MARKETING_TENANT_SESSION_COOKIE,
+  MARKETING_TENANT_SESSION_COOKIE_MAX_BYTES,
+} from "@server/constants/tenantAuth.constants";
 import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
 import { normalizeHandoffCrmAppUrl } from "./normalizeHandoffCrmAppUrl";
 import { parseHandoffAes, serializeHandoffAes } from "./parseHandoffAes";
+
+const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+export type MarketingTenantBrowserSessionClaims = {
+  sessionId?: string;
+  tenantId: string | null;
+  tenantUserEmail?: string;
+  tenantUserFirstName?: string;
+  tenantUserLastName?: string;
+  tenantUserPhone?: string;
+  tenantUserNmls?: string;
+  tenantUserRole?: string;
+  handoffLoNmlsByEmail?: Record<string, string>;
+  permissions?: string[];
+  handoffCrmAppUrl?: string;
+  tenantWideContacts?: true;
+  contactOwnerEmails?: string[];
+  handoffAes?: FlyerAeDirectoryEntry[];
+};
+
+export type StoredMarketingTenantSessionPayload = {
+  handoffAes?: FlyerAeDirectoryEntry[];
+  handoffLoNmlsByEmail?: Record<string, string>;
+  permissions?: string[];
+  permissionsPresent?: boolean;
+  contactOwnerEmails?: string[];
+  handoffCrmAppUrl?: string;
+};
 
 function base64urlEncode(buf: Buffer): string {
   return buf
@@ -39,6 +71,11 @@ export function signMarketingTenantBrowserSession(params: {
   contactOwnerEmails?: string[];
   /** AEs from the handoff `aes` claim (flyers AE picker). */
   handoffAes?: ReadonlyArray<FlyerAeDirectoryEntry>;
+  /**
+   * When set, bulky handoff fields stay in the server session record.
+   * The cookie keeps only identity plus this id.
+   */
+  sessionId?: string;
 }): string {
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: "HS256", typ: "JWT" };
@@ -48,6 +85,9 @@ export function signMarketingTenantBrowserSession(params: {
     exp: now + params.maxAgeSec,
   };
   if (params.tenantId) payload.tid = params.tenantId;
+  const sessionId = params.sessionId?.trim() || "";
+  const storeOnServer = SESSION_ID_PATTERN.test(sessionId);
+  if (storeOnServer) payload.sid = sessionId;
   const em = params.handoffEmail?.trim();
   if (em) payload.tenantEmail = em;
   const fn = params.handoffFirstName?.trim();
@@ -60,7 +100,11 @@ export function signMarketingTenantBrowserSession(params: {
   if (rl) payload.tenantRl = rl;
   const nmls = params.handoffNmls?.trim();
   if (nmls) payload.tenantNmls = nmls.slice(0, 20);
-  if (params.handoffLoNmlsByEmail && typeof params.handoffLoNmlsByEmail === "object") {
+  if (
+    !storeOnServer &&
+    params.handoffLoNmlsByEmail &&
+    typeof params.handoffLoNmlsByEmail === "object"
+  ) {
     const entries = Object.entries(params.handoffLoNmlsByEmail)
       .map(([email, id]) => [String(email).trim().toLowerCase(), String(id).trim()] as const)
       .filter(([email, id]) => email.includes("@") && id.length > 0 && id.length <= 20)
@@ -69,21 +113,21 @@ export function signMarketingTenantBrowserSession(params: {
       payload.loNmls = Object.fromEntries(entries);
     }
   }
-  if (Array.isArray(params.permissions)) {
+  if (!storeOnServer && Array.isArray(params.permissions)) {
     payload.perms = params.permissions.slice(0, 256);
   }
   const crm = params.handoffCrmAppUrl?.trim();
-  if (crm) payload.hcrm = crm;
+  if (!storeOnServer && crm) payload.hcrm = crm;
   if (params.tenantWideContacts === true) {
     payload.tw = true;
   }
-  if (params.contactOwnerEmails?.length) {
+  if (!storeOnServer && params.contactOwnerEmails?.length) {
     payload.owners = params.contactOwnerEmails.slice(
       0,
       MAX_CONTACT_OWNER_EMAILS_IN_SESSION,
     );
   }
-  if (params.handoffAes?.length) {
+  if (!storeOnServer && params.handoffAes?.length) {
     payload.aes = serializeHandoffAes(params.handoffAes);
   }
 
@@ -100,21 +144,7 @@ export function verifyMarketingTenantBrowserSession(
   token: string,
   clientKeyHash: string,
   expectedDbName: string,
-): {
-  tenantId: string | null;
-  tenantUserEmail?: string;
-  tenantUserFirstName?: string;
-  tenantUserLastName?: string;
-  tenantUserPhone?: string;
-  tenantUserNmls?: string;
-  tenantUserRole?: string;
-  handoffLoNmlsByEmail?: Record<string, string>;
-  permissions?: string[];
-  handoffCrmAppUrl?: string;
-  tenantWideContacts?: true;
-  contactOwnerEmails?: string[];
-  handoffAes?: FlyerAeDirectoryEntry[];
-} {
+): MarketingTenantBrowserSessionClaims {
   const parts = token.trim().split(".");
   if (parts.length !== 3) throw new Error("Invalid session");
   const [h, p, sigB64] = parts;
@@ -141,6 +171,8 @@ export function verifyMarketingTenantBrowserSession(
   if (exp < Math.floor(Date.now() / 1000)) throw new Error("Expired");
 
   const tid = typeof payload.tid === "string" ? payload.tid.trim() : "";
+  const sessionIdRaw = typeof payload.sid === "string" ? payload.sid.trim() : "";
+  const sessionId = SESSION_ID_PATTERN.test(sessionIdRaw) ? sessionIdRaw : "";
   const tenantUserEmail =
     (typeof payload.tenantEmail === "string"
       ? payload.tenantEmail.trim()
@@ -212,6 +244,7 @@ export function verifyMarketingTenantBrowserSession(
   const handoffAes = parseHandoffAes(payload.aes);
 
   return {
+    ...(sessionId ? { sessionId } : {}),
     tenantId: tid || null,
     ...(tenantUserEmail ? { tenantUserEmail } : {}),
     ...(tenantUserFirstName ? { tenantUserFirstName } : {}),
@@ -226,4 +259,47 @@ export function verifyMarketingTenantBrowserSession(
     ...(contactOwnerEmails ? { contactOwnerEmails } : {}),
     ...(handoffAes.length ? { handoffAes } : {}),
   };
+}
+
+/** Restore fields kept out of the cookie so the browser can store the session. */
+export function mergeStoredMarketingTenantSession(
+  session: MarketingTenantBrowserSessionClaims,
+  stored: StoredMarketingTenantSessionPayload,
+): MarketingTenantBrowserSessionClaims {
+  const next: MarketingTenantBrowserSessionClaims = { ...session };
+  if (stored.handoffAes?.length) next.handoffAes = stored.handoffAes;
+  if (
+    stored.handoffLoNmlsByEmail &&
+    Object.keys(stored.handoffLoNmlsByEmail).length
+  ) {
+    next.handoffLoNmlsByEmail = stored.handoffLoNmlsByEmail;
+  }
+  if (stored.permissionsPresent) next.permissions = stored.permissions ?? [];
+  if (stored.contactOwnerEmails?.length) {
+    next.contactOwnerEmails = stored.contactOwnerEmails;
+  }
+  if (stored.handoffCrmAppUrl) next.handoffCrmAppUrl = stored.handoffCrmAppUrl;
+  return next;
+}
+
+export function readMarketingTenantBrowserSessionId(token: string): string {
+  try {
+    const parts = token.trim().split(".");
+    if (parts.length !== 3 || !parts[1]) return "";
+    const payload = JSON.parse(
+      base64urlToBuffer(parts[1]).toString("utf8"),
+    ) as { sid?: unknown };
+    const sid = typeof payload.sid === "string" ? payload.sid.trim() : "";
+    return SESSION_ID_PATTERN.test(sid) ? sid : "";
+  } catch {
+    return "";
+  }
+}
+
+export function marketingTenantSessionCookieFits(cookieValue: string): boolean {
+  return (
+    Buffer.byteLength(MARKETING_TENANT_SESSION_COOKIE, "utf8") +
+      Buffer.byteLength(cookieValue, "utf8") <=
+    MARKETING_TENANT_SESSION_COOKIE_MAX_BYTES
+  );
 }

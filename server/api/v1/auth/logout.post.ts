@@ -1,6 +1,20 @@
 import { marketingTenantHandoffCookieBase } from '~~/shared/marketingTenantHandoffCookies'
+import { readMarketingTenantBrowserSessionId } from '../../../utils/auth/marketingTenantBrowserSession'
+import { deleteMarketingTenantSessionPayload } from '../../../utils/auth/marketingTenantSessionStore'
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
+  const sessionCookie = getCookie(event, 'marketing_tenant_session')?.trim() || ''
+  const sessionId = sessionCookie
+    ? readMarketingTenantBrowserSessionId(sessionCookie)
+    : ''
+  if (sessionId) {
+    try {
+      await deleteMarketingTenantSessionPayload(sessionId)
+    } catch {
+      /* cookie is still cleared below */
+    }
+  }
+
   const opts = marketingTenantHandoffCookieBase()
   for (const name of [
     'marketing_tenant_session',
