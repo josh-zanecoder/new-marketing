@@ -7,13 +7,16 @@ const root = resolve(__dirname, '..')
 describe('email template HTML image insert and replace', () => {
   it('the HTML editor keeps insert and replace behind Insert image', () => {
     const page = readFileSync(resolve(root, 'app/pages/tenant/email-templates/add.vue'), 'utf8')
-    expect(page).toContain('uploadEmailTemplateImage')
+    expect(page).toContain('TenantHostedImagePickerModal')
+    expect(page).toContain('library-source="email-templates"')
+    expect(page).toContain('onHostedImagePicked')
     expect(page).toContain('showTemplateImageReplace')
     expect(page).toContain('listEmailTemplateHtmlImages')
     expect(page).toContain('replaceEmailTemplateHtmlImageSrc')
     expect(page).toContain('openReplaceImagePicker')
     expect(page).toContain('openInsertImagePicker')
-    expect(page).toContain('onTemplateImageFile')
+    expect(page).toContain('Insert hosted image')
+    expect(page).toContain('Replace with hosted image')
     expect(page).toContain('Insert image')
     expect(page).toContain('Images in this template')
     expect(page).toContain('Replace')
@@ -21,7 +24,6 @@ describe('email template HTML image insert and replace', () => {
     expect(page).toContain('canInsertTemplateImage')
     expect(page).toContain(':can-upload-image="true"')
     expect(page).not.toContain('allowTenantImages')
-    expect(page).not.toContain('canUploadTemplateImage')
   })
 
   it('Replace has its own permission in the HTML editor and every builder', () => {

@@ -9,11 +9,19 @@ import {
   shouldShowHostedImagePickerListSkeleton
 } from '~~/shared/utils/hostedImagePickerUploadGate'
 
-const props = defineProps<{
-  open: boolean
-  title?: string
-  confirmText?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    title?: string
+    confirmText?: string
+    /**
+     * `tenant-images` — Images library (allowTenantImages).
+     * `email-templates` — Insert/Replace gallery (allowTenantInsertImage host).
+     */
+    librarySource?: 'tenant-images' | 'email-templates'
+  }>(),
+  { librarySource: 'tenant-images' }
+)
 
 const emit = defineEmits<{
   close: []
@@ -41,13 +49,46 @@ const uploadDisabled = computed(() =>
 const showListSkeleton = computed(() =>
   shouldShowHostedImagePickerListSkeleton(pending.value, items.value.length)
 )
+const usesEmailTemplateLibrary = computed(() => props.librarySource === 'email-templates')
+
+function normalizeHostedItems(
+  raw: Array<{
+    id?: string
+    url?: string
+    objectPath?: string
+    fileName?: string
+    contentType?: string
+    size?: number
+    createdAt?: string
+  }>
+): TenantHostedImage[] {
+  return raw
+    .map((item) => {
+      const url = typeof item.url === 'string' ? item.url.trim() : ''
+      const objectPath = String(item.objectPath || item.id || '').trim()
+      const id = String(item.id || objectPath || url).trim()
+      if (!url || !id) return null
+      return {
+        id,
+        url,
+        objectPath: objectPath || id,
+        fileName: item.fileName || id.split('/').pop() || 'image',
+        contentType: item.contentType || 'image/jpeg',
+        size: typeof item.size === 'number' ? item.size : 0,
+        createdAt: item.createdAt || new Date().toISOString()
+      } satisfies TenantHostedImage
+    })
+    .filter((item): item is TenantHostedImage => item != null)
+}
 
 async function loadImages(opts?: { selectId?: string | null }) {
   pending.value = true
   loadError.value = ''
   try {
-    const res = await marketingApi.fetchTenantHostedImages()
-    items.value = Array.isArray(res.items) ? res.items : []
+    const res = usesEmailTemplateLibrary.value
+      ? await marketingApi.fetchEmailTemplateImages()
+      : await marketingApi.fetchTenantHostedImages()
+    items.value = normalizeHostedItems(Array.isArray(res.items) ? res.items : [])
     const prefer = opts?.selectId
     if (prefer && items.value.some((i) => i.id === prefer)) {
       selectedId.value = prefer
@@ -102,14 +143,18 @@ async function onFileChange(ev: Event) {
   loadError.value = ''
   try {
     const dataUrl = await compressCustomMarketingImageFile(file)
-    const uploaded = await marketingApi.uploadTenantHostedImage({ dataUrl })
+    const uploaded = usesEmailTemplateLibrary.value
+      ? await marketingApi.uploadEmailTemplateImage({ dataUrl })
+      : await marketingApi.uploadTenantHostedImage({ dataUrl })
     const url = typeof uploaded?.url === 'string' ? uploaded.url.trim() : ''
-    const id = String(uploaded?.id || uploaded?.objectPath || '').trim()
+    const id = String(
+      ('id' in uploaded && uploaded.id) || uploaded?.objectPath || ''
+    ).trim()
     if (!url || !id) {
       throw new Error('Upload succeeded but no hosted link was returned.')
     }
 
-    // Same library as Images page — insert immediately with the HTTPS link.
+    // Insert/replace immediately with the HTTPS link (library or email-template host).
     const item: TenantHostedImage = {
       id,
       url,
@@ -119,7 +164,11 @@ async function onFileChange(ev: Event) {
       size: file.size || 0,
       createdAt: new Date().toISOString()
     }
-    toast.success('Uploaded to Images — inserting hosted link')
+    toast.success(
+      usesEmailTemplateLibrary.value
+        ? 'Uploaded — inserting hosted link'
+        : 'Uploaded to Images — inserting hosted link'
+    )
     emit('select', item)
   } catch (e: unknown) {
     const message =
@@ -153,15 +202,20 @@ async function onFileChange(ev: Event) {
               {{ title ?? 'Choose image' }}
             </h3>
             <p class="mt-1 text-sm text-slate-500">
-              Pick a hosted image from
-              <NuxtLink
-                to="/tenant/images"
-                class="font-semibold text-primary-600 hover:text-primary-700"
-                @click="onClose"
-              >
-                Images
-              </NuxtLink>
-              , or upload from this device — uploads get an HTTPS link and appear on Images.
+              <template v-if="usesEmailTemplateLibrary">
+                Pick a saved template image, or upload from this device — uploads get an HTTPS link you can reuse.
+              </template>
+              <template v-else>
+                Pick a hosted image from
+                <NuxtLink
+                  to="/tenant/images"
+                  class="font-semibold text-primary-600 hover:text-primary-700"
+                  @click="onClose"
+                >
+                  Images
+                </NuxtLink>
+                , or upload from this device — uploads get an HTTPS link and appear on Images.
+              </template>
             </p>
           </div>
           <div class="flex shrink-0 items-center gap-2">
@@ -278,15 +332,20 @@ async function onFileChange(ev: Event) {
 
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
           <p class="text-xs text-slate-500">
-            Uploads are stored on
-            <NuxtLink
-              to="/tenant/images"
-              class="font-semibold text-primary-600 hover:text-primary-700"
-              @click="onClose"
-            >
-              Images
-            </NuxtLink>
-            with a shareable link.
+            <template v-if="usesEmailTemplateLibrary">
+              Uploads get a shareable HTTPS link for email templates.
+            </template>
+            <template v-else>
+              Uploads are stored on
+              <NuxtLink
+                to="/tenant/images"
+                class="font-semibold text-primary-600 hover:text-primary-700"
+                @click="onClose"
+              >
+                Images
+              </NuxtLink>
+              with a shareable link.
+            </template>
           </p>
           <div class="flex items-center gap-3">
             <button

@@ -1,12 +1,12 @@
 # Hosted image picker (Insert / Replace image)
 
-Used from Email Templates (and similar flows) via `TenantHostedImagePickerModal` when the tenant Images flag is on.
+Used from Email Templates via `TenantHostedImagePickerModal` (`library-source="email-templates"`) and from grapes-builder / Images flows (`library-source="tenant-images"`, default).
 
 Library list/delete visibility (per-uploader + optional `visibility=shared`) is documented in `docs/hosted-image-access.md`.
 
 ## Upload vs gallery load
 
-Opening the modal fetches the Images library for browsing/selection. That list fetch can take several seconds.
+Opening the modal fetches the image gallery for browsing/selection. That list fetch can take several seconds.
 
 | Control | Blocked when |
 | --- | --- |
@@ -14,9 +14,16 @@ Opening the modal fetches the Images library for browsing/selection. That list f
 | Gallery grid | Shows a skeleton during the first empty list fetch |
 | Insert / Replace confirm | Until a library image is selected, or while uploading |
 
-Upload must **not** wait for `fetchTenantHostedImages` to finish. Users can upload immediately after the modal opens; list loading is a separate concern.
+Upload must **not** wait for the gallery list fetch to finish. Users can upload immediately after the modal opens; list loading is a separate concern.
 
 Gate helpers: `shared/utils/hostedImagePickerUploadGate.ts`.
+
+## Library sources
+
+| `library-source` | List | Upload | Permission |
+| --- | --- | --- | --- |
+| `email-templates` | `GET /api/v1/tenant/email-templates/images` | `POST` same | Insert/Replace image host |
+| `tenant-images` (default) | `GET /api/v1/tenant/images` | `POST` same | Images library flag |
 
 ## Related files
 
@@ -24,7 +31,7 @@ Gate helpers: `shared/utils/hostedImagePickerUploadGate.ts`.
 | --- | --- |
 | Modal | `app/components/tenant/HostedImagePickerModal.vue` |
 | Email template Insert/Replace | `app/pages/tenant/email-templates/add.vue` |
-| Library list/upload API | `GET` / `POST` `/api/v1/tenant/images` |
+| Grapes pick-image | `app/pages/tenant/grapes-builder/index.vue` |
 
 ## Tests
 
