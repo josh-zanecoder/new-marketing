@@ -278,11 +278,12 @@ export async function loadWritePayload(
       if (!isRegisteredTenantAuthContext(auth)) {
         throw createError({ statusCode: 403, message: 'Tenant access required' })
       }
-      const { Contact } = getTenantClientModels(tenantConn)
+      const { Contact, LoanOfficerDirectory } = getTenantClientModels(tenantConn)
       const allowed = await isAllowedSelectedCampaignSenderEmail(
-        Contact as ContactModel,
+        Contact as never,
         auth,
-        loEmail
+        loEmail,
+        { LoanOfficerDirectory: LoanOfficerDirectory as never }
       )
       if (!allowed) {
         throw createError({
