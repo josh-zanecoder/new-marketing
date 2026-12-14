@@ -17,6 +17,7 @@ import {
   verifyMarketingTenantBrowserSession,
 } from "../utils/auth/marketingTenantBrowserSession";
 import { loadMarketingTenantSessionPayload } from "../utils/auth/marketingTenantSessionStore";
+import { isTransientMongoError } from "../lib/mongoose";
 import { ADMIN_TENANT_DB_HEADER } from "../constants/adminTenantProxy.constants";
 import { adminTenantProxyBlocksRequest } from "../utils/admin/adminTenantProxyRestrictions";
 
@@ -247,7 +248,13 @@ export default defineEventHandler(async (event) => {
           }
         }
       }
-    } catch {
+    } catch (error) {
+      if (isTransientMongoError(error)) {
+        throw createError({
+          statusCode: 503,
+          message: "Marketing is taking a moment to reconnect. Please try again.",
+        });
+      }
       /* invalid or expired session */
     }
   }

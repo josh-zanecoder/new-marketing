@@ -119,11 +119,18 @@ async function loadApprovals() {
     syncNotesFromRows(flyers.value)
     if (!isRejectedTab.value) syncFromFlyersLength(flyers.value.length)
   } catch (err: unknown) {
+    const statusCode =
+      err && typeof err === 'object' && 'statusCode' in err
+        ? Number((err as { statusCode?: unknown }).statusCode)
+        : undefined
     const msg =
       err && typeof err === 'object' && 'data' in err
         ? String((err as { data?: { message?: string } }).data?.message || '')
         : ''
-    loadError.value = msg || `Could not load ${isRejectedTab.value ? 'rejected flyers' : 'pending flyer approvals'}.`
+    loadError.value =
+      statusCode === 503
+        ? 'Marketing is taking a moment to reconnect. Please try again.'
+        : msg || `Could not load ${isRejectedTab.value ? 'rejected flyers' : 'pending flyer approvals'}.`
     flyers.value = []
   } finally {
     pending.value = false
@@ -343,10 +350,17 @@ onMounted(() => {
 
       <div
         v-if="loadError"
-        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
         role="alert"
       >
-        {{ loadError }}
+        <span>{{ loadError }}</span>
+        <button
+          type="button"
+          class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+          @click="loadApprovals"
+        >
+          Try again
+        </button>
       </div>
 
       <ul v-if="pending" class="space-y-4">
@@ -354,7 +368,7 @@ onMounted(() => {
       </ul>
 
       <div
-        v-else-if="!filteredFlyers.length"
+        v-else-if="!loadError && !filteredFlyers.length"
         class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-6 py-14 text-center"
       >
         <div
