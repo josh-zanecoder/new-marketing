@@ -283,6 +283,11 @@ async function loadStandaloneTemplateHtml(): Promise<string | null> {
   if (!tid || !/^[a-f0-9]{24}$/i.test(tid)) return null
   try {
     const res = await marketingApi.fetchEmailTemplateById(tid)
+    if (isStandalone.value && res.template.canEdit === false) {
+      standaloneSaveError.value = 'Only an administrator can edit email templates.'
+      await navigateTo('/tenant/email-templates')
+      return null
+    }
     standaloneName.value = res.template.name?.trim() ?? ''
     standaloneSubject.value = res.template.subject?.trim() ?? ''
     sourceTemplateCategoryId.value = res.template.categoryId ?? null
@@ -1045,6 +1050,26 @@ watch([isMounted, htmlReady, builderMode, canUseGrapes], async () => {
         }
       })
 
+      // Host mount must not scroll (overflow-hidden); canvas iframe scrolls.
+      // Refresh Absolute toolbar/badge offsets after layout + on window resize.
+      const refreshCanvasOffsets = () => {
+        try {
+          editor.refresh()
+        } catch {
+          /* editor may be tearing down */
+        }
+      }
+      requestAnimationFrame(() => {
+        refreshCanvasOffsets()
+        window.setTimeout(refreshCanvasOffsets, 50)
+        window.setTimeout(refreshCanvasOffsets, 200)
+      })
+      const onWinResize = () => refreshCanvasOffsets()
+      window.addEventListener('resize', onWinResize)
+      editorCleanupFns.push(() => {
+        window.removeEventListener('resize', onWinResize)
+      })
+
       if (!isTextOnly.value) {
         queueDynamicVariableBlocksSync()
       }
@@ -1200,7 +1225,7 @@ function handleSaveAndExit() {
       <div
         v-else-if="canUseGrapes"
         ref="editorContainerRef"
-        class="min-h-0 flex-1 overflow-auto"
+        class="email-editor-grapes-mount min-h-0 flex-1 overflow-hidden"
         style="height: calc(100vh - 52px)"
       />
       <TenantEmailTemplateSaveChoiceModal
@@ -1220,3 +1245,15 @@ function handleSaveAndExit() {
     </template>
   </ClientOnly>
 </template>
+
+<style scoped>
+/* Host must not scroll — Grapes Absolute tools (toolbar/badge) use canvas offsets
+   that only clear on window scroll. Let the canvas iframe body scroll instead. */
+.email-editor-grapes-mount :deep(.gjs-editor-cont),
+.email-editor-grapes-mount :deep(.gjs-editor) {
+  height: 100% !important;
+}
+.email-editor-grapes-mount :deep(.gjs-cv-canvas) {
+  width: 100% !important;
+}
+</style>

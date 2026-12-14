@@ -3,7 +3,7 @@ import { Loader2, Send, X } from 'lucide-vue-next'
 import { FLYER_SHARE_SEND_LABEL } from '~~/shared/constants/flyerShareCopy'
 import { FLYER_SHARE_MODAL_TRANSITION } from '~~/shared/constants/flyerShareModalMotion'
 
-const props = defineProps<{
+defineProps<{
   open: boolean
   flyerName: string
   messageBody: string

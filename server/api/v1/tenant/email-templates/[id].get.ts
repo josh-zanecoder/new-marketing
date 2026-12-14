@@ -9,9 +9,11 @@ import {
   loadCategoryNameMap
 } from '@server/utils/emailTemplate/emailTemplateCategoryLookup'
 import {
+  canEditEmailTemplate,
   canWriteEmailTemplate,
   mergeEmailTemplateVisibilityFilter
 } from '@server/utils/emailTemplate/emailTemplateOwnership'
+import { emailTemplateEditIsAdminOnly } from '@server/utils/emailTemplate/emailTemplateAdminOnly'
 import { emailTemplateApprovalApiPayload } from '@server/utils/emailTemplate/emailTemplateApproval'
 import { ACTIVE_EMAIL_TEMPLATE_FILTER } from '~~/shared/utils/emailTemplateActive'
 
@@ -62,7 +64,12 @@ export default defineEventHandler(async (event) => {
       externalId: doc.externalId ?? '',
       categoryId,
       categoryName: categoryId ? (nameById.get(categoryId) ?? null) : null,
-      canEdit: canWriteEmailTemplate(doc, event.context.auth),
+      canEdit: canEditEmailTemplate(
+        doc,
+        event.context.auth,
+        await emailTemplateEditIsAdminOnly(event.context.auth)
+      ),
+      canDelete: canWriteEmailTemplate(doc, event.context.auth),
       createdAt: doc.createdAt?.toISOString?.() ?? null,
       updatedAt: doc.updatedAt?.toISOString?.() ?? null,
       ...(approval ?? {})

@@ -12,9 +12,11 @@ import {
   loadCategoryNameMap
 } from '@server/utils/emailTemplate/emailTemplateCategoryLookup'
 import {
+  canEditEmailTemplate,
   canWriteEmailTemplate,
   mergeEmailTemplateVisibilityFilter
 } from '@server/utils/emailTemplate/emailTemplateOwnership'
+import { emailTemplateEditIsAdminOnly } from '@server/utils/emailTemplate/emailTemplateAdminOnly'
 import {
   emailTemplateApprovalApiPayload,
   emailTemplateApprovalFieldsOnUpdate
@@ -50,10 +52,18 @@ export default defineEventHandler(async (event) => {
   if (!existing) {
     throw createError({ statusCode: 404, message: 'Email template not found' })
   }
-  if (!canWriteEmailTemplate(existing, event.context.auth)) {
+  if (
+    !canEditEmailTemplate(
+      existing,
+      event.context.auth,
+      await emailTemplateEditIsAdminOnly(event.context.auth)
+    )
+  ) {
     throw createError({
       statusCode: 403,
-      message: 'Shared templates can only be edited by an administrator'
+      message: canWriteEmailTemplate(existing, event.context.auth)
+        ? 'Only an administrator can edit email templates'
+        : 'Shared templates can only be edited by an administrator'
     })
   }
 

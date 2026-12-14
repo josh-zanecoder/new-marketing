@@ -56,7 +56,7 @@ const { startMove, startResize } = useFlyerAeDrag({
         class="block w-full rounded-md"
         draggable="false"
         @pointerdown="emit('select', null)"
-      />
+      >
       <span
         v-if="pages.length > 1"
         class="pointer-events-none absolute bottom-2 right-2 rounded bg-slate-900/60 px-1.5 py-0.5 text-[10px] font-semibold text-white"

@@ -170,6 +170,8 @@ export interface AdminTenantRow {
   allowTenantEditText: boolean
   /** When true (and Edit text is on), template Edit opens GrapesJS. Default false. */
   allowTenantEditTextGrapes: boolean
+  /** When true, only the Admin role can edit email templates. Default false. */
+  allowTenantEditTextAdminOnly: boolean
   /** When true, the tenant may resize photos in the visual template builder. Default false. */
   allowTenantResizeImage: boolean
   /** Default campaign From name; null uses global fallback. */

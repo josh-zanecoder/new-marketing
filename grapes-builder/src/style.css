@@ -101,9 +101,10 @@ body,
   height: 100% !important;
 }
 
+/* Keep canvas under the commands bar so Absolute toolbar/badge Y matches content. */
 .gjs-cv-canvas {
-  height: 100% !important;
-  top: 0 !important;
+  height: calc(100% - var(--gjs-canvas-top, 40px)) !important;
+  top: var(--gjs-canvas-top, 40px) !important;
   width: 100% !important;
 }
 

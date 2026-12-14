@@ -153,10 +153,12 @@ onBeforeUnmount(() => {
       </div>
       <div class="flex min-h-0 min-w-0 flex-col gap-2">
         <div class="text-sm font-medium text-slate-800">Preview</div>
+        <!-- eslint-disable vue/no-v-html -- admin signature HTML preview -->
         <div
           class="min-h-[32rem] flex-1 overflow-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm lg:min-h-[36rem]"
           v-html="previewHtml"
         />
+        <!-- eslint-enable vue/no-v-html -->
       </div>
     </div>
 

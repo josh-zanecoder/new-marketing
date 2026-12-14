@@ -11,9 +11,11 @@ import {
   loadCategoryNameMap
 } from '@server/utils/emailTemplate/emailTemplateCategoryLookup'
 import {
+  canEditEmailTemplate,
   canWriteEmailTemplate,
   emailTemplateOwnershipFromAuth
 } from '@server/utils/emailTemplate/emailTemplateOwnership'
+import { emailTemplateEditIsAdminOnly } from '@server/utils/emailTemplate/emailTemplateAdminOnly'
 import {
   emailTemplateApprovalApiPayload,
   emailTemplateApprovalFieldsOnCreate
@@ -80,7 +82,12 @@ export default defineEventHandler(async (event) => {
       htmlTemplate: doc.htmlTemplate ?? '',
       categoryId: idStr,
       categoryName: idStr ? (nameById.get(idStr) ?? null) : null,
-      canEdit: canWriteEmailTemplate(doc, event.context.auth),
+      canEdit: canEditEmailTemplate(
+        doc,
+        event.context.auth,
+        await emailTemplateEditIsAdminOnly(event.context.auth)
+      ),
+      canDelete: canWriteEmailTemplate(doc, event.context.auth),
       createdAt: doc.createdAt?.toISOString?.() ?? null,
       updatedAt: doc.updatedAt?.toISOString?.() ?? null,
       ...(approval ?? {})

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canEditEmailTemplate,
   canWriteEmailTemplate,
   emailTemplateOwnershipFromAuth,
   mergeEmailTemplateVisibilityFilter
@@ -101,5 +102,55 @@ describe('canWriteEmailTemplate', () => {
 
   it('rejects missing templates', () => {
     expect(canWriteEmailTemplate(null, tenantWideAuth)).toBe(false)
+  })
+})
+
+describe('canEditEmailTemplate', () => {
+  const shared = { metadata: {} }
+  const own = { metadata: { ownerEmail: 'lthompson@myfcltpo.com' } }
+
+  it('lets writable sessions edit when Admin only is off', () => {
+    expect(canEditEmailTemplate(shared, { ...tenantWideAuth, tenantUserRole: 'Marketing' })).toBe(
+      true
+    )
+    expect(canEditEmailTemplate(own, { ...aeAuth, tenantUserRole: 'Loan Officer' })).toBe(true)
+  })
+
+  it('lets an Admin role edit templates the session can write when Admin only is on', () => {
+    expect(
+      canEditEmailTemplate(shared, { ...tenantWideAuth, tenantUserRole: 'Admin' }, true)
+    ).toBe(true)
+    expect(
+      canEditEmailTemplate(own, { ...aeAuth, tenantUserRole: 'administrator' }, true)
+    ).toBe(true)
+  })
+
+  it('blocks non-admin CRM roles from editing when Admin only is on', () => {
+    expect(
+      canEditEmailTemplate(shared, { ...tenantWideAuth, tenantUserRole: 'Marketing' }, true)
+    ).toBe(false)
+    expect(canEditEmailTemplate(own, { ...aeAuth, tenantUserRole: 'Loan Officer' }, true)).toBe(
+      false
+    )
+    expect(
+      canEditEmailTemplate(
+        shared,
+        { ...tenantWideAuth, tenantUserRole: 'operations-manager' },
+        true
+      )
+    ).toBe(false)
+  })
+
+  it('keeps ownership write access when the session has no CRM role', () => {
+    expect(canEditEmailTemplate(shared, tenantWideAuth, true)).toBe(true)
+    expect(canEditEmailTemplate(own, aeAuth, true)).toBe(true)
+    expect(canEditEmailTemplate(shared, aeAuth, true)).toBe(false)
+  })
+
+  it('still requires write access for an Admin role', () => {
+    expect(canEditEmailTemplate(shared, { ...aeAuth, tenantUserRole: 'Admin' }, true)).toBe(false)
+    expect(canEditEmailTemplate(null, { ...tenantWideAuth, tenantUserRole: 'Admin' }, true)).toBe(
+      false
+    )
   })
 })

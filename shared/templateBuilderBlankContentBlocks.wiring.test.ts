@@ -58,6 +58,11 @@ describe('Template Builder blank content blocks', () => {
     expect(editText?.description).toMatch(/no Template Builder nav/i)
     expect(editText?.description).toMatch(/Does not require Template Builder/i)
     expect(editText?.description).toMatch(/Open Edit in GrapesJS/i)
+    const adminOnly = TENANT_FEATURE_PERMISSIONS.find(
+      (permission) => permission.key === 'allowTenantEditTextAdminOnly'
+    )
+    expect(adminOnly?.label).toBe('Admin only')
+    expect(adminOnly?.patchPath).toBe('allow-tenant-edit-text-admin-only')
     const editTextGrapes = TENANT_FEATURE_PERMISSIONS.find(
       (permission) => permission.key === 'allowTenantEditTextGrapes'
     )
@@ -110,8 +115,9 @@ describe('Template Builder blank content blocks', () => {
       resolve(root, 'app/components/admin/TenantPermissionsPanel.vue'),
       'utf8'
     )
-    expect(panel).toContain("NESTED_UNDER_EDIT_TEXT_KEY")
+    expect(panel).toContain('NESTED_UNDER_EDIT_TEXT_KEYS')
     expect(panel).toContain('allowTenantEditTextGrapes')
+    expect(panel).toContain('allowTenantEditTextAdminOnly')
     expect(panel).toContain("permission.key === 'allowTenantEditText'")
   })
 })

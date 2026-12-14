@@ -76,6 +76,7 @@ describe('tenant feature permissions', () => {
       'allowTenantTemplateBuilder',
       'allowTenantEditText',
       'allowTenantEditTextGrapes',
+      'allowTenantEditTextAdminOnly',
       'allowTenantResizeImage'
     ])
     expect(
@@ -110,6 +111,7 @@ describe('tenant feature permissions', () => {
       allowTenantTemplateBuilder: false,
       allowTenantEditText: false,
       allowTenantEditTextGrapes: false,
+      allowTenantEditTextAdminOnly: false,
       allowTenantResizeImage: false,
       allowTenantLendingQbStatus: false,
       allowTenantCtaClickTracking: false,

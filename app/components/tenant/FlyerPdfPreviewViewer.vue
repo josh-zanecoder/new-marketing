@@ -9,7 +9,7 @@ const props = withDefaults(
     /** Expand to fill the preview modal viewport. */
     fullView?: boolean
   }>(),
-  { fullView: false }
+  { fullView: false, fileUrl: undefined }
 )
 
 const flyerIdRef = toRef(props, 'flyerId')

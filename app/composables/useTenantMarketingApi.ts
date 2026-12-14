@@ -89,8 +89,10 @@ export interface TenantEmailTemplateRow {
   description?: string
   categoryId?: string | null
   categoryName?: string | null
-  /** False for shared company templates when the user is owner-scoped. */
+  /** False when this session cannot edit the template. Library Edit is Admin-only. */
   canEdit?: boolean
+  /** False for shared company templates when the user is owner-scoped. */
+  canDelete?: boolean
   createdAt?: string | null
   updatedAt?: string | null
   /** Present when LO recipient-lists flag is ON. */

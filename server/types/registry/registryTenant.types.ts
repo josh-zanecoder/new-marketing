@@ -204,6 +204,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantEditTextGrapes?: unknown
   /**
+   * When true, only the CRM Admin role can edit email templates.
+   * Missing/false → editing follows template ownership.
+   */
+  allowTenantEditTextAdminOnly?: unknown
+  /**
    * When true, the tenant may resize photos in the visual template builder.
    * Missing/false → resize handles stay hidden.
    */
@@ -409,6 +414,8 @@ export interface TenantAdminRow {
   allowTenantEditText: boolean
   /** When true (and Edit text is on), template Edit opens GrapesJS. Default false. */
   allowTenantEditTextGrapes: boolean
+  /** When true, only the Admin role can edit email templates. Default false. */
+  allowTenantEditTextAdminOnly: boolean
   /** When true, the tenant may resize photos in the visual template builder. Default false. */
   allowTenantResizeImage: boolean
   /** True when a custom Brevo API key is stored for this tenant. */

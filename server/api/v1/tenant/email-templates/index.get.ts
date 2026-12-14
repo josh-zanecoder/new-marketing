@@ -8,9 +8,11 @@ import {
   loadCategoryNameMap
 } from '@server/utils/emailTemplate/emailTemplateCategoryLookup'
 import {
+  canEditEmailTemplate,
   canWriteEmailTemplate,
   mergeEmailTemplateVisibilityFilter
 } from '@server/utils/emailTemplate/emailTemplateOwnership'
+import { emailTemplateEditIsAdminOnly } from '@server/utils/emailTemplate/emailTemplateAdminOnly'
 import {
   emailTemplateApprovalApiPayload,
   emailTemplateLibraryExcludePendingFilter
@@ -47,6 +49,7 @@ export default defineEventHandler(async (event) => {
 
   const categoryIds = docs.map((t) => categoryIdToString(t.categoryId))
   const nameById = await loadCategoryNameMap(categoryModel, categoryIds)
+  const adminOnlyEdit = await emailTemplateEditIsAdminOnly(event.context.auth)
 
   const templates = await Promise.all(
     docs.map(async (t) => {
@@ -66,7 +69,8 @@ export default defineEventHandler(async (event) => {
         externalId: t.externalId ?? '',
         categoryId,
         categoryName: categoryId ? (nameById.get(categoryId) ?? null) : null,
-        canEdit: canWriteEmailTemplate(t, event.context.auth),
+        canEdit: canEditEmailTemplate(t, event.context.auth, adminOnlyEdit),
+        canDelete: canWriteEmailTemplate(t, event.context.auth),
         htmlTemplate: resolveEmailTemplateHtml({
           htmlTemplate,
           css: t.css

@@ -24,15 +24,22 @@ const emit = defineEmits<{
 
 const groups = groupTenantFeaturePermissions()
 
-const NESTED_UNDER_EDIT_TEXT_KEY =
-  'allowTenantEditTextGrapes' satisfies TenantFeaturePermissionKey
+const NESTED_UNDER_EDIT_TEXT_KEYS = [
+  'allowTenantEditTextGrapes',
+  'allowTenantEditTextAdminOnly'
+] as const satisfies readonly TenantFeaturePermissionKey[]
 
-const nestedUnderEditTextPermission = TENANT_FEATURE_PERMISSIONS.find(
-  (permission) => permission.key === NESTED_UNDER_EDIT_TEXT_KEY
-)
+const nestedUnderEditTextPermissions = NESTED_UNDER_EDIT_TEXT_KEYS.map((key) =>
+  TENANT_FEATURE_PERMISSIONS.find((permission) => permission.key === key)
+).filter((permission): permission is TenantFeaturePermission => Boolean(permission))
 
 function visibleGroupPermissions(permissions: TenantFeaturePermission[]) {
-  return permissions.filter((permission) => permission.key !== NESTED_UNDER_EDIT_TEXT_KEY)
+  return permissions.filter(
+    (permission) =>
+      !NESTED_UNDER_EDIT_TEXT_KEYS.includes(
+        permission.key as (typeof NESTED_UNDER_EDIT_TEXT_KEYS)[number]
+      )
+  )
 }
 
 const search = ref('')
@@ -70,8 +77,13 @@ const filteredGroups = computed(() => {
         if (!q) return true
         const haystack = `${permission.code} ${permission.label} ${permission.description}`.toLowerCase()
         const nestedHaystack =
-          permission.key === 'allowTenantEditText' && nestedUnderEditTextPermission
-            ? `${nestedUnderEditTextPermission.code} ${nestedUnderEditTextPermission.label} ${nestedUnderEditTextPermission.description}`.toLowerCase()
+          permission.key === 'allowTenantEditText'
+            ? nestedUnderEditTextPermissions
+                .map(
+                  (nested) => `${nested.code} ${nested.label} ${nested.description}`
+                )
+                .join(' ')
+                .toLowerCase()
             : ''
         return (
           haystack.includes(q)
@@ -95,7 +107,8 @@ function toggle(key: TenantFeaturePermissionKey) {
     draft.value = {
       ...draft.value,
       allowTenantEditText: false,
-      allowTenantEditTextGrapes: false
+      allowTenantEditTextGrapes: false,
+      allowTenantEditTextAdminOnly: false
     }
     return
   }
@@ -110,6 +123,7 @@ function setGroup(permissions: TenantFeaturePermission[], selected: boolean) {
   // Nested Grapes follows the group select for Email builder / Edit text visibility.
   if (permissions.some((permission) => permission.key === 'allowTenantEditText')) {
     next.allowTenantEditTextGrapes = selected ? next.allowTenantEditTextGrapes : false
+    next.allowTenantEditTextAdminOnly = selected ? next.allowTenantEditTextAdminOnly : false
   }
   draft.value = next
 }
@@ -241,20 +255,23 @@ async function save() {
               </NuxtLink>
             </div>
             <label
-              v-if="permission.key === 'allowTenantEditText' && isSelected('allowTenantEditText') && nestedUnderEditTextPermission"
+              v-for="nested in permission.key === 'allowTenantEditText' && isSelected('allowTenantEditText')
+                ? nestedUnderEditTextPermissions
+                : []"
+              :key="nested.key"
               class="mt-3 ml-7 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5"
             >
               <input
                 type="checkbox"
                 class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500/30"
-                :checked="isSelected('allowTenantEditTextGrapes')"
+                :checked="isSelected(nested.key)"
                 :disabled="saving"
-                @change="toggle('allowTenantEditTextGrapes')"
+                @change="toggle(nested.key)"
               >
               <span class="min-w-0">
-                <span class="block text-sm font-medium text-slate-900">{{ nestedUnderEditTextPermission.label }}</span>
-                <span class="mt-0.5 block font-mono text-[11px] text-slate-400">{{ nestedUnderEditTextPermission.code }}</span>
-                <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ nestedUnderEditTextPermission.description }}</span>
+                <span class="block text-sm font-medium text-slate-900">{{ nested.label }}</span>
+                <span class="mt-0.5 block font-mono text-[11px] text-slate-400">{{ nested.code }}</span>
+                <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ nested.description }}</span>
               </span>
             </label>
           </li>

@@ -270,6 +270,11 @@ async function loadExistingTemplate() {
   formError.value = ''
   try {
     const res = await marketingApi.fetchEmailTemplateById(editTemplateId.value)
+    if (res.template.canEdit === false) {
+      formError.value = 'Only an administrator can edit email templates.'
+      await router.replace('/tenant/email-templates')
+      return
+    }
     name.value = res.template.name?.trim() ?? ''
     subject.value = res.template.subject?.trim() ?? ''
     categoryId.value = res.template.categoryId?.trim() ?? ''

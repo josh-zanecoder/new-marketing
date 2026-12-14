@@ -174,6 +174,7 @@ describe('toTenantAdminRow', () => {
     expect(row?.allowTenantTemplateBuilder).toBe(false)
     expect(row?.allowTenantEditText).toBe(false)
     expect(row?.allowTenantEditTextGrapes).toBe(false)
+    expect(row?.allowTenantEditTextAdminOnly).toBe(false)
     expect(row?.allowTenantResizeImage).toBe(false)
   })
 
@@ -188,6 +189,7 @@ describe('toTenantAdminRow', () => {
       allowTenantTemplateBuilder: true,
       allowTenantEditText: true,
       allowTenantEditTextGrapes: true,
+      allowTenantEditTextAdminOnly: true,
       allowTenantResizeImage: true
     })
     expect(row?.allowTenantGrapesBuilder).toBe(true)
@@ -196,6 +198,7 @@ describe('toTenantAdminRow', () => {
     expect(row?.allowTenantTemplateBuilder).toBe(true)
     expect(row?.allowTenantEditText).toBe(true)
     expect(row?.allowTenantEditTextGrapes).toBe(true)
+    expect(row?.allowTenantEditTextAdminOnly).toBe(true)
     expect(row?.allowTenantResizeImage).toBe(true)
   })
 

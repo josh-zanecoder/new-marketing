@@ -3,6 +3,7 @@ import {
   tenantCreatedByFromAuth,
   tenantUserEmailFromAuth
 } from '@server/tenant/registry-auth'
+import { sessionMayEditEmailTemplates } from '~~/shared/emailTemplateAdminEdit'
 
 type TemplateOwnershipDoc = {
   metadata?: { ownerEmail?: string | null } | null
@@ -71,4 +72,18 @@ export function canWriteEmailTemplate(
   if (!scope) return true
   const owner = emailTemplateOwnerEmail(doc)
   return Boolean(owner) && scope.includes(owner)
+}
+
+/**
+ * Library Edit follows ownership. When the tenant turns on Admin only,
+ * a CRM role session must also be Admin.
+ */
+export function canEditEmailTemplate(
+  doc: TemplateOwnershipDoc | null | undefined,
+  auth: unknown,
+  adminOnly = false
+): boolean {
+  if (!canWriteEmailTemplate(doc, auth)) return false
+  if (!adminOnly) return true
+  return sessionMayEditEmailTemplates(auth)
 }

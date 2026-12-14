@@ -254,7 +254,7 @@ onUnmounted(() => {
             :src="displayFlyer.imageUrl"
             :alt="displayFlyer.name"
             class="max-h-[100dvh] max-w-[100vw] bg-white object-contain shadow-2xl"
-          />
+          >
           <ClientOnly v-else-if="showsPdfViewer && displayFlyer.id">
             <div class="h-[100dvh] w-[100vw] overflow-auto p-2 sm:p-4">
               <TenantFlyerPdfPreviewViewer

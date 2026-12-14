@@ -121,15 +121,29 @@ function exportHtml(editor: Editor): string {
   return serializeEmailEditorHtml(html, css)
 }
 
+function refreshCanvasOffsets(editor: Editor) {
+  try {
+    editor.refresh()
+  } catch {
+    /* editor may be tearing down */
+  }
+}
+
 function setCanvasHtml(editor: Editor, html: string) {
   const trimmed = (html || '').trim()
   withGrapesEmailImageRowLoadSuspended(() => {
     if (!trimmed) {
       editor.setComponents(DEFAULT_HTML)
-      return
+    } else {
+      // Mongo stores full documents; Grapes needs body + styles only.
+      editor.setComponents(deserializeEmailEditorHtml(trimmed))
     }
-    // Mongo stores full documents; Grapes needs body + styles only.
-    editor.setComponents(deserializeEmailEditorHtml(trimmed))
+  })
+  // Absolute toolbar/badge use cached canvas offsets — refresh after layout.
+  requestAnimationFrame(() => {
+    refreshCanvasOffsets(editor)
+    window.setTimeout(() => refreshCanvasOffsets(editor), 50)
+    window.setTimeout(() => refreshCanvasOffsets(editor), 200)
   })
 }
 

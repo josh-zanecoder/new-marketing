@@ -47,6 +47,7 @@ import { parseGrapesBuilderUrl } from '~~/shared/grapesBuilderUrl'
 import { parseAllowTenantTemplateBuilder } from '~~/shared/allowTenantTemplateBuilder'
 import { parseAllowTenantEditText } from '~~/shared/allowTenantEditText'
 import { parseAllowTenantEditTextGrapes } from '~~/shared/allowTenantEditTextGrapes'
+import { parseAllowTenantEditTextAdminOnly } from '~~/shared/allowTenantEditTextAdminOnly'
 import { parseAllowTenantResizeImage } from '~~/shared/allowTenantResizeImage'
 import { tenantUserFieldsFromAuth } from '@server/utils/emailMerge/tenantUserFromAuth'
 import { formatPersonDisplayName } from '~~/shared/formatPersonDisplayName'
@@ -228,6 +229,10 @@ export async function buildTenantMeResponse(event: H3Event) {
     allowTenantEditText: parseAllowTenantEditText(registryDoc?.allowTenantEditText),
     /** When true (and Edit text is on), template Edit opens GrapesJS — not the sidebar builder. */
     allowTenantEditTextGrapes: parseAllowTenantEditTextGrapes(registryDoc?.allowTenantEditTextGrapes),
+    /** When true, only the Admin role can edit email templates. */
+    allowTenantEditTextAdminOnly: parseAllowTenantEditTextAdminOnly(
+      registryDoc?.allowTenantEditTextAdminOnly
+    ),
     /** When false/omitted, photo resize handles stay hidden. */
     allowTenantResizeImage: parseAllowTenantResizeImage(registryDoc?.allowTenantResizeImage),
     /**

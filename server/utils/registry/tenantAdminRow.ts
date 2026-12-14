@@ -41,6 +41,7 @@ import { parseGrapesBuilderUrl } from '~~/shared/grapesBuilderUrl'
 import { parseAllowTenantTemplateBuilder } from '~~/shared/allowTenantTemplateBuilder'
 import { parseAllowTenantEditText } from '~~/shared/allowTenantEditText'
 import { parseAllowTenantEditTextGrapes } from '~~/shared/allowTenantEditTextGrapes'
+import { parseAllowTenantEditTextAdminOnly } from '~~/shared/allowTenantEditTextAdminOnly'
 import { parseAllowTenantResizeImage } from '~~/shared/allowTenantResizeImage'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -192,6 +193,10 @@ export function parseRegistryAllowTenantEditText(doc: RegistryTenantDoc): boolea
 
 export function parseRegistryAllowTenantEditTextGrapes(doc: RegistryTenantDoc): boolean {
   return parseAllowTenantEditTextGrapes(doc.allowTenantEditTextGrapes)
+}
+
+export function parseRegistryAllowTenantEditTextAdminOnly(doc: RegistryTenantDoc): boolean {
+  return parseAllowTenantEditTextAdminOnly(doc.allowTenantEditTextAdminOnly)
 }
 
 export function parseRegistryAllowTenantResizeImage(doc: RegistryTenantDoc): boolean {
@@ -513,6 +518,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
   const allowTenantTemplateBuilder = parseRegistryAllowTenantTemplateBuilder(doc)
   const allowTenantEditText = parseRegistryAllowTenantEditText(doc)
   const allowTenantEditTextGrapes = parseRegistryAllowTenantEditTextGrapes(doc)
+  const allowTenantEditTextAdminOnly = parseRegistryAllowTenantEditTextAdminOnly(doc)
   const allowTenantResizeImage = parseRegistryAllowTenantResizeImage(doc)
   const { brevoApiKeyConfigured, brevoApiKeyPrefix } = parseRegistryBrevoApiKey(doc)
   const { brevoWebhookSecretConfigured, brevoWebhookSecretPrefix } =
@@ -572,6 +578,7 @@ export function toTenantAdminRow(doc: RegistryTenantDoc): TenantAdminRow | null 
     allowTenantTemplateBuilder,
     allowTenantEditText,
     allowTenantEditTextGrapes,
+    allowTenantEditTextAdminOnly,
     allowTenantResizeImage,
     brevoApiKeyConfigured,
     brevoApiKeyPrefix,

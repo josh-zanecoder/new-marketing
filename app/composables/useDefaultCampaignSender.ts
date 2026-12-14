@@ -63,6 +63,7 @@ export type TenantMeCampaignSender = {
   allowTenantTemplateBuilder?: boolean
   allowTenantEditText?: boolean
   allowTenantEditTextGrapes?: boolean
+  allowTenantEditTextAdminOnly?: boolean
   allowTenantResizeImage?: boolean
   audienceAccess?: MarketingAudienceAccess
   canSelectAnyLoanOfficer?: boolean
@@ -229,6 +230,11 @@ export function useDefaultCampaignSender() {
     'nmk-tenant-me-allow-edit-text-grapes',
     () => false
   )
+  /** When true, only the Admin role can edit email templates. */
+  const allowTenantEditTextAdminOnly = useState(
+    'nmk-tenant-me-allow-edit-text-admin-only',
+    () => false
+  )
   /** Superadmin gate; false hides photo resize handles. */
   const allowTenantResizeImage = useState('nmk-tenant-me-allow-resize-image', () => false)
   const sessionUser = useState<TenantMeSessionUser | null>(
@@ -341,6 +347,7 @@ export function useDefaultCampaignSender() {
         allowTenantTemplateBuilder.value = me?.allowTenantTemplateBuilder === true
         allowTenantEditText.value = me?.allowTenantEditText === true
         allowTenantEditTextGrapes.value = me?.allowTenantEditTextGrapes === true
+        allowTenantEditTextAdminOnly.value = me?.allowTenantEditTextAdminOnly === true
         allowTenantResizeImage.value = me?.allowTenantResizeImage === true
         sessionUser.value =
           me?.sessionUser && typeof me.sessionUser === 'object' ? me.sessionUser : null
@@ -409,6 +416,7 @@ export function useDefaultCampaignSender() {
         allowTenantTemplateBuilder.value = false
         allowTenantEditText.value = false
         allowTenantEditTextGrapes.value = false
+        allowTenantEditTextAdminOnly.value = false
         allowTenantResizeImage.value = false
         sessionUser.value = null
         audienceAccess.value = 'owner_scope'
@@ -464,6 +472,7 @@ export function useDefaultCampaignSender() {
     allowTenantTemplateBuilder,
     allowTenantEditText,
     allowTenantEditTextGrapes,
+    allowTenantEditTextAdminOnly,
     allowTenantResizeImage,
     sessionUser,
     audienceAccess,

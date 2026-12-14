@@ -17,6 +17,7 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantTemplateBuilder',
   'allowTenantEditText',
   'allowTenantEditTextGrapes',
+  'allowTenantEditTextAdminOnly',
   'allowTenantResizeImage',
   'allowTenantLendingQbStatus',
   'allowTenantCtaClickTracking',
@@ -239,6 +240,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-edit-text-grapes'
   },
   {
+    key: 'allowTenantEditTextAdminOnly',
+    code: 'email-builder:edit-text-admin-only',
+    label: 'Admin only',
+    description:
+      'When on, only users with the Admin role can edit email templates. When off, editing follows the existing template ownership rules.',
+    group: 'email-builder',
+    groupLabel: 'Email builder',
+    patchPath: 'allow-tenant-edit-text-admin-only'
+  },
+  {
     key: 'allowTenantResizeImage',
     code: 'email-builder:resize',
     label: 'Resize photos',
@@ -403,6 +414,7 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantTemplateBuilder: false,
     allowTenantEditText: false,
     allowTenantEditTextGrapes: false,
+    allowTenantEditTextAdminOnly: false,
     allowTenantResizeImage: false,
     allowTenantLendingQbStatus: false,
     allowTenantCtaClickTracking: false,
