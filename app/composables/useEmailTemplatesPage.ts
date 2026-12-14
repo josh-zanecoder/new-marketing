@@ -208,9 +208,14 @@ export function useEmailTemplatesPage() {
     return template.canEdit !== false
   }
 
+  function templateCanEdit(template: EmailTemplateListRow): boolean {
+    if (template.canEdit === false) return false
+    return allowTenantEditText.value && allowTenantEditTextGrapes.value
+  }
+
   function templateActionGridClass(template: EmailTemplateListRow): string {
     const count =
-      1 + (template.canEdit !== false ? 1 : 0) + (templateCanDelete(template) ? 1 : 0)
+      1 + (templateCanEdit(template) ? 1 : 0) + (templateCanDelete(template) ? 1 : 0)
     if (count === 2) return 'grid-cols-2'
     if (count >= 3) return 'grid-cols-3'
     return 'grid-cols-1'
@@ -218,10 +223,7 @@ export function useEmailTemplatesPage() {
 
   function editTemplateHref(templateId: string): string {
     const id = encodeURIComponent(templateId)
-    if (allowTenantEditText.value && allowTenantEditTextGrapes.value) {
-      return `/tenant/email-editor?standalone=1&templateId=${id}&mode=grapes&textOnly=1`
-    }
-    return `/tenant/email-templates/add?templateId=${id}`
+    return `/tenant/email-editor?standalone=1&templateId=${id}&mode=grapes&textOnly=1`
   }
 
   function applyCategoryFilter(categoryId: string | null | undefined) {
@@ -374,6 +376,7 @@ export function useEmailTemplatesPage() {
     formatApprovalMeta,
     makeCampaignHref,
     editTemplateHref,
+    templateCanEdit,
     templateCanDelete,
     templateActionGridClass,
     applyCategoryFilter,

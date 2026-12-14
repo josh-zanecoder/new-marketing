@@ -54,6 +54,7 @@ const {
   formatApprovalMeta,
   makeCampaignHref,
   editTemplateHref,
+  templateCanEdit,
   templateCanDelete,
   templateActionGridClass,
   applyCategoryFilter,
@@ -294,7 +295,7 @@ onMounted(onMountedLoad)
                   Preview
                 </button>
                 <NuxtLink
-                  v-if="template.canEdit !== false"
+                  v-if="templateCanEdit(template)"
                   :to="editTemplateHref(template.id)"
                   class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm font-semibold text-slate-800 shadow-sm transition-colors hover:border-primary-200 hover:bg-primary-50/80 hover:text-primary-800"
                 >

@@ -65,18 +65,22 @@ const {
 } = useDefaultCampaignSender()
 const builderMode = ref<'template' | 'grapes'>('template')
 const visualHtml = ref('')
-/** Visual canvas: Template Builder (structure) and/or Edit text (copy-only). */
+const isStandaloneEditor = computed(() => queryParamString(route.query.standalone) === '1')
+/** Visual canvas: Template Builder (structure) and/or Edit text (copy-only). Template edit uses the editor instead. */
 const canUseTemplate = computed(
   () =>
     imagePermissionLoaded.value &&
+    !isStandaloneEditor.value &&
     (allowTenantTemplateBuilder.value || allowTenantEditText.value)
 )
-/** Sidebar Grapes builder OR Edit-text nested Grapes (Edit only — not sidebar). */
-const canUseGrapes = computed(
-  () =>
-    imagePermissionLoaded.value &&
-    (allowTenantGrapesBuilder.value || allowTenantEditTextGrapes.value || import.meta.dev)
-)
+/** Template Edit opens the editor only when Open Edit in GrapesJS is on. */
+const canUseGrapes = computed(() => {
+  if (!imagePermissionLoaded.value) return false
+  if (isStandaloneEditor.value) {
+    return allowTenantEditText.value && allowTenantEditTextGrapes.value
+  }
+  return allowTenantGrapesBuilder.value || allowTenantEditTextGrapes.value || import.meta.dev
+})
 const canUseEmailBuilder = computed(() => canUseTemplate.value || canUseGrapes.value)
 
 const editorContainerRef = ref<HTMLDivElement | null>(null)
@@ -246,9 +250,14 @@ const htmlFromUrl = computed(() => queryParamString(route.query.html))
 const builderId = computed(() => queryParamString(route.query.builderId))
 const campaignId = computed(() => queryParamString(route.query.campaignId))
 const standaloneTemplateId = computed(() => queryParamString(route.query.templateId))
-const isStandalone = computed(() => queryParamString(route.query.standalone) === '1')
+const isStandalone = isStandaloneEditor
 /** Edit→Grapes text-only: no Blocks panel / drag-in blocks — click existing copy only. */
 const isTextOnly = computed(() => queryParamString(route.query.textOnly) === '1')
+
+watch([imagePermissionLoaded, isStandalone, canUseGrapes], () => {
+  if (!imagePermissionLoaded.value || !isStandalone.value) return
+  if (!canUseGrapes.value) void navigateTo('/tenant/email-templates')
+})
 const tenantIdFromQuery = computed(() => queryParamString(route.query.tenantId))
 const resolvedTenantId = ref('')
 const standaloneName = ref('')
@@ -1142,9 +1151,15 @@ function handleSaveAndExit() {
               :class="builderMode === 'grapes' ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'"
               @click="showGrapesBuilder"
             >
-              Grapes
+              Editor
             </button>
           </div>
+          <span
+            v-else-if="canUseGrapes && builderMode === 'grapes'"
+            class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-slate-900"
+          >
+            Editor
+          </span>
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <p

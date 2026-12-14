@@ -29,6 +29,7 @@ const {
   allowTenantLoRecipientLists,
   allowTenantTemplateApproval,
   allowTenantEditText,
+  allowTenantEditTextGrapes,
   allowTenantResizeImage,
   loaded: tenantFlagsLoaded,
   loadDefaultCampaignSender
@@ -86,6 +87,21 @@ const editTemplateId = computed(() => {
   return typeof raw === 'string' ? raw.trim() : ''
 })
 const isEdit = computed(() => Boolean(editTemplateId.value && /^[a-f0-9]{24}$/i.test(editTemplateId.value)))
+
+watch(
+  [tenantFlagsLoaded, isEdit, allowTenantEditText, allowTenantEditTextGrapes, editTemplateId],
+  ([loaded, editing, editText, editInEditor, templateId]) => {
+    if (!loaded || !editing) return
+    if (editText === true && editInEditor === true) {
+      void router.replace(
+        `/tenant/email-editor?standalone=1&templateId=${encodeURIComponent(templateId)}&mode=grapes&textOnly=1`
+      )
+      return
+    }
+    void router.replace('/tenant/email-templates')
+  },
+  { immediate: true }
+)
 /** Visual canvas on edit: Template Builder (structure) and/or Edit text (copy-only). */
 const canUseTemplateBuilder = computed(
   () =>

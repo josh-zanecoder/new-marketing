@@ -194,8 +194,8 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
   {
     key: 'allowTenantGrapesBuilder',
     code: 'email-builder:grapes',
-    label: 'Grapes editor',
-    description: 'Tenant can open the GrapesJS email editor.',
+    label: 'Editor',
+    description: 'Tenant can open the email editor.',
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-grapes-builder'
@@ -224,7 +224,7 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     code: 'email-builder:edit-text',
     label: 'Edit text',
     description:
-      'Lets users open the visual email canvas and click words to change copy only — no Template Builder nav, Add panel, Sections sidebar, or style controls. Does not require Template Builder. Optionally nest Open Edit in GrapesJS for template Edit.',
+      'Lets users open the visual email canvas and click words to change copy only — no Template Builder nav, Add panel, Sections sidebar, or style controls. Does not require Template Builder. Optionally nest Open Edit in editor for template Edit.',
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-edit-text'
@@ -232,9 +232,9 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
   {
     key: 'allowTenantEditTextGrapes',
     code: 'email-builder:edit-text-grapes',
-    label: 'Open Edit in GrapesJS',
+    label: 'Open Edit in editor',
     description:
-      'When Edit text is on, template Edit opens GrapesJS instead of the copy-only canvas. Does not enable the sidebar Email builder.',
+      'When Edit text is on, template Edit opens the editor instead of the copy-only canvas. Does not enable the sidebar Email builder.',
     group: 'email-builder',
     groupLabel: 'Email builder',
     patchPath: 'allow-tenant-edit-text-grapes'

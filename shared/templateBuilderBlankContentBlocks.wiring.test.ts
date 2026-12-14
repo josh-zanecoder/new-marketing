@@ -57,7 +57,7 @@ describe('Template Builder blank content blocks', () => {
     expect(editText?.description).toMatch(/copy only/i)
     expect(editText?.description).toMatch(/no Template Builder nav/i)
     expect(editText?.description).toMatch(/Does not require Template Builder/i)
-    expect(editText?.description).toMatch(/Open Edit in GrapesJS/i)
+    expect(editText?.description).toMatch(/Open Edit in editor/i)
     const adminOnly = TENANT_FEATURE_PERMISSIONS.find(
       (permission) => permission.key === 'allowTenantEditTextAdminOnly'
     )
@@ -66,7 +66,7 @@ describe('Template Builder blank content blocks', () => {
     const editTextGrapes = TENANT_FEATURE_PERMISSIONS.find(
       (permission) => permission.key === 'allowTenantEditTextGrapes'
     )
-    expect(editTextGrapes?.label).toBe('Open Edit in GrapesJS')
+    expect(editTextGrapes?.label).toBe('Open Edit in editor')
     expect(editTextGrapes?.patchPath).toBe('allow-tenant-edit-text-grapes')
     expect(editTextGrapes?.description).toMatch(/Does not enable the sidebar Email builder/i)
   })
@@ -75,7 +75,11 @@ describe('Template Builder blank content blocks', () => {
     const emailEditor = readFileSync(resolve(root, 'app/pages/tenant/email-editor/index.vue'), 'utf8')
     const addTemplate = readFileSync(resolve(root, 'app/pages/tenant/email-templates/add.vue'), 'utf8')
     expect(emailEditor).toContain('allowTenantTemplateBuilder.value || allowTenantEditText.value')
+    expect(emailEditor).toContain('allowTenantEditText.value && allowTenantEditTextGrapes.value')
     expect(emailEditor).toContain('allowTenantGrapesBuilder.value || allowTenantEditTextGrapes.value')
+    expect(emailEditor).toContain('!isStandaloneEditor.value')
+    expect(emailEditor).toContain('Editor')
+    expect(emailEditor).not.toContain('>\n              Grapes\n            </button>')
     expect(emailEditor).toContain(':can-edit-structure="allowTenantTemplateBuilder"')
     expect(addTemplate).toContain('allowTenantTemplateBuilder.value || allowTenantEditText.value')
     expect(addTemplate).toContain(':can-edit-structure="allowTenantTemplateBuilder"')
@@ -85,7 +89,7 @@ describe('Template Builder blank content blocks', () => {
     const page = readFileSync(resolve(root, 'app/composables/useEmailTemplatesPage.ts'), 'utf8')
     expect(page).toContain('allowTenantEditText.value && allowTenantEditTextGrapes.value')
     expect(page).toContain('mode=grapes&textOnly=1')
-    expect(page).toContain('/tenant/email-templates/add?templateId=')
+    expect(page).not.toContain('/tenant/email-templates/add?templateId=')
   })
 
   it('textOnly Grapes Edit strips Blocks panel and skips drag-in blocks', () => {
