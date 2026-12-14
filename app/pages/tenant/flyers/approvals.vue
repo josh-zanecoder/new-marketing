@@ -11,10 +11,15 @@ import {
 import {
   FLYER_APPROVAL_ACTION_APPROVE,
   FLYER_APPROVAL_ACTION_REJECT,
+  FLYER_APPROVAL_ACTION_RESUBMIT,
   FLYER_APPROVAL_ACTION_SAVE_NOTE,
   type FlyerApprovalAction
 } from '~~/shared/constants/flyerApprovalAction'
 import { TENANT_FLYERS_CACHE_KEY } from '~~/shared/constants/flyerCategory'
+import {
+  AI_FLYER_APPROVAL_PENDING,
+  AI_FLYER_APPROVAL_REJECTED
+} from '~~/shared/aiFlyerApproval'
 
 definePageMeta({ layout: 'default' })
 
@@ -27,11 +32,12 @@ watch(allowTenantRetailFlyerContact, setRetailFlag, { immediate: true })
 void loadDefaultCampaignSender()
 
 const { accessResolved, canAccess } = useFlyerApprovalsAccess(tenantSender)
-const { syncFromFlyersLength } = usePendingFlyerApprovalsCount()
+const { syncFromFlyersLength, refreshPendingCount } = usePendingFlyerApprovalsCount()
 
 const pending = ref(true)
 const loadError = ref('')
 const flyers = ref<TenantFlyerRow[]>([])
+const activeTab = ref<'pending' | 'rejected'>('pending')
 const searchQuery = ref('')
 const actionId = ref('')
 const actionKind = ref<FlyerApprovalAction | null>(null)
@@ -41,6 +47,12 @@ const rejectTarget = ref<TenantFlyerRow | null>(null)
 const rejectReason = ref('')
 const previewOpen = ref(false)
 const previewFlyer = ref<TenantFlyerRow | null>(null)
+
+const isRejectedTab = computed(() => activeTab.value === 'rejected')
+const activeStatus = computed(() =>
+  isRejectedTab.value ? AI_FLYER_APPROVAL_REJECTED : AI_FLYER_APPROVAL_PENDING
+)
+const activeTabLabel = computed(() => (isRejectedTab.value ? 'Rejected Flyers' : 'Flyer Approvals'))
 
 function openFullView(row: TenantFlyerRow) {
   previewFlyer.value = row
@@ -102,16 +114,16 @@ async function loadApprovals() {
   pending.value = true
   loadError.value = ''
   try {
-    const res = await flyerApi.fetchPendingFlyerApprovals()
+    const res = await flyerApi.fetchFlyerApprovals(activeStatus.value)
     flyers.value = Array.isArray(res.flyers) ? res.flyers : []
     syncNotesFromRows(flyers.value)
-    syncFromFlyersLength(flyers.value.length)
+    if (!isRejectedTab.value) syncFromFlyersLength(flyers.value.length)
   } catch (err: unknown) {
     const msg =
       err && typeof err === 'object' && 'data' in err
         ? String((err as { data?: { message?: string } }).data?.message || '')
         : ''
-    loadError.value = msg || 'Could not load pending flyer approvals.'
+    loadError.value = msg || `Could not load ${isRejectedTab.value ? 'rejected flyers' : 'pending flyer approvals'}.`
     flyers.value = []
   } finally {
     pending.value = false
@@ -176,6 +188,13 @@ function openReject(row: TenantFlyerRow) {
   rejectOpen.value = true
 }
 
+function selectTab(tab: 'pending' | 'rejected') {
+  if (activeTab.value === tab) return
+  activeTab.value = tab
+  searchQuery.value = ''
+  void loadApprovals()
+}
+
 function closeReject() {
   rejectOpen.value = false
   rejectTarget.value = null
@@ -200,6 +219,28 @@ async function confirmReject() {
         ? String((err as { data?: { message?: string } }).data?.message || '')
         : ''
     toast.error(msg || 'Could not reject flyer')
+  } finally {
+    actionId.value = ''
+    actionKind.value = null
+  }
+}
+
+async function resubmit(row: TenantFlyerRow) {
+  if (actionId.value) return
+  actionId.value = row.id
+  actionKind.value = FLYER_APPROVAL_ACTION_RESUBMIT
+  try {
+    await flyerApi.resubmitFlyerForApproval(row.id)
+    toast.success('Flyer moved to approvals')
+    clearNuxtPayloadCache(TENANT_FLYERS_CACHE_KEY)
+    flyers.value = flyers.value.filter((flyer) => flyer.id !== row.id)
+    await refreshPendingCount({ force: true })
+  } catch (err: unknown) {
+    const msg =
+      err && typeof err === 'object' && 'data' in err
+        ? String((err as { data?: { message?: string } }).data?.message || '')
+        : ''
+    toast.error(msg || 'Could not move flyer to approvals')
   } finally {
     actionId.value = ''
     actionKind.value = null
@@ -237,7 +278,7 @@ onMounted(() => {
             class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200/80"
           >
             <Clock3 class="h-3.5 w-3.5" aria-hidden="true" />
-            {{ filteredFlyers.length }} pending
+            {{ filteredFlyers.length }} {{ isRejectedTab ? 'rejected' : 'pending' }}
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -267,8 +308,31 @@ onMounted(() => {
     </div>
 
     <template v-else>
+      <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Flyer review status">
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2 text-sm font-semibold transition"
+          :class="!isRejectedTab ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'"
+          role="tab"
+          :aria-selected="!isRejectedTab"
+          @click="selectTab('pending')"
+        >
+          Flyer Approvals
+        </button>
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2 text-sm font-semibold transition"
+          :class="isRejectedTab ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'"
+          role="tab"
+          :aria-selected="isRejectedTab"
+          @click="selectTab('rejected')"
+        >
+          Rejected Flyers
+        </button>
+      </div>
+
       <label class="block max-w-md">
-        <span class="sr-only">Search pending flyers</span>
+        <span class="sr-only">Search {{ activeTabLabel }}</span>
         <input
           v-model="searchQuery"
           type="search"
@@ -298,9 +362,11 @@ onMounted(() => {
         >
           <FileSearch class="h-6 w-6" aria-hidden="true" />
         </div>
-        <p class="mt-4 text-sm font-semibold text-slate-900">Queue is clear</p>
+        <p class="mt-4 text-sm font-semibold text-slate-900">
+          {{ isRejectedTab ? 'No rejected flyers' : 'Queue is clear' }}
+        </p>
         <p class="mt-1 text-sm text-slate-500">
-          New AI flyers waiting for review will show up here.
+          {{ isRejectedTab ? 'Rejected flyers will remain available here for review.' : 'New AI flyers waiting for review will show up here.' }}
         </p>
       </div>
 
@@ -314,11 +380,13 @@ onMounted(() => {
           :submitted-label="formatSubmitted(row.approvalSubmittedAt)"
           :busy-action="actionId === row.id ? actionKind : null"
           :locked="Boolean(actionId) && actionId !== row.id"
+          :rejected="isRejectedTab"
           @update:notes="setNotes(row, $event)"
           @full-view="openFullView(row)"
           @approve="approve(row)"
           @save-note="saveNotes(row)"
           @reject="openReject(row)"
+          @resubmit="resubmit(row)"
         />
       </ul>
     </template>

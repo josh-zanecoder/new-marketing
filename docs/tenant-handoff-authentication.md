@@ -59,12 +59,12 @@ The request must be made from the browser with cookies enabled for the Marketing
 
 Store these values **per tenant** in your database, secrets manager, or integration settings (not hard-coded in the client).
 
-| Input | Purpose |
-|--------|---------|
-| Marketing **base URL** | Origin used to build `https://<host>/auth/tenant-callback?token=…` |
-| **Tenant API key** | String starting with `nmk_`; used as HS256 secret and as JWT claim `k` |
-| **Marketing tenant id** | UUID (or registry id) for JWT claim `sub`; must match the registry row for that API key when the registry stores a tenant id |
-| **Owner scope** (optional) | Logic to populate `ownerEmails` or `tenantWideContacts` so Marketing contact lists match your authorization model |
+| Input                      | Purpose                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Marketing **base URL**     | Origin used to build `https://<host>/auth/tenant-callback?token=…`                                                           |
+| **Tenant API key**         | String starting with `nmk_`; used as HS256 secret and as JWT claim `k`                                                       |
+| **Marketing tenant id**    | UUID (or registry id) for JWT claim `sub`; must match the registry row for that API key when the registry stores a tenant id |
+| **Owner scope** (optional) | Logic to populate `ownerEmails` or `tenantWideContacts` so Marketing contact lists match your authorization model            |
 
 Kafka producer settings (`KAFKA_BROKERS`, `TENANT_ID`, `DB_NAME`, topic, etc.) are separate; they are documented for event publishing, not for this handoff.
 
@@ -93,30 +93,30 @@ Marketing verifies the signature using the key in claim `k` and checks that key 
 
 All of the following belong in the JWT **payload** (decoded JSON object).
 
-| Claim | Type | Description |
-|--------|------|-------------|
-| `iss` | string | **This server:** must be exactly `mortdash-crm` (legacy fixed issuer string). |
+| Claim | Type   | Description                                                                           |
+| ----- | ------ | ------------------------------------------------------------------------------------- |
+| `iss` | string | **This server:** must be exactly `mortdash-crm` (legacy fixed issuer string).         |
 | `aud` | string | **This server:** must be exactly `mortdash-marketing` (legacy fixed audience string). |
-| `sub` | string | Marketing registry tenant id for this tenant. |
-| `iat` | number | Issued-at time (Unix seconds). |
-| `exp` | number | Expiration (Unix seconds). Must be in the future when Marketing validates. |
-| `k` | string | Full tenant API key (`nmk_…`). Used as signature secret and for registry lookup. |
+| `sub` | string | Marketing registry tenant id for this tenant.                                         |
+| `iat` | number | Issued-at time (Unix seconds).                                                        |
+| `exp` | number | Expiration (Unix seconds). Must be in the future when Marketing validates.            |
+| `k`   | string | Full tenant API key (`nmk_…`). Used as signature secret and for registry lookup.      |
 
 ---
 
 ## Optional claims
 
-| Claim | Type | Description |
-|--------|------|-------------|
-| `email` | string | Shown in Marketing session / UI. |
-| `firstName` | string | Profile. |
-| `lastName` | string | Profile. |
-| `phone` | string | Profile. |
-| `role` | string | Display label for the user’s role. |
-| `tenantWideContacts` | boolean | If `true`, Marketing does not restrict contacts by owner email list. |
-| `ownerEmails` | string[] | Lowercased emails allowed for contact ownership filtering. Ignored when `tenantWideContacts` is true. Maximum **50** entries enforced server-side. |
-| `nmls` | string | Launcher's NMLS id (retail LOs; max 20 chars). Session key `tenantNmls` → `auth.tenantUserNmls`; prints as `NMLS #id` for "Whoever prints it". |
-| `aes` | `[email, name, phone, nmls?][]` | AEs (wholesale) or LOs (retail) the user may print flyers for. Mortdash CRM: CRM tenant users in the same scope as `ownerEmails` (self + downline), or all active users when `tenantWideContacts`. Compact tuples; `name` / `phone` may be empty. Maximum **30** entries (session cookie size). Parsed by `parseHandoffAes`, kept in the browser session cookie (`aes`) and exposed as `auth.handoffAes`. Feeds the Marketing Flyers **A specific AE** picker (handoff-only, no contact fallback; older CRM builds omit it and the picker stays empty). retail-origination sends all active LOs from every portal (Loan Officer, LO Assistant, Operations Manager, Marketing), launcher excluded, with the optional 4th `nmls` slot — see retail `docs/marketing-handoff-flyer-contacts.md`. |
+| Claim                | Type                            | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email`              | string                          | Shown in Marketing session / UI.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `firstName`          | string                          | Profile.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `lastName`           | string                          | Profile.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `phone`              | string                          | Profile.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `role`               | string                          | Display label for the user’s role.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `tenantWideContacts` | boolean                         | If `true`, Marketing does not restrict contacts by owner email list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `ownerEmails`        | string[]                        | Lowercased emails allowed for contact ownership filtering. Ignored when `tenantWideContacts` is true. Maximum **50** entries enforced server-side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `nmls`               | string                          | Launcher's NMLS id (retail LOs; max 20 chars). Session key `tenantNmls` → `auth.tenantUserNmls`; prints as `NMLS #id` for "Whoever prints it".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `aes`                | `[email, name, phone, nmls?][]` | AEs (wholesale) or LOs (retail) the user may print flyers for. Mortdash CRM: **Account Executive** tenant users in the same scope as `ownerEmails` (self + downline), or all active Account Executives when `tenantWideContacts`. Loan officers and other CRM roles are not included. Compact tuples; `name` / `phone` may be empty. Maximum **30** entries (session cookie size). Parsed by `parseHandoffAes`, stored with the server session record, and exposed as `auth.handoffAes`. The browser cookie keeps a session id instead of this list, so the cookie stays under the 4096-byte limit. Feeds the Marketing Flyers **A specific AE** picker (handoff-only, no contact fallback; older CRM builds omit it and the picker stays empty). retail-origination sends all active LOs from every portal (Loan Officer, LO Assistant, Operations Manager, Marketing), launcher excluded, with the optional 4th `nmls` slot — see retail `docs/marketing-handoff-flyer-contacts.md`. |
 
 Align `tenantWideContacts` / `ownerEmails` with whatever you send in Kafka login-reconcile events so the UI and data stay consistent.
 
@@ -173,8 +173,8 @@ Replace `k` and `sub` with real values from your Marketing administrator. For li
 }
 ```
 
-| Field | Type | Required |
-|--------|------|----------|
+| Field   | Type   | Required                           |
+| ------- | ------ | ---------------------------------- |
 | `token` | string | Yes — compact JWT from your server |
 
 **Success — `200 OK`**
@@ -190,10 +190,10 @@ On success, the response includes `Set-Cookie` headers: an **httpOnly** session 
 
 **Error responses**
 
-| Status | Typical cause |
-|--------|----------------|
-| `400` | Missing `token` in body, or invalid key material in payload |
-| `401` | Invalid signature, expired JWT, unknown API key, or `sub` does not match registry tenant id |
+| Status | Typical cause                                                                               |
+| ------ | ------------------------------------------------------------------------------------------- |
+| `400`  | Missing `token` in body, or invalid key material in payload                                 |
+| `401`  | Invalid signature, expired JWT, unknown API key, or `sub` does not match registry tenant id |
 
 Error bodies follow the API’s standard shape (e.g. `statusCode` and `message`).
 
@@ -201,10 +201,10 @@ Error bodies follow the API’s standard shape (e.g. `statusCode` and `message`)
 
 ## Summary
 
-| Step | Who | Action |
-|------|-----|--------|
-| 1 | Your server | Sign short-lived HS256 JWT; include required claims; optional profile and scope claims. |
-| 2 | Your app | Redirect user to `GET /auth/tenant-callback?token=…` on Marketing. |
-| 3 | Marketing (browser) | `POST /api/v1/auth/tenant-handoff` with `{ "token" }`, receive cookies, redirect to `/tenant/dashboard`. |
+| Step | Who                 | Action                                                                                                   |
+| ---- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1    | Your server         | Sign short-lived HS256 JWT; include required claims; optional profile and scope claims.                  |
+| 2    | Your app            | Redirect user to `GET /auth/tenant-callback?token=…` on Marketing.                                       |
+| 3    | Marketing (browser) | `POST /api/v1/auth/tenant-handoff` with `{ "token" }`, receive cookies, redirect to `/tenant/dashboard`. |
 
 Never expose the `nmk_…` secret in frontend source or environment variables shipped to the client. Keep handoff tokens short-lived; rely on Marketing’s httpOnly session cookie after exchange.

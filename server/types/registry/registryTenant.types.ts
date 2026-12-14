@@ -199,6 +199,11 @@ export interface RegistryTenantDoc {
    */
   allowTenantEditText?: unknown
   /**
+   * When true (and Edit text is on), template Edit opens GrapesJS.
+   * Does not enable the sidebar Email builder. Missing/false → copy-only canvas.
+   */
+  allowTenantEditTextGrapes?: unknown
+  /**
    * When true, the tenant may resize photos in the visual template builder.
    * Missing/false → resize handles stay hidden.
    */
@@ -402,6 +407,8 @@ export interface TenantAdminRow {
   allowTenantTemplateBuilder: boolean
   /** When true, the tenant may change words in the visual template builder. Default false. */
   allowTenantEditText: boolean
+  /** When true (and Edit text is on), template Edit opens GrapesJS. Default false. */
+  allowTenantEditTextGrapes: boolean
   /** When true, the tenant may resize photos in the visual template builder. Default false. */
   allowTenantResizeImage: boolean
   /** True when a custom Brevo API key is stored for this tenant. */

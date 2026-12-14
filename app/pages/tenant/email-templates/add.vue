@@ -86,8 +86,12 @@ const editTemplateId = computed(() => {
   return typeof raw === 'string' ? raw.trim() : ''
 })
 const isEdit = computed(() => Boolean(editTemplateId.value && /^[a-f0-9]{24}$/i.test(editTemplateId.value)))
+/** Visual canvas on edit: Template Builder (structure) and/or Edit text (copy-only). */
 const canUseTemplateBuilder = computed(
-  () => isEdit.value && tenantFlagsLoaded.value && allowTenantTemplateBuilder.value
+  () =>
+    isEdit.value &&
+    tenantFlagsLoaded.value &&
+    (allowTenantTemplateBuilder.value || allowTenantEditText.value)
 )
 const templateEditorOpen = computed(
   () => canUseTemplateBuilder.value && editorMode.value === 'template'
@@ -840,6 +844,7 @@ function saveTemplateCopy(copyName: string) {
         :source-html="loadedHtml"
         :can-upload-image="true"
         :can-edit-text="allowTenantEditText"
+        :can-edit-structure="allowTenantTemplateBuilder"
         :can-resize-image="allowTenantResizeImage"
         :can-replace-image="allowTenantReplaceImage"
       />

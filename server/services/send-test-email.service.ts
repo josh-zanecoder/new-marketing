@@ -206,9 +206,9 @@ export async function sendCampaignTestEmail(
   let campaignTag: string | undefined
   let unsubscribeContactId: string | undefined
   let savedCtaLinks: CampaignCtaLink[] | undefined
-  let useSelectedLoSender = false
-  let signatureContact: { metadata?: Record<string, unknown> } | null = null
-  let campaignMergeUserSnapshot: CampaignLean['mergeUserSnapshot'] | undefined
+  let useSelectedLoSender: boolean
+  let signatureContact: { metadata?: Record<string, unknown> } | null
+  let campaignMergeUserSnapshot: CampaignLean['mergeUserSnapshot'] | undefined = undefined
 
   if (campaignId) {
     if (!mongoose.isValidObjectId(campaignId)) {

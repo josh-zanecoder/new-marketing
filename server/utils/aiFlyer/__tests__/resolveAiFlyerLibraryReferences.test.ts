@@ -55,13 +55,14 @@ describe('resolveAiFlyerLibraryReferences', () => {
     ).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  it('rejects PDF flyers', async () => {
+  it('keeps a PDF flyer as a named reference without downloading it as an image', async () => {
     const { model } = flyerModel([
       { _id: ID_A, name: 'Sheet', objectPath: 't/a.pdf', contentType: 'application/pdf' }
     ])
-    await expect(
-      resolveAiFlyerLibraryReferences({ Flyer: model, ids: [ID_A], auth: {} })
-    ).rejects.toMatchObject({ statusCode: 400 })
+    await expect(resolveAiFlyerLibraryReferences({ Flyer: model, ids: [ID_A], auth: {} })).resolves.toEqual({
+      images: [],
+      fileNames: ['Sheet']
+    })
   })
 
   it('skips the query when nothing was picked', async () => {

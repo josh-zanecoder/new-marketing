@@ -46,6 +46,7 @@ import { parseAllowTenantBeefreeBuilder } from '~~/shared/allowTenantBeefreeBuil
 import { parseGrapesBuilderUrl } from '~~/shared/grapesBuilderUrl'
 import { parseAllowTenantTemplateBuilder } from '~~/shared/allowTenantTemplateBuilder'
 import { parseAllowTenantEditText } from '~~/shared/allowTenantEditText'
+import { parseAllowTenantEditTextGrapes } from '~~/shared/allowTenantEditTextGrapes'
 import { parseAllowTenantResizeImage } from '~~/shared/allowTenantResizeImage'
 import { tenantUserFieldsFromAuth } from '@server/utils/emailMerge/tenantUserFromAuth'
 import { formatPersonDisplayName } from '~~/shared/formatPersonDisplayName'
@@ -225,6 +226,8 @@ export async function buildTenantMeResponse(event: H3Event) {
     allowTenantTemplateBuilder: parseAllowTenantTemplateBuilder(registryDoc?.allowTenantTemplateBuilder),
     /** When false/omitted, words in the template builder stay read-only. */
     allowTenantEditText: parseAllowTenantEditText(registryDoc?.allowTenantEditText),
+    /** When true (and Edit text is on), template Edit opens GrapesJS — not the sidebar builder. */
+    allowTenantEditTextGrapes: parseAllowTenantEditTextGrapes(registryDoc?.allowTenantEditTextGrapes),
     /** When false/omitted, photo resize handles stay hidden. */
     allowTenantResizeImage: parseAllowTenantResizeImage(registryDoc?.allowTenantResizeImage),
     /**

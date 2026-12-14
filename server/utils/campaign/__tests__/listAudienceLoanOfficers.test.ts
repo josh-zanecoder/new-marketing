@@ -1,4 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { marketingAudienceOwnerEmailsFromAuth } from '@server/utils/auth/marketingAudienceFromAuth'
+import {
+  isAllowedSelectedCampaignSenderEmail,
+  listCampaignSenderCandidates
+} from '@server/utils/campaign/listCampaignSenderCandidates'
+import {
+  isAllowedAudienceLoanOfficerEmail,
+  listAudienceLoanOfficers
+} from '../listAudienceLoanOfficers'
 
 vi.mock('@server/utils/auth/marketingAudienceFromAuth', () => ({
   marketingAudienceOwnerEmailsFromAuth: vi.fn()
@@ -10,16 +19,6 @@ vi.mock('@server/utils/campaign/listCampaignSenderCandidates', () => ({
   listCampaignSenderCandidates: vi.fn(),
   isAllowedSelectedCampaignSenderEmail: vi.fn()
 }))
-
-import { marketingAudienceOwnerEmailsFromAuth } from '@server/utils/auth/marketingAudienceFromAuth'
-import {
-  isAllowedSelectedCampaignSenderEmail,
-  listCampaignSenderCandidates
-} from '@server/utils/campaign/listCampaignSenderCandidates'
-import {
-  isAllowedAudienceLoanOfficerEmail,
-  listAudienceLoanOfficers
-} from '../listAudienceLoanOfficers'
 
 describe('listAudienceLoanOfficers', () => {
   const auth = { kind: 'registered_tenant', dbName: 'test' } as never

@@ -1,9 +1,10 @@
-import { AI_FLYER_OPENAI_REFERENCE_MIMES } from '../constants/aiFlyerReferenceMime'
-import { normalizeFlyerMime } from './flyerUpload'
+import { isAllowedFlyerMime, normalizeFlyerMime } from './flyerUpload'
 
-const LIBRARY_REFERENCE_MIMES = new Set<string>(AI_FLYER_OPENAI_REFERENCE_MIMES)
-
-/** Library flyers usable as AI references: PNG / JPEG / WebP (accepted by every provider). */
+/**
+ * Library flyers usable as AI references. Keep this in step with the file
+ * formats accepted by the reference upload dropzone, so a flyer can always be
+ * re-used from the tenant's own library.
+ */
 export function isAiFlyerLibraryReferenceMime(mime: unknown): boolean {
-  return LIBRARY_REFERENCE_MIMES.has(normalizeFlyerMime(typeof mime === 'string' ? mime : ''))
+  return isAllowedFlyerMime(normalizeFlyerMime(typeof mime === 'string' ? mime : ''))
 }

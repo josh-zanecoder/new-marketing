@@ -960,6 +960,7 @@ const {
   allowTenantTemplateApproval,
   allowTenantGrapesBuilder,
   allowTenantTemplateBuilder,
+  allowTenantEditText,
   loaded: tenantFlagsLoaded,
   canSelectAnyLoanOfficer,
   isSelfOnlyAudience,
@@ -985,7 +986,9 @@ const emailBuilderAllowed = computed(
   () =>
     CAMPAIGN_EMAIL_EDITOR_ENABLED &&
     tenantFlagsLoaded.value &&
-    (allowTenantGrapesBuilder.value || allowTenantTemplateBuilder.value)
+    (allowTenantGrapesBuilder.value ||
+      allowTenantTemplateBuilder.value ||
+      allowTenantEditText.value)
 )
 const marketingApi = useTenantMarketingApi()
 const toast = useAppToast()

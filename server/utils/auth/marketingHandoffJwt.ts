@@ -1,10 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_CONTACT_OWNER_EMAILS_IN_SESSION } from "@server/constants/contactOwnerScope.constants";
-import {
-  HANDOFF_AE_NMLS_MAX_LENGTH,
-  HANDOFF_AE_PHONE_MAX_LENGTH,
-  MAX_HANDOFF_LO_PHONES_IN_SESSION,
-} from "@server/constants/handoffAes.constants";
+import { HANDOFF_AE_NMLS_MAX_LENGTH } from "@server/constants/handoffAes.constants";
 import type { FlyerAeDirectoryEntry } from "~~/shared/types/flyerAePrint";
 import { normalizeHandoffCrmAppUrl } from "./normalizeHandoffCrmAppUrl";
 import { parseHandoffAes } from "./parseHandoffAes";
@@ -56,11 +52,9 @@ export type HandoffParseResult = {
   firstName?: string;
   lastName?: string;
   phone?: string;
-  /** Launcher's NMLS id (Retail LOs). */
-  nmls?: string;
-  role?: string;
   /** Launcher LO NMLS (Retail `licenseNumber`). */
   nmls?: string;
+  role?: string;
   /**
    * Other LOs from Retail AES handoff: email → NMLS.
    * Used when a selected campaign sender is not the session user.
@@ -75,7 +69,6 @@ export type HandoffParseResult = {
   aes?: FlyerAeDirectoryEntry[];
 };
 
-const HANDOFF_NMLS_MAX = 20;
 const HANDOFF_AES_NMLS_MAX = 30;
 
 /** Build email→NMLS map from Retail AES tuples `[email, name, phone, nmls?]`. */
@@ -88,7 +81,7 @@ export function loNmlsByEmailFromHandoffAes(
     if (!Array.isArray(row) || row.length < 4) continue;
     const email = typeof row[0] === "string" ? row[0].trim().toLowerCase() : "";
     const nmls = typeof row[3] === "string" ? row[3].trim() : "";
-    if (!email.includes("@") || !nmls || nmls.length > HANDOFF_NMLS_MAX) continue;
+    if (!email.includes("@") || !nmls || nmls.length > HANDOFF_AE_NMLS_MAX_LENGTH) continue;
     if (!out[email]) out[email] = nmls;
     if (Object.keys(out).length >= HANDOFF_AES_NMLS_MAX) break;
   }
@@ -133,7 +126,9 @@ export function parseMarketingHandoffToken(token: string): HandoffParseResult {
     typeof payload.phone === "string" ? payload.phone.trim() : "";
   const roleRaw = typeof payload.role === "string" ? payload.role.trim() : "";
   const nmlsRaw =
-    typeof payload.nmls === "string" ? payload.nmls.trim().slice(0, HANDOFF_NMLS_MAX) : "";
+    typeof payload.nmls === "string"
+      ? payload.nmls.trim().slice(0, HANDOFF_AE_NMLS_MAX_LENGTH)
+      : "";
   const loNmlsByEmail = loNmlsByEmailFromHandoffAes(payload.aes);
   const crmFromJwt = normalizeHandoffCrmAppUrl(payload.crmAppUrl);
 

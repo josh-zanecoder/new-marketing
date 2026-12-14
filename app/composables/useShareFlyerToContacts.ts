@@ -39,6 +39,8 @@ export function useShareFlyerToContacts() {
   const contacts = ref<ShareContactRow[]>([])
   const selectedIds = ref<string[]>([])
   const searchQuery = ref('')
+  const messageBody = ref('')
+  const messageModalOpen = ref(false)
   const mode = ref<FlyerShareRecipientMode>(FLYER_SHARE_RECIPIENT_MODE_CONTACTS)
   const recipientLists = useShareFlyerRecipientLists(searchQuery)
   const pendingLoad = ref(false)
@@ -138,6 +140,8 @@ export function useShareFlyerToContacts() {
     }
     flyer.value = row
     selectedIds.value = []
+    messageBody.value = ''
+    messageModalOpen.value = false
     recipientLists.resetListSelection()
     setMode(FLYER_SHARE_RECIPIENT_MODE_CONTACTS)
     open.value = true
@@ -147,10 +151,12 @@ export function useShareFlyerToContacts() {
   function closeShare() {
     if (pendingSend.value) return
     open.value = false
+    messageModalOpen.value = false
     flyer.value = null
     selectedIds.value = []
     recipientLists.resetListSelection()
     searchQuery.value = ''
+    messageBody.value = ''
     loadError.value = ''
   }
 
@@ -161,11 +167,13 @@ export function useShareFlyerToContacts() {
       toast.error(FLYER_SHARE_NO_CONTACTS_MESSAGE)
       return
     }
+    messageModalOpen.value = false
     pendingSend.value = true
     try {
       const res = await flyerApi.shareFlyerToContacts(target.id, {
         contactIds: selectedIds.value,
-        recipientListIds: recipientLists.selectedListIds.value
+        recipientListIds: recipientLists.selectedListIds.value,
+        messageHtml: messageBody.value
       })
       pendingSend.value = false
       closeShare()
@@ -178,6 +186,23 @@ export function useShareFlyerToContacts() {
       pendingSend.value = false
       shareResult.value = flyerShareErrorResult(err)
     }
+  }
+
+  function openMessageComposer() {
+    if (!hasSelection.value) {
+      toast.error(FLYER_SHARE_NO_CONTACTS_MESSAGE)
+      return
+    }
+    messageModalOpen.value = true
+  }
+
+  function closeMessageComposer() {
+    if (!pendingSend.value) messageModalOpen.value = false
+  }
+
+  function sendShareWithoutMessage() {
+    messageBody.value = ''
+    void sendShare()
   }
 
   function dismissShareResult() {
@@ -199,6 +224,8 @@ export function useShareFlyerToContacts() {
     selectedCount,
     hasSelection,
     searchQuery,
+    messageBody,
+    messageModalOpen,
     mode,
     setMode,
     filteredLists: recipientLists.filteredLists,
@@ -215,9 +242,12 @@ export function useShareFlyerToContacts() {
     canShareFlyerRow,
     openShare,
     closeShare,
+    openMessageComposer,
+    closeMessageComposer,
     toggleContact,
     isSelected,
     sendShare,
+    sendShareWithoutMessage,
     loadContacts
   }
 }

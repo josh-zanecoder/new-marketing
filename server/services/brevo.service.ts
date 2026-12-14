@@ -26,6 +26,8 @@ export interface SendEmailParams {
   apiKey?: string
   /** Custom email headers (List-Unsubscribe). */
   headers?: Record<string, string>
+  /** Base64 attachments for transactional sends. */
+  attachments?: Array<{ filename: string; contentBase64: string; contentType?: string }>
 }
 
 const clientsByApiKey = new Map<string, BrevoClient>()
@@ -265,6 +267,14 @@ export async function sendEmail(params: SendEmailParams): Promise<{ messageId?: 
         : {}),
       subject: params.subject,
       htmlContent: params.htmlContent,
+      ...(params.attachments?.length
+        ? {
+            attachment: params.attachments.map((attachment) => ({
+              name: attachment.filename,
+              content: attachment.contentBase64
+            }))
+          }
+        : {}),
       ...(tags.length ? { tags } : {}),
       ...(params.headers && Object.keys(params.headers).length
         ? { headers: params.headers }

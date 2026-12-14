@@ -102,11 +102,16 @@ export function useFlyerApi() {
     )
   }
 
-  async function fetchPendingFlyerApprovals() {
+  async function fetchFlyerApprovals(status: 'pending_approval' | 'rejected' = 'pending_approval') {
     return $fetch<{ flyers: TenantFlyerRow[] }>(
       '/api/v1/tenant/flyers/approvals',
-      tenantFetchInit()
+      tenantFetchInit({ query: { status } })
     )
+  }
+
+  /** Pending approval count and older callers use the default queue. */
+  async function fetchPendingFlyerApprovals() {
+    return fetchFlyerApprovals()
   }
 
   async function approveFlyer(flyerId: string, notes = '') {
@@ -123,6 +128,13 @@ export function useFlyerApi() {
     )
   }
 
+  async function resubmitFlyerForApproval(flyerId: string) {
+    return $fetch<{ ok: boolean }>(
+      `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/resubmit-approval`,
+      tenantFetchInit({ method: 'POST' })
+    )
+  }
+
   async function saveFlyerApprovalNotes(flyerId: string, notes: string) {
     return $fetch<{ ok: boolean; flyer: TenantFlyerRow }>(
       `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/approval-notes`,
@@ -132,7 +144,7 @@ export function useFlyerApi() {
 
   async function shareFlyerToContacts(
     flyerId: string,
-    body: { contactIds: string[]; recipientListIds?: string[]; subject?: string }
+    body: { contactIds: string[]; recipientListIds?: string[]; subject?: string; messageHtml?: string }
   ) {
     return $fetch<{ ok: boolean; sent: number; failed: number; errors: string[] }>(
       `/api/v1/tenant/flyers/${encodeURIComponent(flyerId)}/share`,
@@ -148,9 +160,11 @@ export function useFlyerApi() {
     setAeCurrentRevision,
     fetchAeVersion,
     fetchAeDirectory,
+    fetchFlyerApprovals,
     fetchPendingFlyerApprovals,
     approveFlyer,
     rejectFlyer,
+    resubmitFlyerForApproval,
     saveFlyerApprovalNotes,
     shareFlyerToContacts
   }

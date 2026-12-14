@@ -201,6 +201,18 @@ export function flyerApprovalFieldsOnReject(
   }
 }
 
+/** Put a rejected flyer back into the approver queue as a fresh review. */
+export function flyerApprovalFieldsOnResubmit(): FlyerApprovalWriteFields {
+  return {
+    approvalStatus: AI_FLYER_APPROVAL_PENDING,
+    approvalSubmittedAt: new Date(),
+    approvalReviewedAt: null,
+    approvalReviewedBy: '',
+    approvalRejectionReason: '',
+    approvalNotes: ''
+  }
+}
+
 /**
  * Save approver notes without changing status (e.g. while still pending).
  */

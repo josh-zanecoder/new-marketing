@@ -16,6 +16,7 @@ import { ACTIVE_FLYER_FILTER } from '~~/shared/utils/flyerActive'
 import { flyerShareBlockedMessage } from '~~/shared/utils/assertFlyerShareAllowed'
 import { buildFlyerShareEmailHtml } from '~~/shared/utils/buildFlyerShareEmailHtml'
 import { isFlyerPdfMime } from '~~/shared/utils/flyerUpload'
+import { downloadCustomMarketingObjectBuffer } from '@server/services/customMarketingImageUpload.service'
 import {
   FLYER_SHARE_NO_IMAGE_MESSAGE,
   FLYER_SHARE_SENDER_MISSING_MESSAGE,
@@ -28,6 +29,7 @@ export type ShareFlyerEmailInput = {
   /** Recipient lists whose members also receive the flyer (session-visible lists only). */
   recipientListIds?: string[]
   subject?: string
+  messageHtml?: string
 }
 
 export type ShareFlyerEmailResult = {
@@ -97,8 +99,20 @@ export async function shareFlyerEmailToContacts(
   const htmlContent = buildFlyerShareEmailHtml({
     flyerName,
     imageUrl,
-    isPdf: isFlyerPdfMime(String(flyer.contentType || ''))
+    isPdf: isFlyerPdfMime(String(flyer.contentType || '')),
+    messageHtml: input.messageHtml
   })
+  const objectPath = String(flyer.objectPath || '').trim()
+  const pdfAttachment = isFlyerPdfMime(String(flyer.contentType || '')) && objectPath
+    ? await (async () => {
+        const downloaded = await downloadCustomMarketingObjectBuffer(objectPath)
+        return [{
+          filename: String(flyer.fileName || `${flyerName}.pdf`).trim() || `${flyerName}.pdf`,
+          contentBase64: downloaded.buffer.toString('base64'),
+          contentType: 'application/pdf'
+        }]
+      })()
+    : undefined
 
   const userEmail = tenantUserEmailFromAuth(auth)
 
@@ -112,6 +126,7 @@ export async function shareFlyerEmailToContacts(
       to: [{ email }],
       subject,
       htmlContent,
+      attachments: pdfAttachment,
       tags: ['flyer-share', `flyer:${flyerId}`],
       dbName,
       tenantId,

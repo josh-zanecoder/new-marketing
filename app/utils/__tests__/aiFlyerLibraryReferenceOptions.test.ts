@@ -12,15 +12,15 @@ const flyers = [
 ]
 
 describe('aiFlyerLibraryReferenceOptions', () => {
-  it('keeps PNG/JPEG/WebP flyers and drops the revised flyer', () => {
-    expect(aiFlyerLibraryReferenceOptions(flyers).map((o) => o.id)).toEqual(['a', 'c'])
-    expect(aiFlyerLibraryReferenceOptions(flyers, 'a').map((o) => o.id)).toEqual(['c'])
+  it('keeps every supported flyer format and drops the revised flyer', () => {
+    expect(aiFlyerLibraryReferenceOptions(flyers).map((o) => o.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(aiFlyerLibraryReferenceOptions(flyers, 'a').map((o) => o.id)).toEqual(['b', 'c', 'd'])
   })
 
   it('searches by name or category', () => {
     const options = aiFlyerLibraryReferenceOptions(flyers)
     expect(filterAiFlyerLibraryReferences(options, 'dscr').map((o) => o.id)).toEqual(['a'])
     expect(filterAiFlyerLibraryReferences(options, ' SUM ').map((o) => o.id)).toEqual(['c'])
-    expect(filterAiFlyerLibraryReferences(options, '')).toHaveLength(2)
+    expect(filterAiFlyerLibraryReferences(options, '')).toHaveLength(4)
   })
 })

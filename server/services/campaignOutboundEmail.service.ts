@@ -182,6 +182,7 @@ export async function sendCampaignOutboundEmail(
       to,
       subject: params.subject,
       html: params.htmlContent,
+      attachments: params.attachments,
       archive: config.zcMailArchive,
       from: formatZcMailFromAddress(params.sender.email, params.sender.name),
       replyTo: params.replyTo?.email?.trim() || null,

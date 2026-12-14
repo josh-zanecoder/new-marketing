@@ -5,6 +5,7 @@ export type AiFlyerLibraryReference = {
   id: string
   name: string
   imageUrl: string
+  contentType: string
   categoryName: string
 }
 
@@ -16,7 +17,7 @@ type LibraryFlyerLike = {
   categoryName?: string | null
 }
 
-/** Image flyers usable as references, minus `excludeId` (the flyer being revised). */
+/** Library flyers usable as references, minus `excludeId` (the flyer being revised). */
 export function aiFlyerLibraryReferenceOptions(
   flyers: ReadonlyArray<LibraryFlyerLike>,
   excludeId?: string | null
@@ -27,6 +28,7 @@ export function aiFlyerLibraryReferenceOptions(
       id: flyer.id,
       name: flyer.name,
       imageUrl: flyer.imageUrl,
+      contentType: flyer.contentType?.trim() || '',
       categoryName: flyer.categoryName?.trim() || ''
     }))
 }

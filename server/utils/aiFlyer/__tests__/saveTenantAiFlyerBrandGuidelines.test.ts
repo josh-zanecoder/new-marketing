@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { saveTenantAiFlyerBrandGuidelines } from '../saveTenantAiFlyerBrandGuidelines'
 
 const updateOne = vi.fn()
 
@@ -7,8 +8,6 @@ vi.mock('@server/lib/mongoose', () => ({
     collection: () => ({ updateOne })
   })
 }))
-
-import { saveTenantAiFlyerBrandGuidelines } from '../saveTenantAiFlyerBrandGuidelines'
 
 describe('saveTenantAiFlyerBrandGuidelines', () => {
   beforeEach(() => {

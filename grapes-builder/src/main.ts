@@ -5,7 +5,10 @@ import 'grapesjs/dist/css/grapes.min.css'
 import './style.css'
 import { CHANNEL, isHostMessage, postToHost } from './protocol'
 import { deserializeEmailEditorHtml, serializeEmailEditorHtml } from './emailHtml'
-import { setupGrapesEmailImageRow } from '../../shared/utils/grapesEmailImageRow'
+import {
+  setupGrapesEmailImageRow,
+  withGrapesEmailImageRowLoadSuspended
+} from '../../shared/utils/grapesEmailImageRow'
 
 /** CJS/ESM interop: preset may be nested under `.default` a few times. */
 function resolvePluginFn(
@@ -120,12 +123,14 @@ function exportHtml(editor: Editor): string {
 
 function setCanvasHtml(editor: Editor, html: string) {
   const trimmed = (html || '').trim()
-  if (!trimmed) {
-    editor.setComponents(DEFAULT_HTML)
-    return
-  }
-  // Mongo stores full documents; Grapes needs body + styles only.
-  editor.setComponents(deserializeEmailEditorHtml(trimmed))
+  withGrapesEmailImageRowLoadSuspended(() => {
+    if (!trimmed) {
+      editor.setComponents(DEFAULT_HTML)
+      return
+    }
+    // Mongo stores full documents; Grapes needs body + styles only.
+    editor.setComponents(deserializeEmailEditorHtml(trimmed))
+  })
 }
 
 /**

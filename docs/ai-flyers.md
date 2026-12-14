@@ -8,14 +8,16 @@ Brand values are **never hardcoded** in the app — each tenant stores its own g
 
 When `allowTenantAiFlyers` is on (and the user has `marketing:flyers:add`), Marketing Flyers shows a **Create with AI** button next to **Add flyer**. It opens a focused prompt modal (`CreateAiFlyerModal.vue`): header with a plain-language format chip (“Portrait · social & print ready”; exact px in the tooltip) and provider chip, name + category row, large prompt field, and a drag-and-drop reference dropzone (PDF/image) plus **Choose from my flyers** (library picks; up to 5 references total). Open/close uses `ai-flyer-create-modal.css`. In a CRM iframe, the modal (and generate loader) posts `marketing:overlay` via `useMarketingEmbedOverlay` so the host hides **Back**/header. While generating, the create form hides and an animated overlay (`AiFlyerGenerateLoader.vue`) shows rotating status hints (form returns on error). On success, the new flyer **auto-opens** in the full-view preview lightbox.
 
+Create also has a **Save as** choice: **Image** keeps the provider-generated image, while **PDF** stores the same generated design as a single-page, print-ready PDF.
+
 ### Reference flyers from the library
 
 Next to **Browse files**, **Choose from my flyers** opens `AiFlyerLibraryReferencePicker.vue`: a searchable grid (name or category) of the tenant's own Marketing Flyers. Pick, then **Use selected**; picks show in the reference grid with a **From library** badge (`AiFlyerReferenceAttachmentGrid.vue`). Works in create and revise (the flyer being revised is excluded).
 
-- **Image flyers only** — PNG / JPEG / WebP (`isAiFlyerLibraryReferenceMime`); PDFs and GIFs are not offered.
+- **All supported flyer formats** — PDF, PNG, JPEG, GIF, and WebP (`isAiFlyerLibraryReferenceMime`). PDFs are shown as document tiles; image flyers retain their preview.
 - **Shared cap** — uploads + library picks ≤ `AI_FLYER_CREATE_REFERENCES_MAX` (5), enforced in the picker and on the server.
-- **Ids only on the wire** — the body adds `referenceFlyerIds: string[]`; the server loads each file from tenant storage (`resolveAiFlyerLibraryReferences.ts`) using the **current tenant DB** and the same visibility as the library list (active, not soft-deleted, approver pending filter). Unknown / hidden ids → **404**; non-image → **400**.
-- **Server flow** — `resolveAiFlyerRequestReferences.ts` (cap + merge) → `parseAiFlyerUploadReferences.ts` (uploaded data URLs) + `resolveAiFlyerLibraryReferences.ts`. Library picks are sent before uploads; the flyer **name** is the reference label in the prompt.
+- **Ids only on the wire** — the body adds `referenceFlyerIds: string[]`; the server resolves each against the **current tenant DB** and the same visibility as the library list (active, not soft-deleted, approver pending filter). Unknown / hidden ids → **404**; unsupported format → **400**.
+- **Server flow** — `resolveAiFlyerRequestReferences.ts` (cap + merge) → `parseAiFlyerUploadReferences.ts` (uploaded data URLs) + `resolveAiFlyerLibraryReferences.ts`. Library images are loaded from tenant storage for the provider; PDFs are retained as named document references, matching direct PDF attachments. Library picks are sent before uploads.
 
 | Concern | File |
 | --- | --- |

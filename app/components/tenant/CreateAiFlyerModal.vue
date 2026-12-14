@@ -16,6 +16,10 @@ import {
   AI_FLYER_CREATE_MODAL_TITLE,
   AI_FLYER_CREATE_NAME_LABEL,
   AI_FLYER_CREATE_NAME_PLACEHOLDER,
+  AI_FLYER_CREATE_OUTPUT_FORMAT_LABEL,
+  AI_FLYER_CREATE_OUTPUT_IMAGE_LABEL,
+  AI_FLYER_CREATE_OUTPUT_PDF_HINT,
+  AI_FLYER_CREATE_OUTPUT_PDF_LABEL,
   AI_FLYER_CREATE_NO_KEY_MESSAGE,
   AI_FLYER_CREATE_PROMPT_LABEL,
   AI_FLYER_CREATE_PROMPT_MAX_LENGTH,
@@ -43,6 +47,11 @@ import { FLYER_FILE_INPUT_ACCEPT } from '~~/shared/constants/flyerUpload'
 import type { AiFlyerReferenceAttachment } from '~/composables/useCreateAiFlyerModal'
 import { useAiFlyerReferenceDropzone } from '~/composables/useAiFlyerReferenceDropzone'
 import type { AiFlyerLibraryReference } from '~/utils/aiFlyerLibraryReferenceOptions'
+import {
+  AI_FLYER_OUTPUT_FORMAT_IMAGE,
+  AI_FLYER_OUTPUT_FORMAT_PDF,
+  type AiFlyerOutputFormat
+} from '~~/shared/constants/aiFlyerOutputFormat'
 
 const props = defineProps<{
   open: boolean
@@ -51,6 +60,7 @@ const props = defineProps<{
   flyerName: string
   selectedCategoryId: string
   prompt: string
+  outputFormat: AiFlyerOutputFormat
   referenceAttachments: ReadonlyArray<AiFlyerReferenceAttachment>
   libraryRefs: ReadonlyArray<AiFlyerLibraryReference>
   referenceCount: number
@@ -72,6 +82,7 @@ const emit = defineEmits<{
   'update:flyerName': [value: string]
   'update:selectedCategoryId': [value: string]
   'update:prompt': [value: string]
+  'update:outputFormat': [value: AiFlyerOutputFormat]
   referenceFiles: [files: FileList | File[] | null]
   removeReference: [id: string]
   removeLibraryReference: [id: string]
@@ -275,6 +286,35 @@ function onFileInputChange(event: Event) {
                 />
               </div>
             </div>
+
+            <fieldset v-if="!revising" class="min-w-0">
+              <legend class="text-sm font-medium text-slate-700">
+                {{ AI_FLYER_CREATE_OUTPUT_FORMAT_LABEL }}
+              </legend>
+              <div class="mt-1.5 grid grid-cols-2 gap-2">
+                <label class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition" :class="outputFormat === AI_FLYER_OUTPUT_FORMAT_IMAGE ? 'border-primary-400 bg-primary-50 text-primary-800' : 'border-slate-200 bg-white text-slate-700'">
+                  <input
+                    type="radio"
+                    name="ai-flyer-output-format"
+                    :checked="outputFormat === AI_FLYER_OUTPUT_FORMAT_IMAGE"
+                    :disabled="pending"
+                    @change="emit('update:outputFormat', AI_FLYER_OUTPUT_FORMAT_IMAGE)"
+                  >
+                  <span class="font-semibold">{{ AI_FLYER_CREATE_OUTPUT_IMAGE_LABEL }}</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition" :class="outputFormat === AI_FLYER_OUTPUT_FORMAT_PDF ? 'border-primary-400 bg-primary-50 text-primary-800' : 'border-slate-200 bg-white text-slate-700'" :title="AI_FLYER_CREATE_OUTPUT_PDF_HINT">
+                  <input
+                    type="radio"
+                    name="ai-flyer-output-format"
+                    :checked="outputFormat === AI_FLYER_OUTPUT_FORMAT_PDF"
+                    :disabled="pending"
+                    @change="emit('update:outputFormat', AI_FLYER_OUTPUT_FORMAT_PDF)"
+                  >
+                  <span class="font-semibold">{{ AI_FLYER_CREATE_OUTPUT_PDF_LABEL }}</span>
+                </label>
+              </div>
+              <p class="mt-1.5 text-xs text-slate-500">{{ AI_FLYER_CREATE_OUTPUT_PDF_HINT }}</p>
+            </fieldset>
 
             <div>
               <div class="flex items-baseline justify-between gap-2">

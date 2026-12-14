@@ -62,6 +62,7 @@ export type TenantMeCampaignSender = {
   allowTenantBeefreeBuilder?: boolean
   allowTenantTemplateBuilder?: boolean
   allowTenantEditText?: boolean
+  allowTenantEditTextGrapes?: boolean
   allowTenantResizeImage?: boolean
   audienceAccess?: MarketingAudienceAccess
   canSelectAnyLoanOfficer?: boolean
@@ -223,6 +224,11 @@ export function useDefaultCampaignSender() {
   )
   /** Superadmin gate; false keeps template words read-only. */
   const allowTenantEditText = useState('nmk-tenant-me-allow-edit-text', () => false)
+  /** When Edit text is on, template Edit opens GrapesJS (not sidebar Email builder). */
+  const allowTenantEditTextGrapes = useState(
+    'nmk-tenant-me-allow-edit-text-grapes',
+    () => false
+  )
   /** Superadmin gate; false hides photo resize handles. */
   const allowTenantResizeImage = useState('nmk-tenant-me-allow-resize-image', () => false)
   const sessionUser = useState<TenantMeSessionUser | null>(
@@ -334,6 +340,7 @@ export function useDefaultCampaignSender() {
         allowTenantBeefreeBuilder.value = me?.allowTenantBeefreeBuilder === true
         allowTenantTemplateBuilder.value = me?.allowTenantTemplateBuilder === true
         allowTenantEditText.value = me?.allowTenantEditText === true
+        allowTenantEditTextGrapes.value = me?.allowTenantEditTextGrapes === true
         allowTenantResizeImage.value = me?.allowTenantResizeImage === true
         sessionUser.value =
           me?.sessionUser && typeof me.sessionUser === 'object' ? me.sessionUser : null
@@ -401,6 +408,7 @@ export function useDefaultCampaignSender() {
         allowTenantBeefreeBuilder.value = false
         allowTenantTemplateBuilder.value = false
         allowTenantEditText.value = false
+        allowTenantEditTextGrapes.value = false
         allowTenantResizeImage.value = false
         sessionUser.value = null
         audienceAccess.value = 'owner_scope'
@@ -455,6 +463,7 @@ export function useDefaultCampaignSender() {
     allowTenantBeefreeBuilder,
     allowTenantTemplateBuilder,
     allowTenantEditText,
+    allowTenantEditTextGrapes,
     allowTenantResizeImage,
     sessionUser,
     audienceAccess,
