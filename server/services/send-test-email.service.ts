@@ -15,7 +15,6 @@ import {
 } from '../tenant/registry-auth'
 import { mergeTenantOwnerEmailScopeFilter } from '../utils/contactOwnerFilter'
 import { isAllowedSelectedCampaignSenderEmail } from '@server/utils/campaign/listCampaignSenderCandidates'
-import type { ContactModel } from '../types/tenant/contact.model'
 import { shouldUsePersistedSelectedLoSender } from '~~/shared/persistedSelectedLoSender'
 import {
   type DraftRecipientContext,
@@ -180,7 +179,7 @@ export async function sendCampaignTestEmail(
   }
 
   const models = getTenantClientModels(conn)
-  const { Campaign, Contact, EmailDynamicVariable, EmailTemplate } = models
+  const { Campaign, Contact, EmailDynamicVariable, EmailTemplate, LoanOfficerDirectory } = models
   const dynamicVariableBindings = await fetchEnabledEmailDynamicVariableBindings(
     EmailDynamicVariable as EmailDynamicVariableModel
   )
@@ -338,9 +337,10 @@ export async function sendCampaignTestEmail(
         throw createError({ statusCode: 403, message: 'Missing or invalid tenant context' })
       }
       const allowed = await isAllowedSelectedCampaignSenderEmail(
-        Contact as ContactModel,
+        Contact as never,
         auth,
-        draftSender.email
+        draftSender.email,
+        { LoanOfficerDirectory: LoanOfficerDirectory as never }
       )
       if (!allowed) {
         throw createError({
@@ -418,7 +418,7 @@ export async function sendCampaignTestEmail(
       : userMergeSnapshotFromContactOwner(signatureContact)
     if (useSelectedLoSender && sender.email) {
       const fromContacts = await findContactOwnerProfileByEmail(
-        Contact as ContactModel,
+        Contact as never,
         sender.email
       )
       const operatorEmail = String(authSnap?.email ?? '')

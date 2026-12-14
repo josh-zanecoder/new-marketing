@@ -6,7 +6,8 @@ import { resolveDefaultCampaignSenderForDbName } from '@server/utils/campaign/re
 import { listCampaignSenderCandidates } from '@server/utils/campaign/listCampaignSenderCandidates'
 
 /**
- * Distinct CRM account owners (from contact metadata) for sender email autocomplete.
+ * LO sender autocomplete for campaigns.
+ * Prefers Retail-synced loan-officer directory; falls back to contact owners.
  * Only available when superadmin enabled `allowTenantEditSender` for this tenant.
  */
 export default defineEventHandler(async (event) => {
@@ -30,8 +31,12 @@ export default defineEventHandler(async (event) => {
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.floor(limitRaw), 1), 30) : 12
 
   const conn = await getTenantConnectionFromEvent(event)
-  const { Contact } = getTenantClientModels(conn)
-  const candidates = await listCampaignSenderCandidates(Contact, auth, { q, limit })
+  const { Contact, LoanOfficerDirectory } = getTenantClientModels(conn)
+  const candidates = await listCampaignSenderCandidates(Contact, auth, {
+    q,
+    limit,
+    LoanOfficerDirectory: LoanOfficerDirectory as never
+  })
 
   return { candidates }
 })

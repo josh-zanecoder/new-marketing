@@ -61,7 +61,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const conn = await getTenantConnectionFromEvent(event)
-  const { Campaign, EmailTemplate, ManualRecipient, Contact } = getTenantClientModels(conn)
+  const { Campaign, EmailTemplate, ManualRecipient, Contact, LoanOfficerDirectory } =
+    getTenantClientModels(conn)
 
   const auth = event.context.auth
   const dbName =
@@ -166,9 +167,10 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 403, message: 'Missing or invalid tenant context' })
     }
     const allowed = await isAllowedSelectedCampaignSenderEmail(
-      Contact as ContactModel,
+      Contact as never,
       auth,
-      resolvedSender.email
+      resolvedSender.email,
+      { LoanOfficerDirectory: LoanOfficerDirectory as never }
     )
     if (!allowed) {
       throw createError({

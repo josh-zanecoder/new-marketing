@@ -20,6 +20,25 @@ type ContactAggModel = Model<{
   name?: string
 }>
 
+type LoanOfficerDirectoryModel = Model<{
+  email?: string
+  firstName?: string
+  lastName?: string
+  displayName?: string
+  deletedAt?: Date | null
+}>
+
+export type ListCampaignSenderCandidatesOptions = {
+  q?: string
+  limit?: number
+  /**
+   * Retail-synced active LO directory. When present, sender search prefers these
+   * profiles (LOs with zero owned contacts still appear) and falls back to contact
+   * owners when the directory has no matches.
+   */
+  LoanOfficerDirectory?: LoanOfficerDirectoryModel
+}
+
 export function displayNameFromParts(firstName: string, lastName: string, email: string): string {
   const name = `${firstName} ${lastName}`.trim()
   return name || email
@@ -59,14 +78,16 @@ function ownerEmailLowerExpr() {
 }
 
 /**
- * Distinct CRM account-owner emails (plus session user) for LO sender pickers.
- * LO/LOA → self only. OM/Marketing → all owners.
- * Prefers non-empty ownerFirstName/ownerLastName so Sender UI is not email/email.
+ * LO sender pickers for campaigns.
+ * Prefers the Retail-synced loan-officer directory (active team members, including
+ * LOs with zero owned contacts). Falls back to distinct contact `metadata.ownerEmail`
+ * when the directory is empty or has no query matches.
+ * LO/LOA → self only. OM/Marketing → tenant-wide / owner scope.
  */
 export async function listCampaignSenderCandidates(
   Contact: ContactAggModel,
   auth: RegisteredTenantAuthContext,
-  options?: { q?: string; limit?: number }
+  options?: ListCampaignSenderCandidatesOptions
 ): Promise<CampaignSenderCandidate[]> {
   const q = String(options?.q ?? '')
     .trim()
@@ -80,6 +101,145 @@ export async function listCampaignSenderCandidates(
   const scopeEmails = marketingAudienceOwnerEmailsFromAuth(auth)
   if (scopeEmails && !scopeEmails.length) return []
 
+  const byEmail = new Map<string, CampaignSenderCandidate>()
+
+  if (options?.LoanOfficerDirectory) {
+    const directoryRows = await listSenderCandidatesFromLoanOfficerDirectory(
+      options.LoanOfficerDirectory,
+      { q, limit, scopeEmails }
+    )
+    for (const row of directoryRows) {
+      byEmail.set(row.email, row)
+    }
+  }
+
+  // Contact owners: fill gaps (avatar / names) and cover tenants with no LO directory yet.
+  const contactRows = await listSenderCandidatesFromContactOwners(Contact, {
+    q,
+    limit,
+    scopeEmails
+  })
+  for (const row of contactRows) {
+    const existing = byEmail.get(row.email)
+    if (!existing) {
+      byEmail.set(row.email, row)
+      continue
+    }
+    const firstName = existing.firstName || row.firstName
+    const lastName = existing.lastName || row.lastName
+    byEmail.set(row.email, {
+      ...existing,
+      firstName,
+      lastName,
+      displayName: displayNameFromParts(firstName, lastName, row.email),
+      avatarUrl: existing.avatarUrl || row.avatarUrl
+    })
+  }
+
+  await enrichCandidatesFromLoContactProfiles(Contact, byEmail)
+
+  const session = tenantUserFieldsFromAuth(auth)
+  const selfEmail = (session?.email || tenantUserEmailFromAuth(auth) || '').trim().toLowerCase()
+  const selfAllowed =
+    Boolean(selfEmail) && (scopeEmails === null || scopeEmails.includes(selfEmail))
+  if (
+    selfAllowed &&
+    (!q ||
+      selfEmail.includes(q) ||
+      `${session?.firstName || ''} ${session?.lastName || ''}`.toLowerCase().includes(q))
+  ) {
+    const firstName = session?.firstName?.trim() || ''
+    const lastName = session?.lastName?.trim() || ''
+    const existing = byEmail.get(selfEmail)
+    if (!existing) {
+      byEmail.set(selfEmail, {
+        email: selfEmail,
+        firstName,
+        lastName,
+        displayName: displayNameFromParts(firstName, lastName, selfEmail),
+        avatarUrl: ''
+      })
+    } else if (!existing.firstName && !existing.lastName && (firstName || lastName)) {
+      // Session profile often has the LO name when borrower metadata owner names are empty.
+      byEmail.set(selfEmail, {
+        ...existing,
+        firstName,
+        lastName,
+        displayName: displayNameFromParts(firstName, lastName, selfEmail)
+      })
+    }
+  }
+
+  return [...byEmail.values()]
+    .sort((a, b) => a.displayName.localeCompare(b.displayName) || a.email.localeCompare(b.email))
+    .slice(0, limit)
+}
+
+async function listSenderCandidatesFromLoanOfficerDirectory(
+  LoanOfficerDirectory: LoanOfficerDirectoryModel,
+  options: { q: string; limit: number; scopeEmails: string[] | null }
+): Promise<CampaignSenderCandidate[]> {
+  const { q, limit, scopeEmails } = options
+  if (q.includes('@') && scopeEmails && !scopeEmails.includes(q)) return []
+
+  const match: Record<string, unknown> = {
+    deletedAt: null,
+    email: { $type: 'string', $ne: '' }
+  }
+  if (q.includes('@')) {
+    match.email = q
+  } else if (scopeEmails) {
+    match.email = { $in: scopeEmails }
+  }
+  if (q && !q.includes('@')) {
+    const re = escapeRegex(q)
+    match.$or = [
+      { email: { $regex: re, $options: 'i' } },
+      { firstName: { $regex: re, $options: 'i' } },
+      { lastName: { $regex: re, $options: 'i' } },
+      { displayName: { $regex: re, $options: 'i' } }
+    ]
+  }
+
+  const rows = await LoanOfficerDirectory.find(match)
+    .select({ email: 1, firstName: 1, lastName: 1, displayName: 1 })
+    .sort({ displayName: 1, email: 1 })
+    .limit(limit)
+    .lean<
+      Array<{
+        email?: string
+        firstName?: string
+        lastName?: string
+        displayName?: string
+      }>
+    >()
+
+  const out: CampaignSenderCandidate[] = []
+  for (const row of rows) {
+    const email = String(row.email || '')
+      .trim()
+      .toLowerCase()
+    if (!email) continue
+    const firstName = String(row.firstName || '').trim()
+    const lastName = String(row.lastName || '').trim()
+    const displayName =
+      String(row.displayName || '').trim() || displayNameFromParts(firstName, lastName, email)
+    out.push({
+      email,
+      firstName,
+      lastName,
+      displayName,
+      avatarUrl: ''
+    })
+  }
+  return out
+}
+
+async function listSenderCandidatesFromContactOwners(
+  Contact: ContactAggModel,
+  options: { q: string; limit: number; scopeEmails: string[] | null }
+): Promise<CampaignSenderCandidate[]> {
+  const { q, limit, scopeEmails } = options
   const matchAnd: Record<string, unknown>[] = [
     { deletedAt: null },
     { 'metadata.ownerEmail': { $type: 'string', $ne: '' } }
@@ -173,12 +333,12 @@ export async function listCampaignSenderCandidates(
     { $limit: limit }
   ])
 
-  const byEmail = new Map<string, CampaignSenderCandidate>()
+  const out: CampaignSenderCandidate[] = []
   for (const row of rows) {
     const email = String(row._id || '').trim().toLowerCase()
     if (!email) continue
     const picked = pickBestOwnerNameFields([row])
-    byEmail.set(email, {
+    out.push({
       email,
       firstName: picked.firstName,
       lastName: picked.lastName,
@@ -186,44 +346,7 @@ export async function listCampaignSenderCandidates(
       avatarUrl: picked.avatarUrl
     })
   }
-
-  await enrichCandidatesFromLoContactProfiles(Contact, byEmail)
-
-  const session = tenantUserFieldsFromAuth(auth)
-  const selfEmail = (session?.email || tenantUserEmailFromAuth(auth) || '').trim().toLowerCase()
-  const selfAllowed =
-    Boolean(selfEmail) && (scopeEmails === null || scopeEmails.includes(selfEmail))
-  if (
-    selfAllowed &&
-    (!q ||
-      selfEmail.includes(q) ||
-      `${session?.firstName || ''} ${session?.lastName || ''}`.toLowerCase().includes(q))
-  ) {
-    const firstName = session?.firstName?.trim() || ''
-    const lastName = session?.lastName?.trim() || ''
-    const existing = byEmail.get(selfEmail)
-    if (!existing) {
-      byEmail.set(selfEmail, {
-        email: selfEmail,
-        firstName,
-        lastName,
-        displayName: displayNameFromParts(firstName, lastName, selfEmail),
-        avatarUrl: ''
-      })
-    } else if (!existing.firstName && !existing.lastName && (firstName || lastName)) {
-      // Session profile often has the LO name when borrower metadata owner names are empty.
-      byEmail.set(selfEmail, {
-        ...existing,
-        firstName,
-        lastName,
-        displayName: displayNameFromParts(firstName, lastName, selfEmail)
-      })
-    }
-  }
-
-  return [...byEmail.values()]
-    .sort((a, b) => a.displayName.localeCompare(b.displayName) || a.email.localeCompare(b.email))
-    .slice(0, limit)
+  return out
 }
 
 /**
@@ -292,11 +415,13 @@ async function enrichCandidatesFromLoContactProfiles(
 
 /**
  * True when `email` is an allowed LO From for this session.
+ * Checks Retail LO directory first, then contact owners (legacy / unsynced tenants).
  */
 export async function isAllowedSelectedCampaignSenderEmail(
   Contact: ContactAggModel,
   auth: RegisteredTenantAuthContext,
-  email: string
+  email: string,
+  options?: { LoanOfficerDirectory?: LoanOfficerDirectoryModel }
 ): Promise<boolean> {
   const normalized = String(email || '')
     .trim()
@@ -308,9 +433,18 @@ export async function isAllowedSelectedCampaignSenderEmail(
   if (selfEmail && selfEmail === normalized) return true
 
   const scopeEmails = marketingAudienceOwnerEmailsFromAuth(auth)
-  if (scopeEmails) {
-    return scopeEmails.includes(normalized)
+  if (scopeEmails && !scopeEmails.includes(normalized)) return false
+
+  if (options?.LoanOfficerDirectory) {
+    const inDirectory = await options.LoanOfficerDirectory.exists({
+      email: normalized,
+      deletedAt: null
+    })
+    if (inDirectory) return true
   }
+
+  // Scoped sessions already passed the email allow-list above (self / ownerEmails).
+  if (scopeEmails) return true
 
   const hit = await Contact.exists({
     deletedAt: null,
