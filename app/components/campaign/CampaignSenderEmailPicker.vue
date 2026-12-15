@@ -21,52 +21,70 @@
         @keydown.enter.prevent="confirmActive"
         @keydown.escape="closeDropdown"
       >
+      <!-- Wrapper keeps translate; spin only on the ring (avoids transform clash → spinner “dropping”). -->
       <span
         v-if="loading"
-        class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-slate-200 border-t-primary-600"
+        class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
         aria-hidden="true"
-      />
+      >
+        <span
+          class="block h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-primary-600"
+        />
+      </span>
     </div>
 
     <ul
-      v-if="dropdownOpen && (candidates.length || draft.trim())"
+      v-if="dropdownOpen && (loading || candidates.length || draft.trim())"
       id="campaign-sender-candidates"
       role="listbox"
       class="absolute z-50 mt-1.5 max-h-64 w-full overflow-y-auto overscroll-contain rounded-xl border border-slate-200/90 bg-white py-1 shadow-lg shadow-slate-900/10 ring-1 ring-slate-900/[0.04]"
     >
       <li
-        v-for="(c, idx) in candidates"
-        :key="c.email"
-        role="option"
-        :aria-selected="idx === activeIndex"
-        class="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors"
-        :class="idx === activeIndex ? 'bg-primary-50' : 'hover:bg-slate-50'"
-        @mousedown.prevent="selectCandidate(c)"
-        @mouseenter="activeIndex = idx"
+        v-if="loading"
+        class="flex items-center justify-center gap-2 px-3 py-3 text-sm text-slate-500"
+        role="presentation"
       >
-        <div
-          class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-600 text-xs font-semibold text-white"
+        <span
+          class="block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-slate-200 border-t-primary-600"
+          aria-hidden="true"
+        />
+        <span>Searching…</span>
+      </li>
+      <template v-else>
+        <li
+          v-for="(c, idx) in candidates"
+          :key="c.email"
+          role="option"
+          :aria-selected="idx === activeIndex"
+          class="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors"
+          :class="idx === activeIndex ? 'bg-primary-50' : 'hover:bg-slate-50'"
+          @mousedown.prevent="selectCandidate(c)"
+          @mouseenter="activeIndex = idx"
         >
-          <img
-            v-if="c.avatarUrl && !avatarFailed[c.email]"
-            :src="c.avatarUrl"
-            :alt="c.displayName"
-            class="h-full w-full object-cover"
-            @error="avatarFailed[c.email] = true"
+          <div
+            class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-600 text-xs font-semibold text-white"
           >
-          <span v-else>{{ initials(c) }}</span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-sm font-semibold text-slate-900">{{ c.displayName }}</p>
-          <p class="truncate text-xs text-slate-500">{{ c.email }}</p>
-        </div>
-      </li>
-      <li
-        v-if="!loading && !candidates.length && draft.trim()"
-        class="px-3 py-2.5 text-sm text-slate-500"
-      >
-        No matching profiles — you can still use this email if valid.
-      </li>
+            <img
+              v-if="c.avatarUrl && !avatarFailed[c.email]"
+              :src="c.avatarUrl"
+              :alt="c.displayName"
+              class="h-full w-full object-cover"
+              @error="avatarFailed[c.email] = true"
+            >
+            <span v-else>{{ initials(c) }}</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold text-slate-900">{{ c.displayName }}</p>
+            <p class="truncate text-xs text-slate-500">{{ c.email }}</p>
+          </div>
+        </li>
+        <li
+          v-if="!candidates.length && draft.trim()"
+          class="px-3 py-2.5 text-sm text-slate-500"
+        >
+          No matching profiles — you can still use this email if valid.
+        </li>
+      </template>
     </ul>
   </div>
 </template>
@@ -144,6 +162,7 @@ async function search(q: string) {
 }
 
 function scheduleSearch() {
+  loading.value = true
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     void search(draft.value.trim())
@@ -169,12 +188,13 @@ function closeDropdown() {
 }
 
 function moveActive(delta: number) {
-  if (!candidates.value.length) return
+  if (loading.value || !candidates.value.length) return
   const n = candidates.value.length
   activeIndex.value = (activeIndex.value + delta + n) % n
 }
 
 function confirmActive() {
+  if (loading.value) return
   const c = candidates.value[activeIndex.value]
   if (c) selectCandidate(c)
   else closeDropdown()
