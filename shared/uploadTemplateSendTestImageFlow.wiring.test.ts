@@ -16,6 +16,7 @@ describe('wiring: upload → template → send test (hosted images)', () => {
       'utf8'
     )
     expect(picker).toContain('uploadTenantHostedImage')
+    expect(picker).toContain('uploadEmailTemplateImage')
     expect(picker).toContain("emit('select'")
     expect(picker).toContain('isHostedImagePickerUploadDisabled')
     expect(picker).toContain(':disabled="uploadDisabled"')
@@ -23,8 +24,9 @@ describe('wiring: upload → template → send test (hosted images)', () => {
 
   it('template editor inserts uploaded image URL into HTML and saves htmlTemplate', () => {
     const page = readFileSync(resolve(root, 'app/pages/tenant/email-templates/add.vue'), 'utf8')
-    expect(page).toContain('uploadEmailTemplateImage')
-    expect(page).toContain('applyUploadedTemplateImage')
+    expect(page).toContain('TenantHostedImagePickerModal')
+    expect(page).toContain('library-source="email-templates"')
+    expect(page).toContain('onHostedImagePicked')
     expect(page).toContain('emailTemplateImageSnippet')
     expect(page).toContain('createEmailTemplate')
     expect(page).toContain('updateEmailTemplate')

@@ -13,7 +13,7 @@ import {
   hostUploadedEmailTemplateImages
 } from '~~/shared/utils/hostUploadedEmailTemplateImages'
 import { emailTemplateHtmlNeedsImageHosting } from '~~/shared/utils/emailTemplateHostableImages'
-import { compressCustomMarketingImageFile } from '~/utils/compressCustomMarketingImage'
+import type { TenantHostedImage } from '~~/shared/tenantHostedImages'
 
 definePageMeta({ layout: 'default' })
 
@@ -127,10 +127,10 @@ const canApproveTemplate = ref(false)
 const uploadError = ref('')
 const uploadPending = ref(false)
 const imageUploadError = ref('')
-const imageUploadPending = ref(false)
-const imageFileInputRef = ref<HTMLInputElement | null>(null)
-/** When set, the next uploaded file replaces that `<img>` instead of inserting. */
+/** When set, picker selection replaces that `<img>` instead of inserting. */
 const replaceImageIndex = ref<number | null>(null)
+const imagePickerOpen = ref(false)
+const imagePickerMode = ref<'insert' | 'replace'>('insert')
 const imagePreviewSrc = ref('')
 const imagePreviewLabel = ref('')
 const imagePreviewFailed = ref(false)
@@ -151,7 +151,24 @@ const templateHtmlImages = computed(() => listEmailTemplateHtmlImages(htmlConten
 const showTemplateImageReplace = computed(
   () => (canInsertTemplateImage.value || canReplaceTemplateImage.value) && templateHtmlImages.value.length > 0
 )
-const anyImageBusy = computed(() => uploadPending.value || imageUploadPending.value)
+const anyImageBusy = computed(() => uploadPending.value)
+const imagePickerTitle = computed(() =>
+  imagePickerMode.value === 'replace' ? 'Replace with hosted image' : 'Insert hosted image'
+)
+const imagePickerConfirmText = computed(() =>
+  imagePickerMode.value === 'replace' ? 'Replace image' : 'Insert image'
+)
+const htmlContentHeaderHint = computed(() => {
+  const parts = [
+    'Paste or upload HTML (.html, .htm).',
+    canUploadTemplateImage.value
+      ? 'Embedded images are hosted on upload.'
+      : 'Embedded images are hosted on save.'
+  ]
+  if (canInsertTemplateImage.value) parts.push('Use Insert image for a hosted photo.')
+  if (canReplaceTemplateImage.value) parts.push('Use Replace to swap one image in the HTML.')
+  return parts.join(' ')
+})
 
 const categoryAssignOptions = computed(() =>
   buildEmailTemplateCategoryAssignOptions(
@@ -402,24 +419,42 @@ function openInsertImagePicker() {
   if (!canInsertTemplateImage.value || anyImageBusy.value) return
   imageUploadError.value = ''
   replaceImageIndex.value = null
-  imageFileInputRef.value?.click()
+  imagePickerMode.value = 'insert'
+  imagePickerOpen.value = true
 }
 
 function openReplaceImagePicker(index: number) {
   if (!canReplaceTemplateImage.value || anyImageBusy.value) return
   imageUploadError.value = ''
   replaceImageIndex.value = index
-  imageFileInputRef.value?.click()
+  imagePickerMode.value = 'replace'
+  imagePickerOpen.value = true
 }
 
-function applyUploadedTemplateImage(url: string) {
+function closeImagePicker() {
+  imagePickerOpen.value = false
+  if (imagePickerMode.value === 'replace') {
+    replaceImageIndex.value = null
+  }
+}
+
+function onHostedImagePicked(item: TenantHostedImage) {
+  const url = item.url?.trim()
+  if (!url) {
+    imageUploadError.value = 'Selected image has no hosted link'
+    closeImagePicker()
+    return
+  }
+
   lastFocusedField.value = 'html'
   imageUploadError.value = ''
   uploadError.value = ''
 
-  if (replaceImageIndex.value != null) {
+  if (imagePickerMode.value === 'replace') {
     const index = replaceImageIndex.value
+    imagePickerOpen.value = false
     replaceImageIndex.value = null
+    if (index == null || index < 0) return
     const next = replaceEmailTemplateHtmlImageSrc(htmlContent.value, index, url)
     if (next === htmlContent.value) {
       imageUploadError.value = 'Could not find that image in the HTML anymore. Try again.'
@@ -430,39 +465,12 @@ function applyUploadedTemplateImage(url: string) {
     return
   }
 
+  imagePickerOpen.value = false
   const snippet = emailTemplateImageSnippet(url)
   insertAtCursor(htmlTextareaRef.value, htmlContent.value, snippet, (next) => {
     htmlContent.value = next
   })
   toast.success('Image inserted into this template')
-}
-
-async function onTemplateImageFile(ev: Event) {
-  const input = ev.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  const allowed = replaceImageIndex.value != null ? canReplaceTemplateImage.value : canInsertTemplateImage.value
-  if (!allowed || !file || imageUploadPending.value) return
-
-  imageUploadPending.value = true
-  imageUploadError.value = ''
-  try {
-    const dataUrl = await compressCustomMarketingImageFile(file)
-    const uploaded = await marketingApi.uploadEmailTemplateImage({ dataUrl })
-    const url = typeof uploaded?.url === 'string' ? uploaded.url.trim() : ''
-    if (!url) throw new Error('Upload succeeded but no image link was returned.')
-    applyUploadedTemplateImage(url)
-  } catch (e: unknown) {
-    const message =
-      e && typeof e === 'object' && 'data' in e
-        ? String((e as { data?: { message?: string } }).data?.message ?? '')
-        : ''
-    imageUploadError.value = message || (e instanceof Error ? e.message : 'Could not upload image')
-    replaceImageIndex.value = null
-    toast.error(imageUploadError.value)
-  } finally {
-    imageUploadPending.value = false
-  }
 }
 
 function onDragOver(ev: DragEvent) {
@@ -881,24 +889,14 @@ function saveTemplateCopy(copyName: string) {
           @dragleave="onDragLeave"
           @drop="onDrop"
         >
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+          <div class="flex flex-col gap-3">
+            <div class="min-w-0">
               <h2 class="text-sm font-semibold text-slate-900">HTML content</h2>
-              <p class="mt-0.5 text-xs text-slate-500">
-                Paste or upload HTML (.html, .htm).{{
-                  canUploadTemplateImage
-                    ? ' Upload auto-hosts embedded/remote images into Images. Insert/Replace still work for manual picks. Relative paths need Replace.'
-                    : ' Saving hosts embedded/remote images so sends stay unbroken.'
-                }}
-                <template v-if="canInsertTemplateImage">
-                  Insert image adds a photo to this template, including one you already saved.
-                </template>
-                <template v-if="canReplaceTemplateImage">
-                  Replace swaps one image already in it.
-                </template>
+              <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
+                {{ htmlContentHeaderHint }}
               </p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center justify-end gap-2">
               <input
                 ref="fileInputRef"
                 type="file"
@@ -909,33 +907,24 @@ function saveTemplateCopy(copyName: string) {
               >
               <button
                 type="button"
-                class="inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+                class="inline-flex h-9 w-[8.75rem] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
                 :disabled="anyImageBusy"
                 @click="onBrowseClick"
               >
-                {{ uploadPending ? 'Uploading & hosting images…' : 'Upload file' }}
+                {{ uploadPending ? 'Uploading…' : 'Upload file' }}
               </button>
-              <input
-                v-if="canInsertTemplateImage || canReplaceTemplateImage"
-                ref="imageFileInputRef"
-                type="file"
-                accept="image/png,image/jpeg,image/gif,image/webp"
-                class="sr-only"
-                :disabled="anyImageBusy"
-                @change="onTemplateImageFile"
-              >
               <button
                 v-if="canInsertTemplateImage"
                 type="button"
-                class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+                class="inline-flex h-9 w-[8.75rem] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
                 :disabled="anyImageBusy"
                 @click="openInsertImagePicker"
               >
-                {{ imageUploadPending && replaceImageIndex == null ? 'Uploading image…' : 'Insert image' }}
+                Insert image
               </button>
               <button
                 type="button"
-                class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                class="inline-flex h-9 w-[8.75rem] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
                 :disabled="anyImageBusy"
                 @click="validatePasteHtml"
               >
@@ -1004,7 +993,7 @@ function saveTemplateCopy(copyName: string) {
                     :disabled="anyImageBusy"
                     @click="openReplaceImagePicker(img.index)"
                   >
-                    {{ imageUploadPending && replaceImageIndex === img.index ? 'Uploading…' : 'Replace' }}
+                    Replace
                   </button>
                 </div>
               </li>
@@ -1014,15 +1003,17 @@ function saveTemplateCopy(copyName: string) {
 
         <div class="grid min-h-[480px] lg:grid-cols-2">
           <section class="flex min-h-[280px] flex-col border-b border-slate-200 lg:min-h-0 lg:border-b-0 lg:border-r">
-            <div class="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-2.5">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">HTML code</span>
-              <button
-                type="button"
-                class="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"
-                @click="htmlContent = ''; uploadError = ''"
-              >
-                Clear
-              </button>
+            <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">HTML code</span>
+                <button
+                  type="button"
+                  class="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"
+                  @click="htmlContent = ''; uploadError = ''"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
             <textarea
               ref="htmlTextareaRef"
@@ -1036,7 +1027,7 @@ function saveTemplateCopy(copyName: string) {
           </section>
 
           <section class="flex min-h-[280px] flex-col lg:min-h-0">
-            <div class="flex shrink-0 items-center border-b border-slate-100 bg-slate-50/80 px-4 py-2.5">
+            <div class="flex h-10 shrink-0 items-center border-b border-slate-100 bg-slate-50/80 px-4">
               <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Preview</span>
             </div>
             <div class="relative min-h-[240px] flex-1 bg-[#f8f4ef]">
@@ -1098,6 +1089,15 @@ function saveTemplateCopy(copyName: string) {
       :html="unsubscribeFooterPreviewHtml"
       elevated
       @close="closeUnsubscribeFooterPreview"
+    />
+    <TenantHostedImagePickerModal
+      v-if="canInsertTemplateImage || canReplaceTemplateImage"
+      :open="imagePickerOpen"
+      library-source="email-templates"
+      :title="imagePickerTitle"
+      :confirm-text="imagePickerConfirmText"
+      @close="closeImagePicker"
+      @select="onHostedImagePicked"
     />
     <Teleport to="body">
       <div
