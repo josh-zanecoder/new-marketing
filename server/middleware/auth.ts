@@ -3,7 +3,7 @@ import User from "../models/admin/User";
 import type { Model } from "mongoose";
 import type { H3Event } from "h3";
 import type { IUser } from "../types/admin/user.model";
-import { getRegistryConnection } from "../lib/mongoose";
+import { getRegistryConnection, isTransientMongoError } from "../lib/mongoose";
 import {
   findRegistryTenantByApiKey,
   findRegistryTenantByDbName,
@@ -17,7 +17,6 @@ import {
   verifyMarketingTenantBrowserSession,
 } from "../utils/auth/marketingTenantBrowserSession";
 import { loadMarketingTenantSessionPayload } from "../utils/auth/marketingTenantSessionStore";
-import { isTransientMongoError } from "../lib/mongoose";
 import { ADMIN_TENANT_DB_HEADER } from "../constants/adminTenantProxy.constants";
 import { adminTenantProxyBlocksRequest } from "../utils/admin/adminTenantProxyRestrictions";
 

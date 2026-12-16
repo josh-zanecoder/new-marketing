@@ -37,7 +37,6 @@ import { isAllowedAudienceLoanOfficerEmail } from '@server/utils/campaign/listAu
 import { parseAllowTenantLoRecipientLists } from '~~/shared/allowTenantLoRecipientLists'
 import { normalizeAudienceStatuses } from '~~/shared/utils/borrowerStatusLabel'
 import { expandLoRecipientListExcludedContactIds } from '@server/utils/recipient/expandLoRecipientListExcludedContactIds'
-import type { ContactModel } from '@server/types/tenant/contact.model'
 
 /** JSON `list` object returned by POST/PATCH. */
 export type RecipientListApiRow = {

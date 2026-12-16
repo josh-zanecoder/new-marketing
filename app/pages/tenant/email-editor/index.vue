@@ -5,7 +5,6 @@ import {
   setupGrapesEmailImageRow,
   withGrapesEmailImageRowLoadSuspended
 } from '~~/shared/utils/grapesEmailImageRow'
-import { emailImageBuilderExportHtml } from '~~/shared/utils/emailTemplateHtmlImages'
 import { mergeMustacheTemplate } from '~~/shared/utils/emailTemplateMerge'
 
 definePageMeta({
@@ -55,33 +54,17 @@ const marketingApi = useTenantMarketingApi()
 const route = useRoute()
 const {
   allowTenantGrapesBuilder,
-  allowTenantTemplateBuilder,
-  allowTenantEditText,
   allowTenantEditTextGrapes,
-  allowTenantResizeImage,
-  allowTenantReplaceImage,
   loaded: imagePermissionLoaded,
   loadDefaultCampaignSender
 } = useDefaultCampaignSender()
-const builderMode = ref<'template' | 'grapes'>('template')
-const visualHtml = ref('')
-const isStandaloneEditor = computed(() => queryParamString(route.query.standalone) === '1')
-/** Visual canvas: Template Builder (structure) and/or Edit text (copy-only). Template edit uses the editor instead. */
-const canUseTemplate = computed(
+/** This page always uses Grapes — no Template Builder toggle. */
+const canUseGrapes = computed(
   () =>
     imagePermissionLoaded.value &&
-    !isStandaloneEditor.value &&
-    (allowTenantTemplateBuilder.value || allowTenantEditText.value)
+    (allowTenantGrapesBuilder.value || allowTenantEditTextGrapes.value || import.meta.dev)
 )
-/** Template Edit opens the editor only when Open Edit in GrapesJS is on. */
-const canUseGrapes = computed(() => {
-  if (!imagePermissionLoaded.value) return false
-  if (isStandaloneEditor.value) {
-    return allowTenantEditText.value && allowTenantEditTextGrapes.value
-  }
-  return allowTenantGrapesBuilder.value || allowTenantEditTextGrapes.value || import.meta.dev
-})
-const canUseEmailBuilder = computed(() => canUseTemplate.value || canUseGrapes.value)
+const canUseEmailBuilder = canUseGrapes
 
 const editorContainerRef = ref<HTMLDivElement | null>(null)
 const editorRef = ref<Editor | null>(null)
@@ -226,38 +209,13 @@ function queryParamString(q: unknown): string {
   return typeof q === 'string' ? q : String(q)
 }
 
-const preferredMode = computed<'template' | 'grapes'>(() =>
-  queryParamString(route.query.mode) === 'grapes' ? 'grapes' : 'template'
-)
-
-watch([imagePermissionLoaded, canUseTemplate, canUseGrapes, preferredMode], () => {
-  if (!imagePermissionLoaded.value) return
-  if (preferredMode.value === 'grapes' && canUseGrapes.value) {
-    if (builderMode.value !== 'grapes') {
-      initialHtml.value = visualHtml.value
-      builderMode.value = 'grapes'
-    }
-    return
-  }
-  if (builderMode.value === 'grapes' && !canUseGrapes.value) builderMode.value = 'template'
-  if (builderMode.value === 'template' && !canUseTemplate.value && canUseGrapes.value) {
-    initialHtml.value = visualHtml.value
-    builderMode.value = 'grapes'
-  }
-})
-
 const htmlFromUrl = computed(() => queryParamString(route.query.html))
 const builderId = computed(() => queryParamString(route.query.builderId))
 const campaignId = computed(() => queryParamString(route.query.campaignId))
 const standaloneTemplateId = computed(() => queryParamString(route.query.templateId))
-const isStandalone = isStandaloneEditor
+const isStandalone = computed(() => queryParamString(route.query.standalone) === '1')
 /** Edit→Grapes text-only: no Blocks panel / drag-in blocks — click existing copy only. */
 const isTextOnly = computed(() => queryParamString(route.query.textOnly) === '1')
-
-watch([imagePermissionLoaded, isStandalone, canUseGrapes], () => {
-  if (!imagePermissionLoaded.value || !isStandalone.value) return
-  if (!canUseGrapes.value) void navigateTo('/tenant/email-templates')
-})
 const tenantIdFromQuery = computed(() => queryParamString(route.query.tenantId))
 const resolvedTenantId = ref('')
 const standaloneName = ref('')
@@ -315,31 +273,8 @@ function initStandaloneMetaFromQuery() {
 }
 
 function currentExportHtml(): string | null {
-  if (builderMode.value === 'template') return emailImageBuilderExportHtml(visualHtml.value)
   if (!editorRef.value) return null
   return getEditorExportHtml(editorRef.value)
-}
-
-function onLoadedTemplate(template: { name: string; subject: string }) {
-  if (!isStandalone.value) return
-  if (template.name) standaloneName.value = template.name
-  if (template.subject) standaloneSubject.value = template.subject
-}
-
-function showTemplateBuilder() {
-  if (editorRef.value) {
-    try {
-      visualHtml.value = getEditorExportHtml(editorRef.value)
-    } catch {
-      /* keep the template already on screen */
-    }
-  }
-  builderMode.value = 'template'
-}
-
-function showGrapesBuilder() {
-  initialHtml.value = visualHtml.value
-  builderMode.value = 'grapes'
 }
 
 function isExistingTemplateId(id: string) {
@@ -843,14 +778,13 @@ watch([isMounted, htmlFromUrl, builderId, campaignId, standaloneTemplateId, isSt
   }
 
   if (token !== htmlResolveToken) return
-  initialHtml.value = resolved
-  if (isStandalone.value || !visualHtml.value) visualHtml.value = resolved || DEFAULT_EMAIL_TEMPLATE
+  initialHtml.value = resolved || DEFAULT_EMAIL_TEMPLATE
   htmlReady.value = true
 }, { immediate: true })
 
-watch([isMounted, htmlReady, builderMode, canUseGrapes], async () => {
+watch([isMounted, htmlReady, canUseGrapes], async () => {
   if (!isMounted.value || !htmlReady.value) return
-  if (builderMode.value !== 'grapes' || !canUseGrapes.value) {
+  if (!canUseGrapes.value) {
     editorInitToken += 1
     destroyEditorInstance()
     return
@@ -1047,20 +981,6 @@ watch([isMounted, htmlReady, builderMode, canUseGrapes], async () => {
         hardenTextBlocks(editor)
         setupGrapesEmailImageRow(editor)
       }
-      withGrapesEmailImageRowLoadSuspended(() => {
-        if (initialHtml.value) {
-          try {
-            editor.setComponents(deserializeEmailEditorHtml(initialHtml.value))
-          } catch {
-            editor.setComponents(DEFAULT_EMAIL_TEMPLATE)
-          }
-        } else {
-          editor.setComponents(DEFAULT_EMAIL_TEMPLATE)
-        }
-      })
-
-      // Host mount must not scroll (overflow-hidden); canvas iframe scrolls.
-      // Refresh Absolute toolbar/badge offsets after layout + on window resize.
       const refreshCanvasOffsets = () => {
         try {
           editor.refresh()
@@ -1068,16 +988,40 @@ watch([isMounted, htmlReady, builderMode, canUseGrapes], async () => {
           /* editor may be tearing down */
         }
       }
-      requestAnimationFrame(() => {
-        refreshCanvasOffsets()
-        window.setTimeout(refreshCanvasOffsets, 50)
-        window.setTimeout(refreshCanvasOffsets, 200)
-      })
+      const paintCanvasHtml = () => {
+        withGrapesEmailImageRowLoadSuspended(() => {
+          if (initialHtml.value) {
+            try {
+              editor.setComponents(deserializeEmailEditorHtml(initialHtml.value))
+            } catch {
+              editor.setComponents(DEFAULT_EMAIL_TEMPLATE)
+            }
+          } else {
+            editor.setComponents(DEFAULT_EMAIL_TEMPLATE)
+          }
+        })
+        // Absolute highlighter/toolbar cache canvas offsets — refresh after layout.
+        requestAnimationFrame(() => {
+          refreshCanvasOffsets()
+          window.setTimeout(refreshCanvasOffsets, 50)
+          window.setTimeout(refreshCanvasOffsets, 200)
+        })
+      }
+      paintCanvasHtml()
+
       const onWinResize = () => refreshCanvasOffsets()
       window.addEventListener('resize', onWinResize)
       editorCleanupFns.push(() => {
         window.removeEventListener('resize', onWinResize)
       })
+      editorCleanupFns.push(() => {
+        try {
+          editor.off('canvas:frame:load', refreshCanvasOffsets)
+        } catch {
+          /* noop */
+        }
+      })
+      editor.on('canvas:frame:load', refreshCanvasOffsets)
 
       if (!isTextOnly.value) {
         queueDynamicVariableBlocksSync()
@@ -1136,30 +1080,6 @@ function handleSaveAndExit() {
           >
             ← Templates
           </NuxtLink>
-          <div v-if="canUseTemplate && canUseGrapes" class="flex items-center gap-1 rounded-lg bg-slate-900 p-1">
-            <button
-              type="button"
-              class="rounded-md px-3 py-1.5 text-sm font-medium"
-              :class="builderMode === 'template' ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'"
-              @click="showTemplateBuilder"
-            >
-              Template
-            </button>
-            <button
-              type="button"
-              class="rounded-md px-3 py-1.5 text-sm font-medium"
-              :class="builderMode === 'grapes' ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'"
-              @click="showGrapesBuilder"
-            >
-              Editor
-            </button>
-          </div>
-          <span
-            v-else-if="canUseGrapes && builderMode === 'grapes'"
-            class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-slate-900"
-          >
-            Editor
-          </span>
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <p
@@ -1225,18 +1145,6 @@ function handleSaveAndExit() {
       >
         Email builders are turned off for this tenant.
       </div>
-      <TenantEmailTemplateImageBuilder
-        v-else-if="builderMode === 'template' && canUseTemplate"
-        v-model="visualHtml"
-        class="min-h-0 flex-1"
-        :source-html="initialHtml || ''"
-        :can-upload-image="true"
-        :can-edit-text="allowTenantEditText"
-        :can-edit-structure="allowTenantTemplateBuilder"
-        :can-resize-image="allowTenantResizeImage"
-        :can-replace-image="allowTenantReplaceImage"
-        @loaded-template="onLoadedTemplate"
-      />
       <div
         v-else-if="canUseGrapes"
         ref="editorContainerRef"
@@ -1262,13 +1170,16 @@ function handleSaveAndExit() {
 </template>
 
 <style scoped>
-/* Host must not scroll — Grapes Absolute tools (toolbar/badge) use canvas offsets
-   that only clear on window scroll. Let the canvas iframe body scroll instead. */
+/* Host must not scroll — Grapes Absolute tools (toolbar/badge/highlighter) use
+   cached canvas offsets that only clear on window scroll. Canvas iframe scrolls. */
 .email-editor-grapes-mount :deep(.gjs-editor-cont),
 .email-editor-grapes-mount :deep(.gjs-editor) {
   height: 100% !important;
 }
+/* Keep canvas under the commands bar so hover/select Absolute Y matches content. */
 .email-editor-grapes-mount :deep(.gjs-cv-canvas) {
   width: 100% !important;
+  height: calc(100% - var(--gjs-canvas-top, 40px)) !important;
+  top: var(--gjs-canvas-top, 40px) !important;
 }
 </style>
