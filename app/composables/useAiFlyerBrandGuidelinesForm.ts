@@ -4,7 +4,11 @@ import {
   AI_FLYER_BRAND_COLORS_PRIMARY_MAX,
   AI_FLYER_BRAND_COLORS_SECONDARY_MAX,
   AI_FLYER_BRAND_FONTS_MAX,
+  AI_FLYER_BRAND_FOOTER_INVALID_MESSAGE,
+  AI_FLYER_BRAND_FOOTER_TOO_LARGE_MESSAGE,
+  AI_FLYER_BRAND_FOOTER_URL_INVALID_MESSAGE,
   AI_FLYER_BRAND_LOGO_INVALID_MESSAGE,
+  AI_FLYER_BRAND_LOGO_TOO_LARGE_MESSAGE,
   AI_FLYER_BRAND_LOGO_URL_INVALID_MESSAGE
 } from '~~/shared/constants/aiFlyerBrandGuidelines'
 import {
@@ -39,6 +43,8 @@ export function useAiFlyerBrandGuidelinesForm(options: {
   const complianceWording = ref('')
   const logo = ref<AiFlyerBrandLogo | null>(null)
   const logoUrlDraft = ref('')
+  const footer = ref<AiFlyerBrandLogo | null>(null)
+  const footerUrlDraft = ref('')
 
   const savedGuidelines = computed(() => parseAiFlyerBrandGuidelines(options.saved()))
 
@@ -54,7 +60,8 @@ export function useAiFlyerBrandGuidelinesForm(options: {
       complianceWording: complianceWording.value,
       // References are uploaded in Create with AI, not edited here.
       referenceFlyerIds: savedGuidelines.value.referenceFlyerIds,
-      logo: logo.value
+      logo: logo.value,
+      footer: footer.value
     })
   )
 
@@ -72,11 +79,19 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     complianceWording.value = g.complianceWording
     logo.value = g.logo
     logoUrlDraft.value = g.logo?.url?.trim() || ''
+    footer.value = g.footer
+    footerUrlDraft.value = g.footer?.url?.trim() || ''
   }
 
   function clearLogo() {
     logo.value = null
     logoUrlDraft.value = ''
+    options.error.value = ''
+  }
+
+  function clearFooter() {
+    footer.value = null
+    footerUrlDraft.value = ''
     options.error.value = ''
   }
 
@@ -105,6 +120,36 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     }
   }
 
+  async function pickFooterFile(file: File) {
+    options.error.value = ''
+    const validated = validateAiFlyerBrandLogoFile({
+      name: file.name,
+      type: file.type,
+      size: file.size
+    })
+    if (!validated.ok) {
+      options.error.value =
+        validated.message === AI_FLYER_BRAND_LOGO_INVALID_MESSAGE
+          ? AI_FLYER_BRAND_FOOTER_INVALID_MESSAGE
+          : validated.message === AI_FLYER_BRAND_LOGO_TOO_LARGE_MESSAGE
+            ? AI_FLYER_BRAND_FOOTER_TOO_LARGE_MESSAGE
+            : validated.message
+      return
+    }
+    try {
+      const dataUrl = await readFlyerFileAsDataUrl(file)
+      const parsed = parseAiFlyerBrandLogo({ dataUrl, fileName: file.name, mime: validated.mime })
+      if (!parsed) {
+        options.error.value = AI_FLYER_BRAND_FOOTER_INVALID_MESSAGE
+        return
+      }
+      footer.value = parsed
+      footerUrlDraft.value = ''
+    } catch (e) {
+      options.error.value = fetchErrorMessage(e, 'Could not read compliance footer')
+    }
+  }
+
   function applyLogoUrl() {
     options.error.value = ''
     const url = logoUrlDraft.value.trim()
@@ -115,6 +160,18 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     }
     logo.value = parsed
     logoUrlDraft.value = parsed.url || url
+  }
+
+  function applyFooterUrl() {
+    options.error.value = ''
+    const url = footerUrlDraft.value.trim()
+    const parsed = isAllowedAiFlyerBrandLogoHttpUrl(url) ? parseAiFlyerBrandLogo({ url }) : null
+    if (!parsed) {
+      options.error.value = AI_FLYER_BRAND_FOOTER_URL_INVALID_MESSAGE
+      return
+    }
+    footer.value = parsed
+    footerUrlDraft.value = parsed.url || url
   }
 
   watch(savedGuidelines, syncFromSaved, { immediate: true, deep: true })
@@ -128,12 +185,17 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     complianceWording,
     logo,
     logoUrlDraft,
+    footer,
+    footerUrlDraft,
     draftGuidelines,
     isDirty,
     syncFromSaved,
     pickLogoFile,
     applyLogoUrl,
     clearLogo,
+    pickFooterFile,
+    applyFooterUrl,
+    clearFooter,
     addFont: () => {
       fonts.value = addAiFlyerBrandListItem(fonts.value, AI_FLYER_BRAND_FONTS_MAX)
     },

@@ -103,6 +103,7 @@ const {
   allowTenantMarketingFlyers,
   allowTenantAiFlyers,
   allowTenantAiFlyerBrandOverride,
+  allowTenantAiFlyerComplianceAssets,
   aiFlyerProvider,
   aiFlyerApiKeyConfigured,
   loadDefaultCampaignSender,
@@ -508,6 +509,7 @@ onActivated(() => {
       :saving="aiBrandSettings.saving.value"
       :can-save="aiBrandSettings.canSave.value"
       :error="aiBrandSettings.error.value"
+      :show-compliance-assets="allowTenantAiFlyerComplianceAssets === true"
       @close="aiBrandSettings.close"
       @save="aiBrandSettings.save"
     />

@@ -132,6 +132,9 @@
           :ai-flyer-api-key-configured="tenant.aiFlyerApiKeyConfigured === true"
           :ai-flyer-api-key-prefix="tenant.aiFlyerApiKeyPrefix ?? null"
           :ai-flyer-brand-guidelines="tenant.aiFlyerBrandGuidelines ?? null"
+          :allow-tenant-ai-flyer-compliance-assets="
+            tenant.allowTenantAiFlyerComplianceAssets === true
+          "
           @saved="applyAiFlyerConfig"
         />
       </div>
@@ -1433,6 +1436,7 @@ interface TenantDetail {
   allowTenantRequireAiFlyerApproval?: boolean
   allowTenantRetailFlyerContact?: boolean
   allowTenantAiFlyerBrandOverride?: boolean
+  allowTenantAiFlyerComplianceAssets?: boolean
   aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
   aiFlyerModel?: string | null
   aiFlyerOpenAiBaseUrl?: string | null
@@ -1444,7 +1448,8 @@ interface TenantDetail {
     colorNotes: string
     complianceWording: string
     referenceFlyerIds: string[]
-    logo?: { dataUrl: string; fileName: string; mime: string } | null
+    logo?: { dataUrl?: string; url?: string; fileName: string; mime: string } | null
+    footer?: { dataUrl?: string; url?: string; fileName: string; mime: string } | null
   } | null
   aiFlyerBrandGuidelinesConfigured?: boolean
   allowTenantStatusCampaignRules?: boolean

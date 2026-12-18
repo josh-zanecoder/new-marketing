@@ -46,7 +46,8 @@ import {
 } from '@server/utils/aiFlyer/aiFlyerGenerateTypes'
 import { generateAiFlyerImage } from '@server/utils/aiFlyer/generateAiFlyerImage'
 import { resolveAiFlyerRequestReferences } from '@server/utils/aiFlyer/resolveAiFlyerRequestReferences'
-import { resolveAiFlyerBrandLogoReferenceForGenerate } from '@server/utils/aiFlyer/resolveAiFlyerBrandLogoReference'
+import { resolveAiFlyerComplianceStampPlan } from '@server/utils/aiFlyer/resolveAiFlyerComplianceStampPlan'
+import { parseAiFlyerLogoPosition } from '~~/shared/constants/aiFlyerLogoPosition'
 import { buildAiFlyerReferenceFromBuffer } from '@server/utils/aiFlyer/buildAiFlyerReferenceFromBuffer'
 import {
   flyerApprovalApiPayload,
@@ -144,18 +145,23 @@ export default defineEventHandler(async (event) => {
   })
 
   const brandGuidelines = parseAiFlyerBrandGuidelines(registryDoc.aiFlyerBrandGuidelines)
-  const brandLogoRef = await resolveAiFlyerBrandLogoReferenceForGenerate(
-    brandGuidelines.logo
-  )
-  const generateReferenceImages: AiFlyerReferenceImage[] = []
-  if (brandLogoRef) generateReferenceImages.push(brandLogoRef)
-  generateReferenceImages.push(currentRef)
-  generateReferenceImages.push(...extraReferences)
+  const stampPlan = await resolveAiFlyerComplianceStampPlan({
+    guidelines: brandGuidelines,
+    allowComplianceAssets: registryDoc.allowTenantAiFlyerComplianceAssets,
+    prompt,
+    previousLogoPosition: parseAiFlyerLogoPosition(existing.aiLogoPosition)
+  })
+  const generateReferenceImages: AiFlyerReferenceImage[] = [
+    ...stampPlan.brandAssetRefs,
+    stampPlan.prepareCurrentFlyerReference(currentRef),
+    ...extraReferences
+  ]
 
   const fullPrompt = buildAiFlyerRevisePrompt({
     userPrompt: prompt,
     flyerName: name,
-    brandGuidelines
+    brandGuidelines,
+    reservedZones: stampPlan.reservedZones
   })
 
   let generated
@@ -181,6 +187,7 @@ export default defineEventHandler(async (event) => {
       message: sanitizeAiFlyerProviderErrorForClient(error)
     })
   }
+  generated = stampPlan.finalize(generated)
 
   const categoryIdRaw = parseOptionalCategoryId(body.categoryId)
   const categoryObjectId = await resolveCategoryObjectId(categoryModel, categoryIdRaw)
@@ -211,6 +218,7 @@ export default defineEventHandler(async (event) => {
   existing.contentType = uploaded.contentType
   existing.size = uploaded.size
   existing.source = FLYER_SOURCE_AI
+  existing.aiLogoPosition = stampPlan.logoPosition
   const approvalPatch = flyerApprovalFieldsOnAiMutation(auth)
   for (const [key, value] of Object.entries(approvalPatch)) {
     ;(existing as Record<string, unknown>)[key] = value
