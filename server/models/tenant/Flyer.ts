@@ -7,6 +7,7 @@ import {
   FLYER_AE_FONT_SIZE_DEFAULT
 } from '~~/shared/constants/flyerAePlacement'
 import { FLYER_AE_FONT_DEFAULT } from '~~/shared/constants/flyerAeFont'
+import { AI_FLYER_LOGO_POSITIONS } from '~~/shared/constants/aiFlyerLogoPosition'
 import {
   FLYER_AE_PRINT_SOURCE_SELF,
   FLYER_AE_PRINT_SOURCES
@@ -81,6 +82,8 @@ export const flyerSchema = new mongoose.Schema(
     aeCurrentRevision: { type: Number, default: null },
     /** `upload` (default) or `ai` — AI flyers can be revised in place. */
     source: { type: String, enum: ['upload', 'ai'], default: 'upload', trim: true },
+    /** Where the fixed brand logo was stamped (AI flyers with compliance assets). */
+    aiLogoPosition: { type: String, enum: [...AI_FLYER_LOGO_POSITIONS, null], default: null },
     /** Soft-delete timestamp; null = active in the Custom Flyers library. */
     deletedAt: { type: Date, default: null },
     approvalStatus: {

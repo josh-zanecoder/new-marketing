@@ -21,6 +21,11 @@ const props = defineProps<{
   /** Prefix for input ids so two forms never collide on one page. */
   idPrefix: string
   disabled?: boolean
+  /**
+   * When true, show the compliance footer upload (tenant flag
+   * `allowTenantAiFlyerComplianceAssets`).
+   */
+  showComplianceAssets?: boolean
 }>()
 
 const {
@@ -31,7 +36,9 @@ const {
   colorNotes,
   complianceWording,
   logo,
-  logoUrlDraft
+  logoUrlDraft,
+  footer,
+  footerUrlDraft
 } = props.form
 </script>
 
@@ -60,10 +67,24 @@ const {
       :logo="logo"
       :logo-url-draft="logoUrlDraft"
       :disabled="disabled"
+      :url-input-id="`${idPrefix}-logo-url`"
       @pick="form.pickLogoFile"
       @clear="form.clearLogo"
       @update:logo-url-draft="logoUrlDraft = $event"
       @apply-url="form.applyLogoUrl"
+    />
+
+    <AdminAiFlyerBrandLogoField
+      v-if="showComplianceAssets"
+      variant="footer"
+      :logo="footer"
+      :logo-url-draft="footerUrlDraft"
+      :disabled="disabled"
+      :url-input-id="`${idPrefix}-footer-url`"
+      @pick="form.pickFooterFile"
+      @clear="form.clearFooter"
+      @update:logo-url-draft="footerUrlDraft = $event"
+      @apply-url="form.applyFooterUrl"
     />
 
     <AdminAiFlyerBrandListFields

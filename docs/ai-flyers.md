@@ -109,8 +109,9 @@ Limits live in `shared/constants/aiFlyerCreateSecurity.ts`.
 | --- | --- |
 | Brand name | Company / brand title (also accepts stored aliases `companyName` / `title`); injected into AI prompts |
 | Logo | PNG/JPEG/GIF/WebP upload (≤2MB) **or** public https image URL; attached on every AI create/revise |
+| Compliance footer | Same image rules as logo; shown in brand settings when **Fixed AI flyer logo and footer** (`allowTenantAiFlyerComplianceAssets`) is on. With that flag on, logo + footer are required, are **not** sent to the AI, and are stamped pixel-exact after generate/revise (`stampAiFlyerComplianceAssets`): logo top-left by default (the prompt can move it, e.g. "logo on the right", "logo in the middle", "logo at the bottom"; parsed by `parseAiFlyerLogoPositionFromPrompt`, saved on the flyer as `aiLogoPosition`, kept on revise unless the revise prompt moves it, and the old stamped logo is covered before the AI sees the current flyer), footer full-width at the bottom. Both blend into the flyer: the card/band color is sampled from the flyer around each zone (soft edges, faded footer top), and a solid upload background (e.g. white) is removed by an edge flood-fill so enclosed areas stay intact. If removing it would hurt legibility (e.g. white-background logo on a dark flyer), the upload keeps its own background as the card color (`shared/utils/aiFlyerStampBlend.ts`). The prompt reserves both zones as plain light backgrounds and forbids AI-drawn logos, NMLS, licenses, and disclaimers. Output is PNG (or PDF wrapping the stamped PNG) |
 | Fonts | One row per font + **Add more fonts** (max **30**, counter shown). Each row is a searchable dropdown that opens **directly under the input** (`AiFlyerBrandFontCombobox.vue` + `useAiFlyerBrandFontCombobox.ts`): groups **Microsoft Office & system** (Word fonts like Calibri, Aptos, Century Gothic + macOS fonts — `officeSystemFonts.ts`) then **every Google Fonts family** by category (~1,900 — `googleFontFamilies.json`). Type to filter (prefix matches first, max 150 shown — `filterAiFlyerBrandFontGroups.ts`), arrow keys + Enter to pick, or type any other font name and press Enter. Fonts used in other rows are hidden; names render in their own font when installed |
-| Primary / secondary colors | One row per color + **Add more … colors**. Each row has a **color swatch** (native picker) synced with the hex text input — pick a color or type the hex (`#RGB` / `#RRGGBB`); picks are saved uppercase (`toAiFlyerBrandColorInputValue.ts`) |
+| Primary / secondary colors | One row per color + **Add more … colors**. Each row has a **color swatch** (native picker) synced with the hex text input — pick a color or type the hex (`#RGB` / `#RRGGBB`); picks are saved uppercase (`toAiFlyerBrandColorInputValue.ts`). On create/revise the colors become a strict **BRAND COLOR PALETTE** block near the top of the prompt (`buildAiFlyerColorPalettePrompt.ts`): each hex gets a plain name (e.g. `#FBB040 (golden orange)`), primary = headlines/buttons/banners/icons/accents, secondary = backgrounds/panels/body text, hue families far from the palette are forbidden (e.g. blue for a red + orange brand), reference images are used for layout only, and a final color check follows the user request. Applies to every tenant with colors set |
 | Color notes | Free text |
 | Compliance wording | Required disclaimer text |
 
@@ -125,6 +126,7 @@ Tenants can edit **their own brand guidelines** (brand name, logo, fonts, colors
 | Gate | Where |
 | --- | --- |
 | Superadmin flag | `clients.allowTenantAiFlyerBrandOverride` — **Tenant permissions → "Tenant can edit AI flyer brand"** (`flyers:ai-brand-override`, PATCH `/api/v1/admin/tenants/db/:dbName/allow-tenant-ai-flyer-brand-override`). Default `false` |
+| Fixed logo / footer | `clients.allowTenantAiFlyerComplianceAssets` — **Tenant permissions → "Fixed AI flyer logo and footer"** (`flyers:ai-compliance-assets`, PATCH `/api/v1/admin/tenants/db/:dbName/allow-tenant-ai-flyer-compliance-assets`). Default `false` |
 | AI flyers on | `allowTenantAiFlyers` must also be `true` |
 | Role permission | `marketing:flyers:ai-config` from the CRM handoff (mortdash-crm role, or retail `marketing-flyers:ai-config` mapped on handoff). No permission snapshot (direct tenant login) → allowed |
 
@@ -176,7 +178,7 @@ Local `.env` / `.env.production` include `GCP_KMS_AI_FLYER_*`. Mirror the same v
 
 ## Tenant `/me`
 
-Exposes `allowTenantAiFlyers`, `allowTenantAiFlyerBrandOverride`, `aiFlyerProvider`, `aiFlyerApiKeyConfigured` (no secret, no need to ship full brand text to every page load until generate UI needs it).
+Exposes `allowTenantAiFlyers`, `allowTenantAiFlyerBrandOverride`, `allowTenantAiFlyerComplianceAssets`, `aiFlyerProvider`, `aiFlyerApiKeyConfigured` (no secret, no need to ship full brand text to every page load until generate UI needs it).
 
 ## Tests
 
@@ -231,6 +233,7 @@ npm run test -- \
   server/utils/aiFlyer/__tests__/sanitizeAiFlyerReferenceFileName.test.ts \
   server/utils/admin/__tests__/adminTenantProxyRestrictions.test.ts \
   shared/__tests__/allowTenantAiFlyerBrandOverride.test.ts \
+  shared/__tests__/allowTenantAiFlyerComplianceAssets.test.ts \
   shared/constants/__tests__/aiFlyerBrandOverrideCopy.test.ts \
   shared/constants/__tests__/marketingFlyersPermissions.test.ts \
   shared/utils/__tests__/marketingFlyersAccess.test.ts \

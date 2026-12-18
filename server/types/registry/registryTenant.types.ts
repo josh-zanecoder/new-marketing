@@ -99,6 +99,11 @@ export interface RegistryTenantDoc {
   allowTenantRetailFlyerContact?: unknown
   /** When true, tenant users (with marketing:flyers:ai-config) may edit AI flyer brand guidelines. */
   allowTenantAiFlyerBrandOverride?: unknown
+  /**
+   * When true, tenant may use fixed AI flyer brand logo and compliance footer assets.
+   * Missing/false → feature stays off.
+   */
+  allowTenantAiFlyerComplianceAssets?: unknown
   /** AI flyer provider: `openai` | `anthropic` | `gemini`. */
   aiFlyerProvider?: unknown
   /**
@@ -330,6 +335,11 @@ export interface TenantAdminRow {
   allowTenantRetailFlyerContact: boolean
   /** When true, tenant users may edit AI flyer brand guidelines (not provider / model / key). */
   allowTenantAiFlyerBrandOverride: boolean
+  /**
+   * When true, fixed AI flyer logo and compliance footer assets are enabled.
+   * Default false.
+   */
+  allowTenantAiFlyerComplianceAssets: boolean
   /** Selected AI flyer provider, or null when unset. */
   aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
   /** Selected generation model for the provider, or null when provider unset. */
@@ -348,6 +358,18 @@ export interface TenantAdminRow {
     colorNotes: string
     complianceWording: string
     referenceFlyerIds: string[]
+    logo: {
+      fileName: string
+      mime: string
+      dataUrl?: string
+      url?: string
+    } | null
+    footer: {
+      fileName: string
+      mime: string
+      dataUrl?: string
+      url?: string
+    } | null
   }
   /** True when any brand guideline field is set. */
   aiFlyerBrandGuidelinesConfigured: boolean

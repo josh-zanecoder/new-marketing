@@ -33,6 +33,7 @@ describe('parseAiFlyerBrandGuidelines', () => {
     expect(parsed.complianceWording).toBe('Equal Housing Lender')
     expect(parsed.referenceFlyerIds).toEqual(['abc', 'def'])
     expect(parsed.logo).toBeNull()
+    expect(parsed.footer).toBeNull()
     expect(isAiFlyerBrandGuidelinesConfigured(parsed)).toBe(true)
   })
 
@@ -48,13 +49,14 @@ describe('parseAiFlyerBrandGuidelines', () => {
     ).toBe(true)
   })
 
-  it('treats a brand logo alone as configured', () => {
+  it('treats a brand logo or footer alone as configured', () => {
     const dataUrl =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
     const parsed = parseAiFlyerBrandGuidelines({
       logo: { dataUrl, fileName: 'logo.png', mime: 'image/png' }
     })
     expect(parsed.logo?.fileName).toBe('logo.png')
+    expect(parsed.footer).toBeNull()
     expect(isAiFlyerBrandGuidelinesConfigured(parsed)).toBe(true)
 
     const fromUrl = parseAiFlyerBrandGuidelines({
@@ -62,6 +64,12 @@ describe('parseAiFlyerBrandGuidelines', () => {
     })
     expect(fromUrl.logo?.url).toContain('cdn.example.com')
     expect(isAiFlyerBrandGuidelinesConfigured(fromUrl)).toBe(true)
+
+    const footerOnly = parseAiFlyerBrandGuidelines({
+      footer: { dataUrl, fileName: 'footer.png', mime: 'image/png' }
+    })
+    expect(footerOnly.footer?.fileName).toBe('footer.png')
+    expect(isAiFlyerBrandGuidelinesConfigured(footerOnly)).toBe(true)
   })
 
   it('splits admin list input by newline or comma', () => {

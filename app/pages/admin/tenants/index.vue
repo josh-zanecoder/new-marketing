@@ -460,6 +460,7 @@ async function fetchTenants() {
         allowTenantRequireAiFlyerApproval?: boolean
         allowTenantRetailFlyerContact?: boolean
         allowTenantAiFlyerBrandOverride?: boolean
+        allowTenantAiFlyerComplianceAssets?: boolean
         aiFlyerProvider?: 'openai' | 'anthropic' | 'gemini' | null
         aiFlyerModel?: string | null
         aiFlyerApiKeyConfigured?: boolean
@@ -530,6 +531,7 @@ async function fetchTenants() {
       allowTenantRequireAiFlyerApproval: t.allowTenantRequireAiFlyerApproval === true,
       allowTenantRetailFlyerContact: t.allowTenantRetailFlyerContact === true,
       allowTenantAiFlyerBrandOverride: t.allowTenantAiFlyerBrandOverride === true,
+      allowTenantAiFlyerComplianceAssets: t.allowTenantAiFlyerComplianceAssets === true,
       aiFlyerProvider:
         t.aiFlyerProvider === 'openai' ||
         t.aiFlyerProvider === 'anthropic' ||

@@ -44,6 +44,7 @@ export type TenantMeCampaignSender = {
   allowTenantRequireAiFlyerApproval?: boolean
   allowTenantRetailFlyerContact?: boolean
   allowTenantAiFlyerBrandOverride?: boolean
+  allowTenantAiFlyerComplianceAssets?: boolean
   aiFlyerProvider?: AiFlyerProvider | null
   aiFlyerApiKeyConfigured?: boolean
   allowTenantStatusCampaignRules?: boolean
@@ -160,6 +161,11 @@ export function useDefaultCampaignSender() {
   /** Superadmin gate; false hides the Create with AI brand settings icon. */
   const allowTenantAiFlyerBrandOverride = useState(
     'nmk-tenant-me-allow-ai-flyer-brand-override',
+    () => false
+  )
+  /** Superadmin gate; false keeps fixed AI flyer logo/footer compliance assets off. */
+  const allowTenantAiFlyerComplianceAssets = useState(
+    'nmk-tenant-me-allow-ai-flyer-compliance-assets',
     () => false
   )
   /** Selected AI flyer provider from registry (no secret). */
@@ -326,6 +332,8 @@ export function useDefaultCampaignSender() {
           me?.allowTenantRequireAiFlyerApproval === true
         allowTenantRetailFlyerContact.value = me?.allowTenantRetailFlyerContact === true
         allowTenantAiFlyerBrandOverride.value = me?.allowTenantAiFlyerBrandOverride === true
+        allowTenantAiFlyerComplianceAssets.value =
+          me?.allowTenantAiFlyerComplianceAssets === true
         aiFlyerProvider.value = parseAiFlyerProvider(me?.aiFlyerProvider)
         aiFlyerApiKeyConfigured.value = me?.aiFlyerApiKeyConfigured === true
         allowTenantStatusCampaignRules.value = me?.allowTenantStatusCampaignRules === true
@@ -396,6 +404,7 @@ export function useDefaultCampaignSender() {
         allowTenantRequireAiFlyerApproval.value = false
         allowTenantRetailFlyerContact.value = false
         allowTenantAiFlyerBrandOverride.value = false
+        allowTenantAiFlyerComplianceAssets.value = false
         aiFlyerProvider.value = null
         aiFlyerApiKeyConfigured.value = false
         allowTenantStatusCampaignRules.value = false
@@ -453,6 +462,7 @@ export function useDefaultCampaignSender() {
     allowTenantRequireAiFlyerApproval,
     allowTenantRetailFlyerContact,
     allowTenantAiFlyerBrandOverride,
+    allowTenantAiFlyerComplianceAssets,
     aiFlyerProvider,
     aiFlyerApiKeyConfigured,
     allowTenantStatusCampaignRules,

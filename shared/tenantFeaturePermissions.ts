@@ -26,6 +26,7 @@ export const TENANT_FEATURE_PERMISSION_KEYS = [
   'allowTenantAiFlyers',
   'allowTenantRequireAiFlyerApproval',
   'allowTenantAiFlyerBrandOverride',
+  'allowTenantAiFlyerComplianceAssets',
   'allowTenantRetailFlyerContact',
   'allowTenantStatusCampaignRules',
   'allowTenantTracking',
@@ -319,6 +320,16 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
     patchPath: 'allow-tenant-ai-flyer-brand-override'
   },
   {
+    key: 'allowTenantAiFlyerComplianceAssets',
+    code: 'flyers:ai-compliance-assets',
+    label: 'Fixed AI flyer logo and footer',
+    description:
+      'Enables fixed brand logo and compliance footer assets for AI Marketing Flyers so company logo, Equal Housing, NMLS, licenses, and disclaimer stay consistent on every generate. Off by default.',
+    group: 'flyers',
+    groupLabel: 'Marketing Flyers',
+    patchPath: 'allow-tenant-ai-flyer-compliance-assets'
+  },
+  {
     key: 'allowTenantRetailFlyerContact',
     code: 'flyers:retail-lo-contact',
     label: 'Retail lender (LO flyer contact info)',
@@ -423,6 +434,7 @@ export function emptyTenantFeaturePermissionState(): TenantFeaturePermissionStat
     allowTenantAiFlyers: false,
     allowTenantRequireAiFlyerApproval: false,
     allowTenantAiFlyerBrandOverride: false,
+    allowTenantAiFlyerComplianceAssets: false,
     allowTenantRetailFlyerContact: false,
     allowTenantStatusCampaignRules: false,
     // Default ON — Tracking was always available before this flag existed.

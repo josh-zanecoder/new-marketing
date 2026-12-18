@@ -1,6 +1,7 @@
 import type { Model, Types } from 'mongoose'
 import type { FlyerAePlacement } from '~~/shared/types/flyerAePlacement'
 import type { FlyerAeSource } from '~~/shared/types/flyerAeSource'
+import type { AiFlyerLogoPosition } from '~~/shared/constants/aiFlyerLogoPosition'
 
 /** One saved edit of the AE info (the uploaded file itself is never changed). */
 export interface FlyerAeRevisionDoc {
@@ -31,6 +32,8 @@ export interface FlyerDoc {
   aeCurrentRevision?: number | null
   /** `upload` (default) or `ai`. */
   source?: 'upload' | 'ai'
+  /** Where the fixed brand logo was stamped (AI flyers with compliance assets); null otherwise. */
+  aiLogoPosition?: AiFlyerLogoPosition | null
   /** Soft-delete timestamp; null = active. */
   deletedAt?: Date | null
   approvalStatus?: 'pending_approval' | 'approved' | 'rejected'

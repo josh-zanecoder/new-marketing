@@ -32,6 +32,7 @@ import { parseAllowTenantAiFlyers } from '~~/shared/allowTenantAiFlyers'
 import { parseAllowTenantRequireAiFlyerApproval } from '~~/shared/allowTenantRequireAiFlyerApproval'
 import { parseAllowTenantRetailFlyerContact } from '~~/shared/allowTenantRetailFlyerContact'
 import { parseAllowTenantAiFlyerBrandOverride } from '~~/shared/allowTenantAiFlyerBrandOverride'
+import { parseAllowTenantAiFlyerComplianceAssets } from '~~/shared/allowTenantAiFlyerComplianceAssets'
 import { parseAiFlyerProvider } from '~~/shared/constants/aiFlyerProvider'
 import { isAiFlyerSecretEnvelope } from '~~/shared/constants/aiFlyerKms'
 import { parseAllowTenantAddContactType } from '~~/shared/allowTenantAddContactType'
@@ -179,6 +180,10 @@ export async function buildTenantMeResponse(event: H3Event) {
     /** When false/omitted, the Create with AI brand settings icon stays hidden. */
     allowTenantAiFlyerBrandOverride: parseAllowTenantAiFlyerBrandOverride(
       registryDoc?.allowTenantAiFlyerBrandOverride
+    ),
+    /** When false/omitted, fixed AI flyer logo/footer compliance assets stay off. */
+    allowTenantAiFlyerComplianceAssets: parseAllowTenantAiFlyerComplianceAssets(
+      registryDoc?.allowTenantAiFlyerComplianceAssets
     ),
     /** Selected AI flyer provider when AI create is enabled; never includes the API key. */
     aiFlyerProvider: parseAiFlyerProvider(registryDoc?.aiFlyerProvider),

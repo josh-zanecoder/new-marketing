@@ -21,6 +21,7 @@ import {
   isAiFlyerBrandGuidelinesConfigured,
   parseAiFlyerBrandGuidelines
 } from '~~/shared/utils/parseAiFlyerBrandGuidelines'
+import { gateAiFlyerComplianceFooter } from '~~/shared/utils/gateAiFlyerComplianceFooter'
 
 type AiFlyerConfigBody = {
   aiFlyerProvider?: unknown
@@ -180,7 +181,11 @@ export default defineEventHandler(async (event) => {
   }
 
   if (hasBrand) {
-    const guidelines = parseAiFlyerBrandGuidelines(body.aiFlyerBrandGuidelines)
+    const guidelines = gateAiFlyerComplianceFooter(
+      parseAiFlyerBrandGuidelines(body.aiFlyerBrandGuidelines),
+      existing.aiFlyerBrandGuidelines,
+      existing.allowTenantAiFlyerComplianceAssets
+    )
     if (!isAiFlyerBrandGuidelinesConfigured(guidelines)) {
       $unset.aiFlyerBrandGuidelines = ''
     } else {
