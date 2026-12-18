@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AdminAiFlyerBrandListFields from '~/components/admin/AiFlyerBrandListFields.vue'
 import AdminAiFlyerBrandLogoField from '~/components/admin/AiFlyerBrandLogoField.vue'
+import AdminAiFlyerComplianceFooterFields from '~/components/admin/AiFlyerComplianceFooterFields.vue'
 import type { AiFlyerBrandGuidelinesForm } from '~/composables/useAiFlyerBrandGuidelinesForm'
 import { AI_FLYER_BRAND_FONT_GROUPS } from '~~/shared/constants/aiFlyerBrandFontSuggestions'
 import {
@@ -22,7 +23,7 @@ const props = defineProps<{
   idPrefix: string
   disabled?: boolean
   /**
-   * When true, show the compliance footer upload (tenant flag
+   * When true, show the compliance footer fields (tenant flag
    * `allowTenantAiFlyerComplianceAssets`).
    */
   showComplianceAssets?: boolean
@@ -36,9 +37,7 @@ const {
   colorNotes,
   complianceWording,
   logo,
-  logoUrlDraft,
-  footer,
-  footerUrlDraft
+  logoUrlDraft
 } = props.form
 </script>
 
@@ -68,23 +67,17 @@ const {
       :logo-url-draft="logoUrlDraft"
       :disabled="disabled"
       :url-input-id="`${idPrefix}-logo-url`"
-      @pick="form.pickLogoFile"
+      @pick="form.pickLogoFile($event, { transparent: showComplianceAssets === true })"
       @clear="form.clearLogo"
       @update:logo-url-draft="logoUrlDraft = $event"
       @apply-url="form.applyLogoUrl"
     />
 
-    <AdminAiFlyerBrandLogoField
+    <AdminAiFlyerComplianceFooterFields
       v-if="showComplianceAssets"
-      variant="footer"
-      :logo="footer"
-      :logo-url-draft="footerUrlDraft"
+      :form="form"
+      :id-prefix="idPrefix"
       :disabled="disabled"
-      :url-input-id="`${idPrefix}-footer-url`"
-      @pick="form.pickFooterFile"
-      @clear="form.clearFooter"
-      @update:logo-url-draft="footerUrlDraft = $event"
-      @apply-url="form.applyFooterUrl"
     />
 
     <AdminAiFlyerBrandListFields

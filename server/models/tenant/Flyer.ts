@@ -82,7 +82,7 @@ export const flyerSchema = new mongoose.Schema(
     aeCurrentRevision: { type: Number, default: null },
     /** `upload` (default) or `ai` — AI flyers can be revised in place. */
     source: { type: String, enum: ['upload', 'ai'], default: 'upload', trim: true },
-    /** Where the fixed brand logo was stamped (AI flyers with compliance assets). */
+    /** Where the brand logo was stamped (AI flyers with compliance assets). */
     aiLogoPosition: { type: String, enum: [...AI_FLYER_LOGO_POSITIONS, null], default: null },
     /** Soft-delete timestamp; null = active in the Custom Flyers library. */
     deletedAt: { type: Date, default: null },

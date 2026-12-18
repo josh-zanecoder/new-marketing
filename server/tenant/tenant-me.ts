@@ -181,7 +181,7 @@ export async function buildTenantMeResponse(event: H3Event) {
     allowTenantAiFlyerBrandOverride: parseAllowTenantAiFlyerBrandOverride(
       registryDoc?.allowTenantAiFlyerBrandOverride
     ),
-    /** When false/omitted, fixed AI flyer logo/footer compliance assets stay off. */
+    /** When false/omitted, AI flyer logo/footer compliance assets stay off. */
     allowTenantAiFlyerComplianceAssets: parseAllowTenantAiFlyerComplianceAssets(
       registryDoc?.allowTenantAiFlyerComplianceAssets
     ),

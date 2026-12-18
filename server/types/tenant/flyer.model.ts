@@ -32,7 +32,7 @@ export interface FlyerDoc {
   aeCurrentRevision?: number | null
   /** `upload` (default) or `ai`. */
   source?: 'upload' | 'ai'
-  /** Where the fixed brand logo was stamped (AI flyers with compliance assets); null otherwise. */
+  /** Where the brand logo was stamped (AI flyers with compliance assets); null otherwise. */
   aiLogoPosition?: AiFlyerLogoPosition | null
   /** Soft-delete timestamp; null = active. */
   deletedAt?: Date | null

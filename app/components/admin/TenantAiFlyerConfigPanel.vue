@@ -199,7 +199,7 @@ async function onSave() {
         <p class="mt-1 text-xs text-slate-500">
           Injected on every AI create for this tenant only. Set brand name, logo (upload or link), fonts, and hex colors.
           Compliance footer appears when
-          <span class="font-medium text-slate-700">Fixed AI flyer logo and footer</span>
+          <span class="font-medium text-slate-700">AI flyer logo and footer</span>
           is enabled under Permissions.
         </p>
       </div>

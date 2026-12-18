@@ -15,12 +15,15 @@ import {
   buildAiFlyerComplianceStampLayout,
   type AiFlyerComplianceReservedZones
 } from '~~/shared/utils/aiFlyerComplianceStampLayout'
+import { hasAiFlyerComplianceFooterContent } from '~~/shared/utils/aiFlyerComplianceFooterRow'
 import type { AiFlyerBrandGuidelines } from '~~/shared/utils/parseAiFlyerBrandGuidelines'
 import { resolveAiFlyerLogoPosition } from '~~/shared/utils/parseAiFlyerLogoPositionFromPrompt'
+import { ensureAiFlyerFooterFontFiles } from './aiFlyerFooterFont'
 import type { AiFlyerGeneratedImage, AiFlyerReferenceImage } from './aiFlyerGenerateTypes'
 import { resolveAiFlyerBrandLogoReferenceForGenerate } from './resolveAiFlyerBrandLogoReference'
 import {
   coverAiFlyerStampedLogo,
+  layoutAiFlyerComplianceStampFooterRow,
   prepareAiFlyerComplianceStampAssets,
   stampAiFlyerComplianceAssets,
   type AiFlyerComplianceStampAssets
@@ -41,8 +44,8 @@ export type AiFlyerComplianceStampPlan = {
 
 /**
  * Flag off: attach the logo as an AI reference, unchanged from before the flag existed.
- * Flag on: require logo + footer, keep them away from the AI, and stamp the
- * exact uploads onto the generated image. The logo goes where the prompt asks
+ * Flag on: require the logo and a footer (image, label, or NMLS), keep them away
+ * from the AI, and stamp the exact logo and footer row onto the generated image. The logo goes where the prompt asks
  * (e.g. "logo on the right"), else where this flyer had it, else top-left.
  */
 export async function resolveAiFlyerComplianceStampPlan(input: {
@@ -62,30 +65,34 @@ export async function resolveAiFlyerComplianceStampPlan(input: {
     }
   }
 
-  if (!input.guidelines.logo || !input.guidelines.footer) {
+  const footer = input.guidelines.footer
+  if (!input.guidelines.logo || !hasAiFlyerComplianceFooterContent(footer)) {
     throw createError({ statusCode: 400, message: AI_FLYER_COMPLIANCE_ASSETS_MISSING_MESSAGE })
   }
-  const [logoRef, footerRef] = await Promise.all([
+  const [logoRef, footerImageRef, fontFiles] = await Promise.all([
     resolveAiFlyerBrandLogoReferenceForGenerate(input.guidelines.logo),
-    resolveAiFlyerBrandLogoReferenceForGenerate(input.guidelines.footer)
+    footer.image ? resolveAiFlyerBrandLogoReferenceForGenerate(footer.image) : null,
+    ensureAiFlyerFooterFontFiles()
   ])
-  if (!logoRef || !footerRef) {
+  if (!logoRef || (footer.image && !footerImageRef)) {
     throw createError({ statusCode: 400, message: AI_FLYER_COMPLIANCE_ASSETS_MISSING_MESSAGE })
   }
   const assets: AiFlyerComplianceStampAssets | null = prepareAiFlyerComplianceStampAssets({
     logo: logoRef,
-    footer: footerRef
+    footer: { image: footerImageRef, label: footer.label, nmls: footer.nmls },
+    fontFiles
   })
   if (!assets) {
     throw createError({ statusCode: 400, message: AI_FLYER_COMPLIANCE_ASSETS_FORMAT_MESSAGE })
   }
 
   const logoPosition = resolveAiFlyerLogoPosition(input.prompt ?? '', input.previousLogoPosition)
+  const row = layoutAiFlyerComplianceStampFooterRow(assets, AI_FLYER_STANDARD_WIDTH_PX)
   const reservedZones = aiFlyerComplianceReservedZones(
     buildAiFlyerComplianceStampLayout({
       canvas: { width: AI_FLYER_STANDARD_WIDTH_PX, height: AI_FLYER_STANDARD_HEIGHT_PX },
       logo: assets.logo,
-      footer: assets.footer,
+      footer: { width: row.width, height: row.height },
       logoPosition
     })
   )

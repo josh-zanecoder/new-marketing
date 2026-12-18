@@ -322,9 +322,9 @@ export const TENANT_FEATURE_PERMISSIONS: readonly TenantFeaturePermission[] = [
   {
     key: 'allowTenantAiFlyerComplianceAssets',
     code: 'flyers:ai-compliance-assets',
-    label: 'Fixed AI flyer logo and footer',
+    label: 'AI flyer logo and footer',
     description:
-      'Enables fixed brand logo and compliance footer assets for AI Marketing Flyers so company logo, Equal Housing, NMLS, licenses, and disclaimer stay consistent on every generate. Off by default.',
+      'Enables brand logo and compliance footer assets for AI Marketing Flyers so company logo, Equal Housing, NMLS, licenses, and disclaimer stay consistent on every generate. Off by default.',
     group: 'flyers',
     groupLabel: 'Marketing Flyers',
     patchPath: 'allow-tenant-ai-flyer-compliance-assets'

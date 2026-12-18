@@ -86,7 +86,7 @@ export interface AdminTenantRow {
   allowTenantRetailFlyerContact: boolean
   /** When true, tenant users may edit AI flyer brand guidelines. */
   allowTenantAiFlyerBrandOverride: boolean
-  /** When true, fixed AI flyer logo and compliance footer assets are enabled. */
+  /** When true, AI flyer logo and compliance footer assets are enabled. */
   allowTenantAiFlyerComplianceAssets: boolean
   /** Selected AI flyer provider, or null when unset. */
   aiFlyerProvider: 'openai' | 'anthropic' | 'gemini' | null
@@ -107,7 +107,11 @@ export interface AdminTenantRow {
     complianceWording: string
     referenceFlyerIds: string[]
     logo: { dataUrl?: string; url?: string; fileName: string; mime: string } | null
-    footer: { dataUrl?: string; url?: string; fileName: string; mime: string } | null
+    footer: {
+      image: { dataUrl?: string; url?: string; fileName: string; mime: string } | null
+      label: string
+      nmls: string
+    }
   }
   /** True when any brand guideline field is set. */
   aiFlyerBrandGuidelinesConfigured: boolean

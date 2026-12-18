@@ -1,5 +1,6 @@
 import { fetchErrorMessage } from '~/utils/fetchErrorMessage'
 import { readFlyerFileAsDataUrl } from '~/utils/readFlyerFileAsDataUrl'
+import { removeAiFlyerImageBackground } from '~/utils/removeAiFlyerImageBackground'
 import {
   AI_FLYER_BRAND_COLORS_PRIMARY_MAX,
   AI_FLYER_BRAND_COLORS_SECONDARY_MAX,
@@ -43,8 +44,10 @@ export function useAiFlyerBrandGuidelinesForm(options: {
   const complianceWording = ref('')
   const logo = ref<AiFlyerBrandLogo | null>(null)
   const logoUrlDraft = ref('')
-  const footer = ref<AiFlyerBrandLogo | null>(null)
-  const footerUrlDraft = ref('')
+  const footerImage = ref<AiFlyerBrandLogo | null>(null)
+  const footerImageUrlDraft = ref('')
+  const footerLabel = ref('')
+  const footerNmls = ref('')
 
   const savedGuidelines = computed(() => parseAiFlyerBrandGuidelines(options.saved()))
 
@@ -61,7 +64,7 @@ export function useAiFlyerBrandGuidelinesForm(options: {
       // References are uploaded in Create with AI, not edited here.
       referenceFlyerIds: savedGuidelines.value.referenceFlyerIds,
       logo: logo.value,
-      footer: footer.value
+      footer: { image: footerImage.value, label: footerLabel.value, nmls: footerNmls.value }
     })
   )
 
@@ -79,8 +82,10 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     complianceWording.value = g.complianceWording
     logo.value = g.logo
     logoUrlDraft.value = g.logo?.url?.trim() || ''
-    footer.value = g.footer
-    footerUrlDraft.value = g.footer?.url?.trim() || ''
+    footerImage.value = g.footer.image
+    footerImageUrlDraft.value = g.footer.image?.url?.trim() || ''
+    footerLabel.value = g.footer.label
+    footerNmls.value = g.footer.nmls
   }
 
   function clearLogo() {
@@ -89,13 +94,29 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     options.error.value = ''
   }
 
-  function clearFooter() {
-    footer.value = null
-    footerUrlDraft.value = ''
+  function clearFooterImage() {
+    footerImage.value = null
+    footerImageUrlDraft.value = ''
     options.error.value = ''
   }
 
-  async function pickLogoFile(file: File) {
+  /** Upload re-encoded as PNG with its solid background removed; null when there is none. */
+  async function transparentUpload(dataUrl: string, fileName: string) {
+    const transparentDataUrl = await removeAiFlyerImageBackground(dataUrl)
+    return transparentDataUrl
+      ? parseAiFlyerBrandLogo({
+          dataUrl: transparentDataUrl,
+          fileName: fileName.replace(/\.[^.]+$/, '') + '.png',
+          mime: 'image/png'
+        })
+      : null
+  }
+
+  /**
+   * `transparent`: drop the logo's solid background (only with the
+   * `allowTenantAiFlyerComplianceAssets` flag, where the logo is stamped).
+   */
+  async function pickLogoFile(file: File, pickOptions: { transparent?: boolean } = {}) {
     options.error.value = ''
     const validated = validateAiFlyerBrandLogoFile({
       name: file.name,
@@ -108,7 +129,9 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     }
     try {
       const dataUrl = await readFlyerFileAsDataUrl(file)
-      const parsed = parseAiFlyerBrandLogo({ dataUrl, fileName: file.name, mime: validated.mime })
+      const transparent = pickOptions.transparent ? await transparentUpload(dataUrl, file.name) : null
+      const parsed =
+        transparent ?? parseAiFlyerBrandLogo({ dataUrl, fileName: file.name, mime: validated.mime })
       if (!parsed) {
         options.error.value = AI_FLYER_BRAND_LOGO_INVALID_MESSAGE
         return
@@ -120,7 +143,7 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     }
   }
 
-  async function pickFooterFile(file: File) {
+  async function pickFooterImageFile(file: File) {
     options.error.value = ''
     const validated = validateAiFlyerBrandLogoFile({
       name: file.name,
@@ -138,15 +161,17 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     }
     try {
       const dataUrl = await readFlyerFileAsDataUrl(file)
-      const parsed = parseAiFlyerBrandLogo({ dataUrl, fileName: file.name, mime: validated.mime })
+      const transparent = await transparentUpload(dataUrl, file.name)
+      const parsed =
+        transparent ?? parseAiFlyerBrandLogo({ dataUrl, fileName: file.name, mime: validated.mime })
       if (!parsed) {
         options.error.value = AI_FLYER_BRAND_FOOTER_INVALID_MESSAGE
         return
       }
-      footer.value = parsed
-      footerUrlDraft.value = ''
+      footerImage.value = parsed
+      footerImageUrlDraft.value = ''
     } catch (e) {
-      options.error.value = fetchErrorMessage(e, 'Could not read compliance footer')
+      options.error.value = fetchErrorMessage(e, 'Could not read footer image')
     }
   }
 
@@ -162,16 +187,16 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     logoUrlDraft.value = parsed.url || url
   }
 
-  function applyFooterUrl() {
+  function applyFooterImageUrl() {
     options.error.value = ''
-    const url = footerUrlDraft.value.trim()
+    const url = footerImageUrlDraft.value.trim()
     const parsed = isAllowedAiFlyerBrandLogoHttpUrl(url) ? parseAiFlyerBrandLogo({ url }) : null
     if (!parsed) {
       options.error.value = AI_FLYER_BRAND_FOOTER_URL_INVALID_MESSAGE
       return
     }
-    footer.value = parsed
-    footerUrlDraft.value = parsed.url || url
+    footerImage.value = parsed
+    footerImageUrlDraft.value = parsed.url || url
   }
 
   watch(savedGuidelines, syncFromSaved, { immediate: true, deep: true })
@@ -185,17 +210,19 @@ export function useAiFlyerBrandGuidelinesForm(options: {
     complianceWording,
     logo,
     logoUrlDraft,
-    footer,
-    footerUrlDraft,
+    footerImage,
+    footerImageUrlDraft,
+    footerLabel,
+    footerNmls,
     draftGuidelines,
     isDirty,
     syncFromSaved,
     pickLogoFile,
     applyLogoUrl,
     clearLogo,
-    pickFooterFile,
-    applyFooterUrl,
-    clearFooter,
+    pickFooterImageFile,
+    applyFooterImageUrl,
+    clearFooterImage,
     addFont: () => {
       fonts.value = addAiFlyerBrandListItem(fonts.value, AI_FLYER_BRAND_FONTS_MAX)
     },

@@ -26,7 +26,7 @@ describe('aiFlyerBrandGuidelines', () => {
     expect(AI_FLYER_BRAND_LOGO_MAX_BYTES).toBe(2 * 1024 * 1024)
     expect(AI_FLYER_BRAND_LOGO_URL_APPLY_LABEL).toBe('Use link')
     expect(AI_FLYER_BRAND_FOOTER_LABEL).toBe('Compliance footer')
-    expect(AI_FLYER_BRAND_FOOTER_UPLOAD_LABEL).toBe('Upload footer')
+    expect(AI_FLYER_BRAND_FOOTER_UPLOAD_LABEL).toBe('Upload image')
     expect(AI_FLYER_BRAND_FOOTER_MAX_BYTES).toBe(AI_FLYER_BRAND_LOGO_MAX_BYTES)
   })
 })

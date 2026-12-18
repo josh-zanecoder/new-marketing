@@ -163,7 +163,7 @@ export function useDefaultCampaignSender() {
     'nmk-tenant-me-allow-ai-flyer-brand-override',
     () => false
   )
-  /** Superadmin gate; false keeps fixed AI flyer logo/footer compliance assets off. */
+  /** Superadmin gate; false keeps AI flyer logo/footer compliance assets off. */
   const allowTenantAiFlyerComplianceAssets = useState(
     'nmk-tenant-me-allow-ai-flyer-compliance-assets',
     () => false
