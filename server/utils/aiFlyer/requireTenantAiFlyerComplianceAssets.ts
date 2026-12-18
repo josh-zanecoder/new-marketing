@@ -5,7 +5,7 @@ import { parseAllowTenantAiFlyerComplianceAssets } from '~~/shared/allowTenantAi
 import { AI_FLYER_COMPLIANCE_ASSETS_DISABLED_MESSAGE } from '~~/shared/constants/aiFlyerComplianceAssetsCopy'
 
 /**
- * Gate for fixed AI flyer logo/footer compliance assets:
+ * Gate for AI flyer logo/footer compliance assets:
  * AI flyers ON + superadmin `allowTenantAiFlyerComplianceAssets` ON.
  */
 export async function requireTenantAiFlyerComplianceAssets(

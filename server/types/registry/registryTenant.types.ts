@@ -100,7 +100,7 @@ export interface RegistryTenantDoc {
   /** When true, tenant users (with marketing:flyers:ai-config) may edit AI flyer brand guidelines. */
   allowTenantAiFlyerBrandOverride?: unknown
   /**
-   * When true, tenant may use fixed AI flyer brand logo and compliance footer assets.
+   * When true, tenant may use AI flyer brand logo and compliance footer assets.
    * Missing/false → feature stays off.
    */
   allowTenantAiFlyerComplianceAssets?: unknown
@@ -336,7 +336,7 @@ export interface TenantAdminRow {
   /** When true, tenant users may edit AI flyer brand guidelines (not provider / model / key). */
   allowTenantAiFlyerBrandOverride: boolean
   /**
-   * When true, fixed AI flyer logo and compliance footer assets are enabled.
+   * When true, AI flyer logo and compliance footer assets are enabled.
    * Default false.
    */
   allowTenantAiFlyerComplianceAssets: boolean
@@ -365,11 +365,15 @@ export interface TenantAdminRow {
       url?: string
     } | null
     footer: {
-      fileName: string
-      mime: string
-      dataUrl?: string
-      url?: string
-    } | null
+      image: {
+        fileName: string
+        mime: string
+        dataUrl?: string
+        url?: string
+      } | null
+      label: string
+      nmls: string
+    }
   }
   /** True when any brand guideline field is set. */
   aiFlyerBrandGuidelinesConfigured: boolean

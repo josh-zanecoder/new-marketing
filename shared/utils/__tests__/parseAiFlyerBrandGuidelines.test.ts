@@ -33,7 +33,7 @@ describe('parseAiFlyerBrandGuidelines', () => {
     expect(parsed.complianceWording).toBe('Equal Housing Lender')
     expect(parsed.referenceFlyerIds).toEqual(['abc', 'def'])
     expect(parsed.logo).toBeNull()
-    expect(parsed.footer).toBeNull()
+    expect(parsed.footer).toEqual({ image: null, label: '', nmls: '' })
     expect(isAiFlyerBrandGuidelinesConfigured(parsed)).toBe(true)
   })
 
@@ -56,7 +56,7 @@ describe('parseAiFlyerBrandGuidelines', () => {
       logo: { dataUrl, fileName: 'logo.png', mime: 'image/png' }
     })
     expect(parsed.logo?.fileName).toBe('logo.png')
-    expect(parsed.footer).toBeNull()
+    expect(parsed.footer.image).toBeNull()
     expect(isAiFlyerBrandGuidelinesConfigured(parsed)).toBe(true)
 
     const fromUrl = parseAiFlyerBrandGuidelines({
@@ -65,11 +65,35 @@ describe('parseAiFlyerBrandGuidelines', () => {
     expect(fromUrl.logo?.url).toContain('cdn.example.com')
     expect(isAiFlyerBrandGuidelinesConfigured(fromUrl)).toBe(true)
 
-    const footerOnly = parseAiFlyerBrandGuidelines({
-      footer: { dataUrl, fileName: 'footer.png', mime: 'image/png' }
+    const footerImageOnly = parseAiFlyerBrandGuidelines({
+      footer: { image: { dataUrl, fileName: 'eho.png', mime: 'image/png' } }
     })
-    expect(footerOnly.footer?.fileName).toBe('footer.png')
-    expect(isAiFlyerBrandGuidelinesConfigured(footerOnly)).toBe(true)
+    expect(footerImageOnly.footer.image?.fileName).toBe('eho.png')
+    expect(isAiFlyerBrandGuidelinesConfigured(footerImageOnly)).toBe(true)
+
+    const footerNmlsOnly = parseAiFlyerBrandGuidelines({ footer: { nmls: 'NMLS# 1' } })
+    expect(isAiFlyerBrandGuidelinesConfigured(footerNmlsOnly)).toBe(true)
+  })
+
+  it('parses the three footer parts and cleans NMLS lines', () => {
+    const parsed = parseAiFlyerBrandGuidelines({
+      footer: {
+        label: '  Equal Housing Lender.\r\nNot a commitment to lend.  ',
+        nmls: ' Corporate NMLS#: 68434 \n\n  AZ   License#: BK-0945946\n'
+      }
+    })
+    expect(parsed.footer).toEqual({
+      image: null,
+      label: 'Equal Housing Lender.\nNot a commitment to lend.',
+      nmls: 'Corporate NMLS#: 68434\nAZ License#: BK-0945946'
+    })
+  })
+
+  it('ignores the old single-image footer strip', () => {
+    const parsed = parseAiFlyerBrandGuidelines({
+      footer: { dataUrl: 'data:image/png;base64,AAAA', fileName: 'footer.png', mime: 'image/png' }
+    })
+    expect(parsed.footer).toEqual({ image: null, label: '', nmls: '' })
   })
 
   it('splits admin list input by newline or comma', () => {

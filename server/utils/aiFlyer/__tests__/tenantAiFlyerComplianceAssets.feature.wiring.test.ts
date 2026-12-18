@@ -42,9 +42,12 @@ describe('AI flyer compliance logo/footer feature wiring', () => {
     }
   })
 
-  it('shows footer upload only when the compliance-assets flag is on', () => {
+  it('shows footer fields only when the compliance-assets flag is on', () => {
     expect(read('app/components/admin/AiFlyerBrandGuidelinesFields.vue')).toContain(
       'showComplianceAssets'
+    )
+    expect(read('app/components/admin/AiFlyerBrandGuidelinesFields.vue')).toContain(
+      '<AdminAiFlyerComplianceFooterFields\n      v-if="showComplianceAssets"'
     )
     expect(read('app/components/admin/TenantAiFlyerConfigPanel.vue')).toContain(
       'show-compliance-assets'
@@ -60,6 +63,21 @@ describe('AI flyer compliance logo/footer feature wiring', () => {
   it('stores footer on brand guidelines parse/save draft', () => {
     expect(read('shared/utils/parseAiFlyerBrandGuidelines.ts')).toContain('footer:')
     expect(read('app/composables/useAiFlyerBrandGuidelinesForm.ts')).toContain('footer')
-    expect(read('app/composables/useAiFlyerBrandGuidelinesForm.ts')).toContain('pickFooterFile')
+    const form = read('app/composables/useAiFlyerBrandGuidelinesForm.ts')
+    expect(form).toContain('pickFooterImageFile')
+    expect(form).toContain(
+      'footer: { image: footerImage.value, label: footerLabel.value, nmls: footerNmls.value }'
+    )
+  })
+
+  it('admin preview and server stamp share one footer row layout', () => {
+    for (const path of [
+      'app/components/admin/AiFlyerComplianceFooterFields.vue',
+      'server/utils/aiFlyer/stampAiFlyerComplianceAssets.ts'
+    ]) {
+      const code = read(path)
+      expect(code).toContain('layoutAiFlyerComplianceFooterRow')
+      expect(code).toContain('aiFlyerComplianceFooterRowSvg(')
+    }
   })
 })

@@ -1,17 +1,6 @@
 <script setup lang="ts">
 import { ImageIcon, Link2, Trash2, Upload } from 'lucide-vue-next'
 import {
-  AI_FLYER_BRAND_FOOTER_ACCEPT,
-  AI_FLYER_BRAND_FOOTER_CLEAR_LABEL,
-  AI_FLYER_BRAND_FOOTER_EMPTY_LABEL,
-  AI_FLYER_BRAND_FOOTER_HELP,
-  AI_FLYER_BRAND_FOOTER_LABEL,
-  AI_FLYER_BRAND_FOOTER_REPLACE_LABEL,
-  AI_FLYER_BRAND_FOOTER_UPLOAD_LABEL,
-  AI_FLYER_BRAND_FOOTER_URL_APPLY_LABEL,
-  AI_FLYER_BRAND_FOOTER_URL_LABEL,
-  AI_FLYER_BRAND_FOOTER_URL_MAX_LENGTH,
-  AI_FLYER_BRAND_FOOTER_URL_PLACEHOLDER,
   AI_FLYER_BRAND_LOGO_ACCEPT,
   AI_FLYER_BRAND_LOGO_CLEAR_LABEL,
   AI_FLYER_BRAND_LOGO_HELP,
@@ -31,12 +20,10 @@ const props = withDefaults(
     logo: AiFlyerBrandLogo | null
     logoUrlDraft: string
     disabled?: boolean
-    /** `logo` (default) or compliance `footer` strip. */
-    variant?: 'logo' | 'footer'
-    /** Unique id for the URL input when two fields are on one form. */
+    /** Unique id for the URL input when two forms are on one page. */
     urlInputId?: string
   }>(),
-  { variant: 'logo', urlInputId: 'ai-flyer-brand-logo-url' }
+  { urlInputId: 'ai-flyer-brand-logo-url' }
 )
 
 const emit = defineEmits<{
@@ -48,37 +35,6 @@ const emit = defineEmits<{
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const previewSrc = computed(() => aiFlyerBrandLogoPreviewSrc(props.logo))
-const isFooter = computed(() => props.variant === 'footer')
-
-const copy = computed(() =>
-  isFooter.value
-    ? {
-        label: AI_FLYER_BRAND_FOOTER_LABEL,
-        help: AI_FLYER_BRAND_FOOTER_HELP,
-        upload: AI_FLYER_BRAND_FOOTER_UPLOAD_LABEL,
-        replace: AI_FLYER_BRAND_FOOTER_REPLACE_LABEL,
-        clear: AI_FLYER_BRAND_FOOTER_CLEAR_LABEL,
-        empty: AI_FLYER_BRAND_FOOTER_EMPTY_LABEL,
-        urlLabel: AI_FLYER_BRAND_FOOTER_URL_LABEL,
-        urlPlaceholder: AI_FLYER_BRAND_FOOTER_URL_PLACEHOLDER,
-        urlApply: AI_FLYER_BRAND_FOOTER_URL_APPLY_LABEL,
-        urlMax: AI_FLYER_BRAND_FOOTER_URL_MAX_LENGTH,
-        accept: AI_FLYER_BRAND_FOOTER_ACCEPT
-      }
-    : {
-        label: AI_FLYER_BRAND_LOGO_LABEL,
-        help: AI_FLYER_BRAND_LOGO_HELP,
-        upload: AI_FLYER_BRAND_LOGO_UPLOAD_LABEL,
-        replace: AI_FLYER_BRAND_LOGO_REPLACE_LABEL,
-        clear: AI_FLYER_BRAND_LOGO_CLEAR_LABEL,
-        empty: 'No logo set yet',
-        urlLabel: AI_FLYER_BRAND_LOGO_URL_LABEL,
-        urlPlaceholder: AI_FLYER_BRAND_LOGO_URL_PLACEHOLDER,
-        urlApply: AI_FLYER_BRAND_LOGO_URL_APPLY_LABEL,
-        urlMax: AI_FLYER_BRAND_LOGO_URL_MAX_LENGTH,
-        accept: AI_FLYER_BRAND_LOGO_ACCEPT
-      }
-)
 
 function openPicker() {
   if (props.disabled) return
@@ -96,10 +52,10 @@ function onFileChange(event: Event) {
 <template>
   <div>
     <p class="text-xs font-medium text-slate-700">
-      {{ copy.label }}
+      {{ AI_FLYER_BRAND_LOGO_LABEL }}
     </p>
     <p class="mt-0.5 text-xs text-slate-500">
-      {{ copy.help }}
+      {{ AI_FLYER_BRAND_LOGO_HELP }}
     </p>
 
     <div
@@ -107,12 +63,11 @@ function onFileChange(event: Event) {
     >
       <div
         class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white"
-        :class="isFooter ? 'sm:h-16 sm:w-40' : ''"
       >
         <img
           v-if="previewSrc"
           :src="previewSrc"
-          :alt="logo?.fileName || copy.label"
+          :alt="logo?.fileName || AI_FLYER_BRAND_LOGO_LABEL"
           class="h-full w-full object-contain p-1.5"
           referrerpolicy="no-referrer"
         >
@@ -135,7 +90,7 @@ function onFileChange(event: Event) {
           v-else
           class="text-sm text-slate-500"
         >
-          {{ copy.empty }}
+          No logo set yet
         </p>
         <div class="flex flex-wrap gap-2">
           <button
@@ -145,7 +100,7 @@ function onFileChange(event: Event) {
             @click="openPicker"
           >
             <Upload class="h-3.5 w-3.5" aria-hidden="true" />
-            {{ logo ? copy.replace : copy.upload }}
+            {{ logo ? AI_FLYER_BRAND_LOGO_REPLACE_LABEL : AI_FLYER_BRAND_LOGO_UPLOAD_LABEL }}
           </button>
           <button
             v-if="logo"
@@ -155,7 +110,7 @@ function onFileChange(event: Event) {
             @click="emit('clear')"
           >
             <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-            {{ copy.clear }}
+            {{ AI_FLYER_BRAND_LOGO_CLEAR_LABEL }}
           </button>
         </div>
       </div>
@@ -163,7 +118,7 @@ function onFileChange(event: Event) {
 
     <div class="mt-3 space-y-1.5">
       <label class="block text-xs font-medium text-slate-700" :for="urlInputId">
-        {{ copy.urlLabel }}
+        {{ AI_FLYER_BRAND_LOGO_URL_LABEL }}
       </label>
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
@@ -172,8 +127,8 @@ function onFileChange(event: Event) {
           type="url"
           inputmode="url"
           autocomplete="off"
-          :maxlength="copy.urlMax"
-          :placeholder="copy.urlPlaceholder"
+          :maxlength="AI_FLYER_BRAND_LOGO_URL_MAX_LENGTH"
+          :placeholder="AI_FLYER_BRAND_LOGO_URL_PLACEHOLDER"
           class="w-full min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-[3px] focus:ring-primary-500/20 disabled:opacity-60"
           :disabled="disabled"
           @input="emit('update:logoUrlDraft', ($event.target as HTMLInputElement).value)"
@@ -186,7 +141,7 @@ function onFileChange(event: Event) {
           @click="emit('applyUrl')"
         >
           <Link2 class="h-3.5 w-3.5" aria-hidden="true" />
-          {{ copy.urlApply }}
+          {{ AI_FLYER_BRAND_LOGO_URL_APPLY_LABEL }}
         </button>
       </div>
     </div>
@@ -195,7 +150,7 @@ function onFileChange(event: Event) {
       ref="fileInputRef"
       type="file"
       class="sr-only"
-      :accept="copy.accept"
+      :accept="AI_FLYER_BRAND_LOGO_ACCEPT"
       :disabled="disabled"
       @change="onFileChange"
     >

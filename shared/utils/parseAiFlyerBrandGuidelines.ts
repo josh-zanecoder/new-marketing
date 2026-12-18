@@ -10,12 +10,18 @@ import {
   AI_FLYER_BRAND_REFERENCE_FLYER_IDS_MAX,
   AI_FLYER_BRAND_REFERENCE_FLYER_ID_MAX_LENGTH
 } from '../constants/aiFlyerBrandGuidelines'
+import { hasAiFlyerComplianceFooterContent } from './aiFlyerComplianceFooterRow'
 import {
   parseAiFlyerBrandLogo,
   type AiFlyerBrandLogo
 } from './parseAiFlyerBrandLogo'
+import {
+  emptyAiFlyerComplianceFooter,
+  parseAiFlyerComplianceFooter,
+  type AiFlyerComplianceFooter
+} from './parseAiFlyerComplianceFooter'
 
-export type { AiFlyerBrandLogo }
+export type { AiFlyerBrandLogo, AiFlyerComplianceFooter }
 
 export type AiFlyerBrandGuidelines = {
   /** Company / brand title used on AI flyers. */
@@ -31,10 +37,10 @@ export type AiFlyerBrandGuidelines = {
   /** First-class brand logo; attached on every AI generate when set. */
   logo: AiFlyerBrandLogo | null
   /**
-   * Compliance footer strip (Equal Housing + disclaimer + licenses).
-   * Attached on generate when the compliance-assets tenant flag is on.
+   * Compliance footer row (image left, label middle, NMLS right).
+   * Stamped on generate when the compliance-assets tenant flag is on.
    */
-  footer: AiFlyerBrandLogo | null
+  footer: AiFlyerComplianceFooter
 }
 
 export function emptyAiFlyerBrandGuidelines(): AiFlyerBrandGuidelines {
@@ -46,7 +52,7 @@ export function emptyAiFlyerBrandGuidelines(): AiFlyerBrandGuidelines {
     complianceWording: '',
     referenceFlyerIds: [],
     logo: null,
-    footer: null
+    footer: emptyAiFlyerComplianceFooter()
   }
 }
 
@@ -133,7 +139,7 @@ export function parseAiFlyerBrandGuidelines(raw: unknown): AiFlyerBrandGuideline
       AI_FLYER_BRAND_REFERENCE_FLYER_ID_MAX_LENGTH
     ),
     logo: parseAiFlyerBrandLogo(obj.logo),
-    footer: parseAiFlyerBrandLogo(obj.footer)
+    footer: parseAiFlyerComplianceFooter(obj.footer)
   }
 }
 
@@ -150,7 +156,7 @@ export function isAiFlyerBrandGuidelinesConfigured(
     Boolean(guidelines.complianceWording) ||
     guidelines.referenceFlyerIds.length > 0 ||
     Boolean(guidelines.logo) ||
-    Boolean(guidelines.footer)
+    hasAiFlyerComplianceFooterContent(guidelines.footer)
   )
 }
 

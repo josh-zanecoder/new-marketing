@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildAiFlyerBrandPromptSection } from '../buildAiFlyerBrandPromptSection'
+import {
+  buildAiFlyerBrandPromptSection,
+  buildAiFlyerReservedZonesPromptLines
+} from '../buildAiFlyerBrandPromptSection'
 import { emptyAiFlyerBrandGuidelines } from '../parseAiFlyerBrandGuidelines'
 
 describe('buildAiFlyerBrandPromptSection', () => {
@@ -22,10 +25,14 @@ describe('buildAiFlyerBrandPromptSection', () => {
         mime: 'image/png'
       },
       footer: {
-        dataUrl:
-          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-        fileName: 'sistar-footer.png',
-        mime: 'image/png'
+        image: {
+          dataUrl:
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          fileName: 'equal-housing.png',
+          mime: 'image/png'
+        },
+        label: 'Equal Housing Lender',
+        nmls: 'Corporate NMLS#: 68434'
       }
     })
     expect(section).toContain('Sistar Mortgage')
@@ -49,7 +56,11 @@ describe('buildAiFlyerBrandPromptSection', () => {
         brandName: 'Sistar Mortgage',
         complianceWording: 'Corporate NMLS#: 68434',
         logo: { dataUrl: 'data:image/png;base64,AAAA', fileName: 'logo.png', mime: 'image/png' },
-        footer: { dataUrl: 'data:image/png;base64,AAAA', fileName: 'footer.png', mime: 'image/png' }
+        footer: {
+          image: { dataUrl: 'data:image/png;base64,AAAA', fileName: 'eho.png', mime: 'image/png' },
+          label: 'Equal Housing Lender',
+          nmls: 'Corporate NMLS#: 68434'
+        }
       },
       {
         logoArea: { label: 'top-left corner', leftPct: 1, rightPct: 47, topPct: 1, bottomPct: 18 },
@@ -61,6 +72,15 @@ describe('buildAiFlyerBrandPromptSection', () => {
     expect(section).not.toContain('Brand logo: use the attached')
     expect(section).not.toContain('Mandatory compliance wording')
     expect(section).not.toContain('NMLS#: 68434')
+  })
+
+  it('tells the AI to keep the headline out of the logo area', () => {
+    const section = buildAiFlyerReservedZonesPromptLines({
+      logoArea: { label: 'top-left corner', leftPct: 0, rightPct: 49, topPct: 0, bottomPct: 20 },
+      footerHeightPct: 9
+    }).join('\n')
+    expect(section).toContain('Nothing may enter, touch, or sit behind this rectangle')
+    expect(section).toContain('Start the headline and every other element in this column below 20% of the height.')
   })
 })
 

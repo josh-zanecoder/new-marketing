@@ -7,9 +7,15 @@ export function buildAiFlyerReservedZonesPromptLines(
   zones: AiFlyerComplianceReservedZones
 ): string[] {
   const area = zones.logoArea
+  const clearOfLogo =
+    area.topPct === 0
+      ? ` Start the headline and every other element in this column below ${area.bottomPct}% of the height.`
+      : area.bottomPct === 100
+        ? ` End every element in this column above ${area.topPct}% of the height.`
+        : ''
   return [
     'Reserved areas (required — the official logo and compliance footer are placed there automatically after generation):',
-    `- LOGO AREA (${area.label}): leave the rectangle from ${area.leftPct}% to ${area.rightPct}% of the width and ${area.topPct}% to ${area.bottomPct}% of the height free of text, logos, and important imagery. Keep it a plain, light, solid background that continues the flyer's design (no photo, pattern, or busy gradient there). Any logo placement in the request is already handled by this area; design the rest of the layout around it.`,
+    `- LOGO AREA (${area.label}): leave the rectangle from ${area.leftPct}% to ${area.rightPct}% of the width and ${area.topPct}% to ${area.bottomPct}% of the height completely empty. Keep it a plain, light, solid background that continues the flyer's design (no photo, pattern, or busy gradient there). Nothing may enter, touch, or sit behind this rectangle — not the headline, not oversized, cropped, or partly hidden words, not the brand name, not shapes or icons.${clearOfLogo} Any logo placement in the request is already handled by this area; design the rest of the layout around it.`,
     `- BOTTOM FOOTER AREA: leave the bottom ${zones.footerHeightPct}% of the height across the full width free of text, logos, icons, and important imagery. Keep it a plain, light, solid background that continues the flyer's design (no photo, pattern, or busy gradient there). Run the main design right down to the top of this area with no extra empty margin, spacer, or divider above it.`,
     '- Do not draw any company logo, logo mark, wordmark, tagline lockup, Equal Housing logo, NMLS number, state license, disclaimer, or watermark anywhere on the flyer.'
   ]

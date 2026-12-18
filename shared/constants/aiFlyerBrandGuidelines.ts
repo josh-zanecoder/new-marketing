@@ -52,25 +52,48 @@ export const AI_FLYER_BRAND_LOGO_URL_INVALID_MESSAGE =
 export const AI_FLYER_BRAND_LOGO_URL_FETCH_FAILED_MESSAGE =
   'Could not download the brand logo from that link.'
 
-/** Compliance footer strip (Equal Housing + disclaimer + licenses). Same image limits as logo. */
+/**
+ * Compliance footer: one row stamped at the bottom of every AI flyer —
+ * image (left, e.g. Equal Housing), label / disclaimer (middle), NMLS info (right).
+ */
 export const AI_FLYER_BRAND_FOOTER_LABEL = 'Compliance footer'
 export const AI_FLYER_BRAND_FOOTER_HELP =
-  'Upload the full footer strip (Equal Housing, disclaimer, NMLS / licenses) as PNG, JPEG, GIF, or SVG. Placed exactly on every AI flyer when Fixed AI flyer logo and footer is enabled.'
-export const AI_FLYER_BRAND_FOOTER_UPLOAD_LABEL = 'Upload footer'
-export const AI_FLYER_BRAND_FOOTER_REPLACE_LABEL = 'Replace footer'
-export const AI_FLYER_BRAND_FOOTER_CLEAR_LABEL = 'Remove footer'
-export const AI_FLYER_BRAND_FOOTER_URL_LABEL = 'Or paste footer image link'
-export const AI_FLYER_BRAND_FOOTER_URL_PLACEHOLDER = 'https://…/footer.png'
+  'Stamped as one row at the bottom of every AI flyer when AI flyer logo and footer is enabled: image on the left, label in the middle, NMLS info on the right.'
+export const AI_FLYER_BRAND_FOOTER_TEXT_MAX_LENGTH = 800
+export const AI_FLYER_BRAND_FOOTER_NMLS_MAX_LENGTH = 400
+
+export const AI_FLYER_BRAND_FOOTER_IMAGE_LABEL = 'Left — image'
+export const AI_FLYER_BRAND_FOOTER_IMAGE_HELP = 'e.g. Equal Housing Lender logo.'
+export const AI_FLYER_BRAND_FOOTER_UPLOAD_LABEL = 'Upload image'
+export const AI_FLYER_BRAND_FOOTER_REPLACE_LABEL = 'Replace'
+export const AI_FLYER_BRAND_FOOTER_CLEAR_LABEL = 'Remove'
+export const AI_FLYER_BRAND_FOOTER_URL_LABEL = 'Or paste image link'
+export const AI_FLYER_BRAND_FOOTER_URL_PLACEHOLDER = 'https://…/equal-housing.png'
 export const AI_FLYER_BRAND_FOOTER_URL_APPLY_LABEL = 'Use link'
-export const AI_FLYER_BRAND_FOOTER_EMPTY_LABEL = 'No footer set yet'
+export const AI_FLYER_BRAND_FOOTER_EMPTY_LABEL = 'No image set yet'
+
+export const AI_FLYER_BRAND_FOOTER_TEXT_LABEL = 'Middle — label'
+export const AI_FLYER_BRAND_FOOTER_TEXT_HELP = 'Disclaimer or description. Wraps to fit the row.'
+export const AI_FLYER_BRAND_FOOTER_TEXT_PLACEHOLDER =
+  'e.g. Sistar Mortgage is an Equal Housing Lender. Not a commitment to lend. Terms subject to change.'
+
+export const AI_FLYER_BRAND_FOOTER_NMLS_LABEL = 'Right — NMLS info'
+export const AI_FLYER_BRAND_FOOTER_NMLS_HELP = 'One per line, up to 6 lines.'
+export const AI_FLYER_BRAND_FOOTER_NMLS_PLACEHOLDER =
+  'Corporate NMLS#: 68434\nAZ License#: BK-0945946\nCA License#: 603F241'
+
+export const AI_FLYER_BRAND_FOOTER_PREVIEW_LABEL = 'Footer preview'
+export const AI_FLYER_BRAND_FOOTER_PREVIEW_HELP =
+  'Same layout as stamped on the flyer. Text size adjusts to keep one row; text turns white on dark flyers.'
+export const AI_FLYER_BRAND_FOOTER_PREVIEW_EMPTY = 'Add an image, label, or NMLS info to see the footer.'
 export const AI_FLYER_BRAND_FOOTER_INVALID_MESSAGE =
-  'Compliance footer must be an image (PNG, JPEG, GIF, or WebP).'
+  'Footer image must be an image (PNG, JPEG, GIF, or WebP).'
 export const AI_FLYER_BRAND_FOOTER_TOO_LARGE_MESSAGE =
-  'Compliance footer must be 2MB or smaller.'
+  'Footer image must be 2MB or smaller.'
 export const AI_FLYER_BRAND_FOOTER_URL_INVALID_MESSAGE =
-  'Compliance footer link must be a public https image URL.'
+  'Footer image link must be a public https image URL.'
 export const AI_FLYER_BRAND_FOOTER_URL_FETCH_FAILED_MESSAGE =
-  'Could not download the compliance footer from that link.'
+  'Could not download the footer image from that link.'
 /** Reuse logo accept / size limits for the footer image. */
 export const AI_FLYER_BRAND_FOOTER_ACCEPT = AI_FLYER_BRAND_LOGO_ACCEPT
 export const AI_FLYER_BRAND_FOOTER_MAX_BYTES = AI_FLYER_BRAND_LOGO_MAX_BYTES

@@ -34,11 +34,18 @@ export const AI_FLYER_STAMP_LOGO_MAX_WIDTH_RATIO = 0.42
 export const AI_FLYER_STAMP_LOGO_MAX_HEIGHT_RATIO = 0.11
 export const AI_FLYER_STAMP_LOGO_MARGIN_RATIO = 0.035
 export const AI_FLYER_STAMP_LOGO_PLATE_PAD_RATIO = 0.015
+/** Extra empty margin (percent of the canvas) the AI must keep around the logo card. */
+export const AI_FLYER_STAMP_LOGO_RESERVED_BUFFER_PCT = 4
 export const AI_FLYER_STAMP_FOOTER_MAX_HEIGHT_RATIO = 0.22
 export const AI_FLYER_STAMP_FOOTER_PAD_X_RATIO = 0.018
 /** Fixed padding (px) above and below the footer inside its band. */
 export const AI_FLYER_STAMP_FOOTER_PAD_TOP_PX = 16
 export const AI_FLYER_STAMP_FOOTER_PAD_BOTTOM_PX = 16
+
+/** Width of the footer row on a flyer `canvasWidth` wide (side padding excluded). */
+export function aiFlyerComplianceFooterRowWidth(canvasWidth: number): number {
+  return canvasWidth - Math.round(canvasWidth * AI_FLYER_STAMP_FOOTER_PAD_X_RATIO) * 2
+}
 
 function fitInside(source: AiFlyerStampSize, maxWidth: number, maxHeight: number) {
   const scale = Math.min(maxWidth / source.width, maxHeight / source.height)
@@ -61,7 +68,7 @@ function assertPositiveSize(size: AiFlyerStampSize, label: string) {
 
 /**
  * Placement for the uploaded logo (card at `logoPosition`, default top-left)
- * and compliance footer (full-width bottom band). Assets keep their aspect ratio.
+ * and compliance footer row (full-width bottom band). Both keep their aspect ratio.
  */
 export function buildAiFlyerComplianceStampLayout(input: {
   canvas: AiFlyerStampSize
@@ -75,12 +82,11 @@ export function buildAiFlyerComplianceStampLayout(input: {
   const { width: W, height: H } = input.canvas
   const logoPosition = input.logoPosition ?? AI_FLYER_LOGO_POSITION_DEFAULT
 
-  const padX = Math.round(W * AI_FLYER_STAMP_FOOTER_PAD_X_RATIO)
   const padTop = AI_FLYER_STAMP_FOOTER_PAD_TOP_PX
   const padBottom = AI_FLYER_STAMP_FOOTER_PAD_BOTTOM_PX
   const footerSize = fitInside(
     input.footer,
-    W - padX * 2,
+    aiFlyerComplianceFooterRowWidth(W),
     H * AI_FLYER_STAMP_FOOTER_MAX_HEIGHT_RATIO - padTop - padBottom
   )
   const bandHeight = footerSize.height + padTop + padBottom
@@ -133,8 +139,9 @@ export function aiFlyerComplianceReservedZones(
 ): AiFlyerComplianceReservedZones {
   const { width: W, height: H } = layout.canvas
   const plate = layout.logoPlate
-  const startPct = (value: number, total: number) => Math.max(0, Math.floor((value / total) * 100) - 2)
-  const endPct = (value: number, total: number) => Math.min(100, Math.ceil((value / total) * 100) + 2)
+  const buffer = AI_FLYER_STAMP_LOGO_RESERVED_BUFFER_PCT
+  const startPct = (value: number, total: number) => Math.max(0, Math.floor((value / total) * 100) - buffer)
+  const endPct = (value: number, total: number) => Math.min(100, Math.ceil((value / total) * 100) + buffer)
   return {
     logoArea: {
       label: AI_FLYER_LOGO_POSITION_PROMPT_LABEL[layout.logoPosition],

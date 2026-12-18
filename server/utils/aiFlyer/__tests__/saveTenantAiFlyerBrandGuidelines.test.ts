@@ -11,14 +11,14 @@ vi.mock('@server/lib/mongoose', () => ({
 }))
 
 const STORED_FOOTER = {
-  dataUrl: 'data:image/png;base64,AAAA',
-  fileName: 'stored-footer.png',
-  mime: 'image/png'
+  image: { dataUrl: 'data:image/png;base64,AAAA', fileName: 'stored-eho.png', mime: 'image/png' },
+  label: 'Stored label',
+  nmls: 'NMLS# 1'
 }
 const NEW_FOOTER = {
-  dataUrl: 'data:image/png;base64,BBBB',
-  fileName: 'new-footer.png',
-  mime: 'image/png'
+  image: { dataUrl: 'data:image/png;base64,BBBB', fileName: 'new-eho.png', mime: 'image/png' },
+  label: 'New label',
+  nmls: 'NMLS# 2'
 }
 
 describe('saveTenantAiFlyerBrandGuidelines', () => {
@@ -60,17 +60,17 @@ describe('saveTenantAiFlyerBrandGuidelines', () => {
       brandName: 'Acme',
       footer: NEW_FOOTER
     })
-    expect(replaced.footer?.fileName).toBe('stored-footer.png')
+    expect(replaced.footer).toEqual(STORED_FOOTER)
 
     const cleared = await saveTenantAiFlyerBrandGuidelines('tenant_a', { brandName: 'Acme' })
-    expect(cleared.footer?.fileName).toBe('stored-footer.png')
+    expect(cleared.footer).toEqual(STORED_FOOTER)
 
     findOne.mockResolvedValue({ allowTenantAiFlyerComplianceAssets: false })
     const added = await saveTenantAiFlyerBrandGuidelines('tenant_a', {
       brandName: 'Acme',
       footer: NEW_FOOTER
     })
-    expect(added.footer).toBeNull()
+    expect(added.footer).toEqual({ image: null, label: '', nmls: '' })
   })
 
   it('saves footer changes when the compliance-assets flag is on', async () => {
@@ -82,6 +82,6 @@ describe('saveTenantAiFlyerBrandGuidelines', () => {
       brandName: 'Acme',
       footer: NEW_FOOTER
     })
-    expect(saved.footer?.fileName).toBe('new-footer.png')
+    expect(saved.footer).toEqual(NEW_FOOTER)
   })
 })

@@ -5,7 +5,7 @@ import { parseAllowTenantAiFlyerComplianceAssets } from '~~/shared/allowTenantAi
 import { toTenantAdminRow } from '@server/utils/registry/tenantAdminRow'
 
 /**
- * Superadmin-only: toggle fixed AI flyer logo and compliance footer assets for a tenant.
+ * Superadmin-only: toggle AI flyer logo and compliance footer assets for a tenant.
  * Off by default.
  */
 export default defineEventHandler(async (event) => {
