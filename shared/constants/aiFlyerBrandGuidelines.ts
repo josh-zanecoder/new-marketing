@@ -51,3 +51,27 @@ export const AI_FLYER_BRAND_LOGO_URL_INVALID_MESSAGE =
   'Brand logo link must be a public https image URL.'
 export const AI_FLYER_BRAND_LOGO_URL_FETCH_FAILED_MESSAGE =
   'Could not download the brand logo from that link.'
+
+/** Compliance footer strip (Equal Housing + disclaimer + licenses). Same image limits as logo. */
+export const AI_FLYER_BRAND_FOOTER_LABEL = 'Compliance footer'
+export const AI_FLYER_BRAND_FOOTER_HELP =
+  'Upload the full footer strip (Equal Housing, disclaimer, NMLS / licenses) as PNG, JPEG, GIF, or SVG. Placed exactly on every AI flyer when Fixed AI flyer logo and footer is enabled.'
+export const AI_FLYER_BRAND_FOOTER_UPLOAD_LABEL = 'Upload footer'
+export const AI_FLYER_BRAND_FOOTER_REPLACE_LABEL = 'Replace footer'
+export const AI_FLYER_BRAND_FOOTER_CLEAR_LABEL = 'Remove footer'
+export const AI_FLYER_BRAND_FOOTER_URL_LABEL = 'Or paste footer image link'
+export const AI_FLYER_BRAND_FOOTER_URL_PLACEHOLDER = 'https://…/footer.png'
+export const AI_FLYER_BRAND_FOOTER_URL_APPLY_LABEL = 'Use link'
+export const AI_FLYER_BRAND_FOOTER_EMPTY_LABEL = 'No footer set yet'
+export const AI_FLYER_BRAND_FOOTER_INVALID_MESSAGE =
+  'Compliance footer must be an image (PNG, JPEG, GIF, or WebP).'
+export const AI_FLYER_BRAND_FOOTER_TOO_LARGE_MESSAGE =
+  'Compliance footer must be 2MB or smaller.'
+export const AI_FLYER_BRAND_FOOTER_URL_INVALID_MESSAGE =
+  'Compliance footer link must be a public https image URL.'
+export const AI_FLYER_BRAND_FOOTER_URL_FETCH_FAILED_MESSAGE =
+  'Could not download the compliance footer from that link.'
+/** Reuse logo accept / size limits for the footer image. */
+export const AI_FLYER_BRAND_FOOTER_ACCEPT = AI_FLYER_BRAND_LOGO_ACCEPT
+export const AI_FLYER_BRAND_FOOTER_MAX_BYTES = AI_FLYER_BRAND_LOGO_MAX_BYTES
+export const AI_FLYER_BRAND_FOOTER_URL_MAX_LENGTH = AI_FLYER_BRAND_LOGO_URL_MAX_LENGTH

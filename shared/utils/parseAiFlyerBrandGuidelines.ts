@@ -30,6 +30,11 @@ export type AiFlyerBrandGuidelines = {
   referenceFlyerIds: string[]
   /** First-class brand logo; attached on every AI generate when set. */
   logo: AiFlyerBrandLogo | null
+  /**
+   * Compliance footer strip (Equal Housing + disclaimer + licenses).
+   * Attached on generate when the compliance-assets tenant flag is on.
+   */
+  footer: AiFlyerBrandLogo | null
 }
 
 export function emptyAiFlyerBrandGuidelines(): AiFlyerBrandGuidelines {
@@ -40,7 +45,8 @@ export function emptyAiFlyerBrandGuidelines(): AiFlyerBrandGuidelines {
     colorNotes: '',
     complianceWording: '',
     referenceFlyerIds: [],
-    logo: null
+    logo: null,
+    footer: null
   }
 }
 
@@ -126,7 +132,8 @@ export function parseAiFlyerBrandGuidelines(raw: unknown): AiFlyerBrandGuideline
       AI_FLYER_BRAND_REFERENCE_FLYER_IDS_MAX,
       AI_FLYER_BRAND_REFERENCE_FLYER_ID_MAX_LENGTH
     ),
-    logo: parseAiFlyerBrandLogo(obj.logo)
+    logo: parseAiFlyerBrandLogo(obj.logo),
+    footer: parseAiFlyerBrandLogo(obj.footer)
   }
 }
 
@@ -142,7 +149,8 @@ export function isAiFlyerBrandGuidelinesConfigured(
     Boolean(guidelines.colorNotes) ||
     Boolean(guidelines.complianceWording) ||
     guidelines.referenceFlyerIds.length > 0 ||
-    Boolean(guidelines.logo)
+    Boolean(guidelines.logo) ||
+    Boolean(guidelines.footer)
   )
 }
 

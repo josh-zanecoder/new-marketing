@@ -50,6 +50,7 @@ describe('tenant feature permissions', () => {
       'allowTenantAiFlyers',
       'allowTenantRequireAiFlyerApproval',
       'allowTenantAiFlyerBrandOverride',
+      'allowTenantAiFlyerComplianceAssets',
       'allowTenantRetailFlyerContact'
     ])
     expect(
@@ -120,6 +121,7 @@ describe('tenant feature permissions', () => {
       allowTenantAiFlyers: false,
       allowTenantRequireAiFlyerApproval: false,
       allowTenantAiFlyerBrandOverride: false,
+      allowTenantAiFlyerComplianceAssets: false,
       allowTenantRetailFlyerContact: false,
       allowTenantStatusCampaignRules: false,
       allowTenantTracking: true,

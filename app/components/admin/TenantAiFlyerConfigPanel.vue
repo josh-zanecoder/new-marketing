@@ -14,6 +14,8 @@ const props = defineProps<{
   aiFlyerApiKeyConfigured?: boolean
   aiFlyerApiKeyPrefix?: string | null
   aiFlyerBrandGuidelines?: AiFlyerBrandGuidelines | null
+  /** Superadmin flag: show compliance footer upload in brand guidelines. */
+  allowTenantAiFlyerComplianceAssets?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -196,10 +198,18 @@ async function onSave() {
         </h3>
         <p class="mt-1 text-xs text-slate-500">
           Injected on every AI create for this tenant only. Set brand name, logo (upload or link), fonts, and hex colors.
+          Compliance footer appears when
+          <span class="font-medium text-slate-700">Fixed AI flyer logo and footer</span>
+          is enabled under Permissions.
         </p>
       </div>
 
-      <AdminAiFlyerBrandGuidelinesFields :form="brand" id-prefix="ai-flyer" :disabled="saving" />
+      <AdminAiFlyerBrandGuidelinesFields
+        :form="brand"
+        id-prefix="ai-flyer"
+        :disabled="saving"
+        :show-compliance-assets="allowTenantAiFlyerComplianceAssets === true"
+      />
 
       <p class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600">
         Sample / reference flyers are attached by the tenant in

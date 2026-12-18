@@ -19,6 +19,8 @@ const props = defineProps<{
   saving: boolean
   canSave: boolean
   error: string
+  /** Superadmin flag: show compliance footer upload. */
+  showComplianceAssets?: boolean
 }>()
 
 const emit = defineEmits<{ close: []; save: [] }>()
@@ -78,6 +80,7 @@ useMarketingModalEmbedOverlay(MARKETING_EMBED_OVERLAY_AI_FLYER_BRAND_SETTINGS, t
             :form="form"
             id-prefix="tenant-ai-flyer"
             :disabled="saving || loading"
+            :show-compliance-assets="showComplianceAssets === true"
           />
         </div>
 

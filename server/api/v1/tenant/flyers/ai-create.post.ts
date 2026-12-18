@@ -35,7 +35,7 @@ import {
 import { aiFlyerGeneratedPdfDataUrl } from '@server/utils/aiFlyer/aiFlyerGeneratedPdfDataUrl'
 import { generateAiFlyerImage } from '@server/utils/aiFlyer/generateAiFlyerImage'
 import { resolveAiFlyerRequestReferences } from '@server/utils/aiFlyer/resolveAiFlyerRequestReferences'
-import { resolveAiFlyerBrandLogoReferenceForGenerate } from '@server/utils/aiFlyer/resolveAiFlyerBrandLogoReference'
+import { resolveAiFlyerComplianceStampPlan } from '@server/utils/aiFlyer/resolveAiFlyerComplianceStampPlan'
 import { FLYER_SOURCE_AI } from '~~/shared/constants/flyerSource'
 import {
   flyerApprovalApiPayload,
@@ -100,18 +100,22 @@ export default defineEventHandler(async (event) => {
     await resolveAiFlyerRequestReferences({ body, Flyer: flyerModel, auth })
 
   const brandGuidelines = parseAiFlyerBrandGuidelines(registryDoc.aiFlyerBrandGuidelines)
-  const brandLogoRef = await resolveAiFlyerBrandLogoReferenceForGenerate(
-    brandGuidelines.logo
-  )
-  const generateReferenceImages: AiFlyerReferenceImage[] = []
-  if (brandLogoRef) generateReferenceImages.push(brandLogoRef)
-  generateReferenceImages.push(...referenceImages)
+  const stampPlan = await resolveAiFlyerComplianceStampPlan({
+    guidelines: brandGuidelines,
+    allowComplianceAssets: registryDoc.allowTenantAiFlyerComplianceAssets,
+    prompt
+  })
+  const generateReferenceImages: AiFlyerReferenceImage[] = [
+    ...stampPlan.brandAssetRefs,
+    ...referenceImages
+  ]
 
   const fullPrompt = buildAiFlyerGeneratePrompt({
     userPrompt: prompt,
     flyerName: name,
     brandGuidelines,
-    referenceFileNames
+    referenceFileNames,
+    reservedZones: stampPlan.reservedZones
   })
 
   let generated
@@ -136,6 +140,7 @@ export default defineEventHandler(async (event) => {
       message: sanitizeAiFlyerProviderErrorForClient(error)
     })
   }
+  generated = stampPlan.finalize(generated)
 
   const categoryIdRaw = parseOptionalCategoryId(body.categoryId)
 
@@ -167,6 +172,7 @@ export default defineEventHandler(async (event) => {
     contentType: uploaded.contentType,
     size: uploaded.size,
     source: FLYER_SOURCE_AI,
+    aiLogoPosition: stampPlan.logoPosition,
     ...flyerApprovalFieldsOnAiMutation(auth)
   })
 
